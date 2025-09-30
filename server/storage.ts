@@ -885,14 +885,6 @@ export class MemStorage implements IStorage {
       storageCostPerPalletPerTDP: 1
     });
 
-    const brookhaven = await this.createLocation({
-      gameId,
-      regionId: novariaRegion.id,
-      name: 'Brookhaven',
-      type: 'hub',
-      storageCostPerPalletPerTDP: 1
-    });
-
     // Novaria depots
     const oasisCity = await this.createLocation({
       gameId,
@@ -906,6 +898,14 @@ export class MemStorage implements IStorage {
       gameId,
       regionId: novariaRegion.id,
       name: 'Windmere',
+      type: 'depot',
+      storageCostPerPalletPerTDP: 2
+    });
+
+    const brookhaven = await this.createLocation({
+      gameId,
+      regionId: novariaRegion.id,
+      name: 'Brookhaven',
       type: 'depot',
       storageCostPerPalletPerTDP: 2
     });
@@ -1167,6 +1167,17 @@ export class MemStorage implements IStorage {
 
     await this.createRoute({
       gameId,
+      fromLocationId: virelia.id,
+      toLocationId: evercrest.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 500,
+      truck60Cost: 800,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
       fromLocationId: evercrest.id,
       toLocationId: oasisCity.id,
       leadTimeTDPs: 1,
@@ -1189,22 +1200,11 @@ export class MemStorage implements IStorage {
 
     await this.createRoute({
       gameId,
-      fromLocationId: virelia.id,
+      fromLocationId: evercrest.id,
       toLocationId: brookhaven.id,
       leadTimeTDPs: 1,
       truck30Cost: 500,
-      truck60Cost: 800,
-      truck30Efficiency: 0.95,
-      truck60Efficiency: 0.90
-    });
-
-    await this.createRoute({
-      gameId,
-      fromLocationId: brookhaven.id,
-      toLocationId: oasisCity.id,
-      leadTimeTDPs: 1,
-      truck30Cost: 400,
-      truck60Cost: 650,
+      truck60Cost: 750,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1214,17 +1214,6 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: emberdale.id,
       toLocationId: evercrest.id,
-      leadTimeTDPs: 1,
-      truck30Cost: 500,
-      truck60Cost: 800,
-      truck30Efficiency: 0.95,
-      truck60Efficiency: 0.90
-    });
-
-    await this.createRoute({
-      gameId,
-      fromLocationId: emberdale.id,
-      toLocationId: brookhaven.id,
       leadTimeTDPs: 1,
       truck30Cost: 500,
       truck60Cost: 800,
@@ -1324,12 +1313,12 @@ export class MemStorage implements IStorage {
 
     // Generate 3 years of sales history at depot-product level
     const products = [avion, harmonia, renara, nutron, superFuel, vitaMax];
-    const depots = [oasisCity, windmere, indranagar, nizamgarh, aliyur];
+    const depots = [oasisCity, windmere, brookhaven, indranagar, nizamgarh, aliyur];
 
     for (const product of products) {
       for (const depot of depots) {
         // Determine if depot is in developed or emerging region (Novaria = developed)
-        const isNovaria = [oasisCity.id, windmere.id].includes(depot.id);
+        const isNovaria = [oasisCity.id, windmere.id, brookhaven.id].includes(depot.id);
         
         // Base sales units vary by product and region
         let baseSales = 0;
