@@ -1322,43 +1322,48 @@ export class MemStorage implements IStorage {
       truck60Efficiency: 0.90
     });
 
-    // Generate 3 years of sales history
-    const currentYear = new Date().getFullYear();
+    // Generate 3 years of sales history at depot-product level
     const products = [avion, harmonia, renara, nutron, superFuel, vitaMax];
-    const regions = [novariaRegion, lalaLandRegion];
+    const depots = [oasisCity, windmere, indranagar, nizamgarh, aliyur];
 
     for (const product of products) {
-      for (const region of regions) {
-        const isNovaria = region.name === 'Novaria';
+      for (const depot of depots) {
+        // Determine if depot is in developed or emerging region (Novaria = developed)
+        const isNovaria = [oasisCity.id, windmere.id].includes(depot.id);
         
         // Base sales units vary by product and region
         let baseSales = 0;
-        if (product.name === 'Avion') baseSales = isNovaria ? 50000 : 30000;
-        else if (product.name === 'Harmonia') baseSales = isNovaria ? 40000 : 25000;
-        else if (product.name === 'Renara') baseSales = isNovaria ? 45000 : 35000;
-        else if (product.name === 'Nutron') baseSales = isNovaria ? 55000 : 40000;
-        else if (product.name === 'SuperFuel') baseSales = isNovaria ? 35000 : 20000;
-        else if (product.name === 'VitaMax') baseSales = isNovaria ? 45000 : 30000;
+        if (product.name === 'Avion') baseSales = isNovaria ? 15000 : 10000;
+        else if (product.name === 'Harmonia') baseSales = isNovaria ? 13000 : 8000;
+        else if (product.name === 'Renara') baseSales = isNovaria ? 14000 : 11000;
+        else if (product.name === 'Nutron') baseSales = isNovaria ? 17000 : 13000;
+        else if (product.name === 'SuperFuel') baseSales = isNovaria ? 11000 : 7000;
+        else if (product.name === 'VitaMax') baseSales = isNovaria ? 14000 : 10000;
 
-        for (let year = currentYear - 3; year < currentYear; year++) {
+        // Generate for 3 historical years
+        for (let year = 1; year <= 3; year++) {
           for (let month = 1; month <= 12; month++) {
-            const seasonality = 1 + 0.1 * Math.sin((month / 12) * 2 * Math.PI);
-            const growthFactor = isNovaria ? 1.02 : 1.08;
-            const yearlyGrowth = Math.pow(growthFactor, year - (currentYear - 3));
-            const randomVariation = 0.9 + Math.random() * 0.2;
-            
-            const units = Math.floor(baseSales * seasonality * yearlyGrowth * randomVariation);
-            const revenue = units * product.basePrice;
+            for (let tdp = 1; tdp <= 3; tdp++) {
+              const seasonality = 1 + 0.1 * Math.sin((month / 12) * 2 * Math.PI);
+              const growthFactor = isNovaria ? 1.02 : 1.08;
+              const yearlyGrowth = Math.pow(growthFactor, year - 1);
+              const randomVariation = 0.9 + Math.random() * 0.2;
+              
+              // Each TDP is approximately 1/3 of monthly sales
+              const units = Math.floor((baseSales / 3) * seasonality * yearlyGrowth * randomVariation);
+              const revenue = units * product.basePrice;
 
-            await this.createSalesHistory({
-              gameId,
-              productId: product.id,
-              regionId: region.id,
-              year,
-              month,
-              units,
-              revenue
-            });
+              await this.createSalesHistory({
+                gameId,
+                productId: product.id,
+                depotId: depot.id,
+                year,
+                month,
+                tdp,
+                units,
+                revenue
+              });
+            }
           }
         }
       }

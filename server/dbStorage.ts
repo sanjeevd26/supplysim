@@ -637,15 +637,14 @@ export class DbStorage implements IStorage {
 
     // Generate TDP-level sales history at Depot-Product granularity
     const salesHistoryToCreate: InsertSalesHistory[] = [];
-    const currentYear = new Date().getFullYear();
-    const baseYear = currentYear - 3;
 
-    for (let year = baseYear; year < currentYear; year++) {
+    // Use simple year numbers 1-3 for historical data
+    for (let year = 1; year <= 3; year++) {
       for (let month = 1; month <= 12; month++) {
         for (let tdp = 1; tdp <= 3; tdp++) {
           for (const product of createdProducts) {
             for (const depot of depots) {
-              const monthsSinceStart = (year - baseYear) * 12 + (month - 1);
+              const monthsSinceStart = (year - 1) * 12 + (month - 1);
               
               // Determine region for this depot
               const depotRegion = createdRegions.find(r => r.id === depot.regionId);

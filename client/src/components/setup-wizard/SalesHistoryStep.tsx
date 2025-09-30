@@ -65,20 +65,16 @@ export default function SalesHistoryStep({ salesHistory, products, locations }: 
     return locations.find(l => l.id === depotId)?.name || 'Unknown';
   };
 
-  const getMonthName = (month: number) => {
-    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return names[month - 1] || month;
-  };
-
-  const getTDPLabel = (tdp: number) => {
-    return `TDP${tdp}`;
+  const calculateTDP = (month: number, tdp: number) => {
+    // Calculate TDP as 1-36 within the year: TDP = (month - 1) * 3 + tdp
+    return (month - 1) * 3 + tdp;
   };
 
   return (
     <div className="space-y-6">
       <div className="bg-muted/50 p-4 rounded-lg">
         <p className="text-sm text-muted-foreground">
-          Review 3 years of historical sales data at TDP-Depot-Product level. Each month is divided into 3 Ten-Day Periods (TDP1: days 1-10, TDP2: days 11-20, TDP3: days 21-end). This granular information helps teams make informed forecasting decisions.
+          Review 3 years of historical sales data at TDP-Depot-Product level. Each year has 36 Ten-Day Periods (TDPs 1-36), with 3 TDPs per month. This granular information helps teams make informed forecasting decisions.
         </p>
       </div>
 
@@ -186,10 +182,10 @@ export default function SalesHistoryStep({ salesHistory, products, locations }: 
                       <TableRow key={`${history.id}-${idx}`}>
                         <TableCell>{history.year}</TableCell>
                         <TableCell>
-                          <Badge variant="outline">{getMonthName(history.month)}</Badge>
+                          <Badge variant="outline">{history.month}</Badge>
                         </TableCell>
                         <TableCell>
-                          <Badge variant="secondary">{getTDPLabel(history.tdp)}</Badge>
+                          <Badge variant="secondary">{calculateTDP(history.month, history.tdp)}</Badge>
                         </TableCell>
                         <TableCell>
                           <span className="font-medium">{getProductName(history.productId)}</span>
