@@ -100,9 +100,12 @@ export class MemStorage implements IStorage {
     const game: Game = {
       id,
       name: insertGame.name,
-      maxPlayers: insertGame.maxPlayers ?? 8,
+      adminEmail: insertGame.adminEmail,
+      totalTeams: insertGame.totalTeams ?? 8,
+      humanTeams: insertGame.humanTeams ?? 1,
       currentRound: insertGame.currentRound ?? 1,
       totalRounds: insertGame.totalRounds ?? 12,
+      roundDurationMinutes: insertGame.roundDurationMinutes ?? 1440,
       status: insertGame.status ?? 'waiting',
       createdAt: new Date(),
     };
@@ -139,6 +142,7 @@ export class MemStorage implements IStorage {
       id,
       gameId: insertTeam.gameId,
       teamName: insertTeam.teamName,
+      email: insertTeam.email ?? null,
       isAI: insertTeam.isAI ?? false,
       score: insertTeam.score ?? 0,
       revenue: insertTeam.revenue ?? 0,

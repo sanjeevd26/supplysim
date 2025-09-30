@@ -28,13 +28,19 @@ export default function Game() {
 
   const { data: game, isLoading: gameLoading } = useQuery<Game>({
     queryKey: ['/api/games', gameId],
-    queryFn: () => apiRequest(`/api/games/${gameId}`),
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/games/${gameId}`);
+      return await res.json();
+    },
     enabled: !!gameId,
   });
 
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ['/api/games', gameId, 'teams'],
-    queryFn: () => apiRequest(`/api/games/${gameId}/teams`),
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/games/${gameId}/teams`);
+      return await res.json();
+    },
     enabled: !!gameId,
     refetchInterval: 5000,
   });
@@ -43,10 +49,11 @@ export default function Game() {
 
   const createTeamMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest<Team>(`/api/games/${gameId}/teams`, {
-        method: 'POST',
-        body: JSON.stringify({ teamName: `Player ${Date.now()}`, isAI: false }),
+      const res = await apiRequest('POST', `/api/games/${gameId}/teams`, {
+        teamName: `Player ${Date.now()}`,
+        isAI: false,
       });
+      return await res.json() as Team;
     },
     onSuccess: (team) => {
       setMyTeamId(team.id);
@@ -55,7 +62,10 @@ export default function Game() {
   });
 
   const startGameMutation = useMutation({
-    mutationFn: () => apiRequest(`/api/games/${gameId}/start`, { method: 'POST' }),
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/start`);
+      return await res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
       toast({ title: 'Game started!' });

@@ -32,17 +32,17 @@ export default function PricingForm({ gameId, teamId, round }: PricingFormProps)
   const { toast } = useToast();
 
   const submitPricingMutation = useMutation({
-    mutationFn: () => apiRequest(`/api/games/${gameId}/pricing`, {
-      method: 'POST',
-      body: JSON.stringify({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/pricing`, {
         teamId,
         round,
         region: selectedRegion,
         product: selectedProduct,
         price: parseFloat(price) || 0,
         promotionBudget: parseFloat(promotion) || 0,
-      }),
-    }),
+      });
+      return await res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
       toast({ title: 'Pricing submitted successfully!' });

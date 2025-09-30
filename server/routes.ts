@@ -4,6 +4,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { 
   insertGameSchema, 
+  gameSetupSchema,
   insertTeamSchema, 
   insertParticipantSchema,
   insertForecastSchema,
@@ -27,18 +28,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create a new game
+  // Create a new game with admin setup
   app.post('/api/games', async (req, res) => {
     try {
-      const validated = insertGameSchema.parse({
-        name: req.body.name || req.body.gameName,
-        maxPlayers: req.body.maxPlayers || 8,
+      const validated = gameSetupSchema.parse({
+        name: req.body.name,
+        adminEmail: req.body.adminEmail,
+        totalTeams: req.body.totalTeams || 8,
+        humanTeams: req.body.humanTeams || 1,
         totalRounds: req.body.totalRounds || 12,
+        roundDurationMinutes: req.body.roundDurationMinutes || 1440,
         currentRound: 1,
         status: 'waiting',
+        humanTeamConfigs: req.body.humanTeamConfigs || [],
       });
       
-      const game = await storage.createGame(validated);
+      // Validate that humanTeamConfigs count matches humanTeams
+      if (validated.humanTeamConfigs.length !== validated.humanTeams) {
+        return res.status(400).json({ 
+          message: `Expected ${validated.humanTeams} human team configurations, but got ${validated.humanTeamConfigs.length}` 
+        });
+      }
+
+      // Validate that humanTeams doesn't exceed totalTeams
+      if (validated.humanTeams > validated.totalTeams) {
+        return res.status(400).json({ 
+          message: 'Number of human teams cannot exceed total teams' 
+        });
+      }
+      
+      // Create the game
+      const game = await storage.createGame({
+        name: validated.name,
+        adminEmail: validated.adminEmail,
+        totalTeams: validated.totalTeams,
+        humanTeams: validated.humanTeams,
+        totalRounds: validated.totalRounds,
+        roundDurationMinutes: validated.roundDurationMinutes,
+        currentRound: validated.currentRound,
+        status: validated.status || 'waiting',
+      });
+
+      // Create human teams
+      for (const teamConfig of validated.humanTeamConfigs) {
+        await storage.createTeam({
+          gameId: game.id,
+          teamName: teamConfig.teamName,
+          email: teamConfig.email,
+          isAI: false,
+        });
+      }
+
+      // Create AI teams
+      const aiTeamsCount = validated.totalTeams - validated.humanTeams;
+      for (let i = 0; i < aiTeamsCount; i++) {
+        await storage.createTeam({
+          gameId: game.id,
+          teamName: `AI Team ${i + 1}`,
+          isAI: true,
+        });
+      }
+      
       res.json(game);
     } catch (error: any) {
       if (error instanceof z.ZodError) {
@@ -99,9 +149,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Game not found' });
       }
 
+      // Check team cap - enforce totalTeams limit
+      const existingTeams = await storage.getTeamsByGame(req.params.gameId);
+      if (existingTeams.length >= game.totalTeams) {
+        return res.status(400).json({ 
+          message: `Cannot create team - game already has ${game.totalTeams} teams (maximum allowed)` 
+        });
+      }
+
       const validated = insertTeamSchema.parse({
         gameId: req.params.gameId,
         teamName: req.body.teamName,
+        email: req.body.email,
         isAI: req.body.isAI || false,
       });
       

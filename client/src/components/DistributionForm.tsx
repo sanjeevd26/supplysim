@@ -29,17 +29,17 @@ export default function DistributionForm({ gameId, teamId, round }: Distribution
   const { toast } = useToast();
 
   const submitDistributionMutation = useMutation({
-    mutationFn: () => apiRequest(`/api/games/${gameId}/distribution`, {
-      method: 'POST',
-      body: JSON.stringify({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/distribution`, {
         teamId,
         round,
         fromLocation: from,
         toLocation: to,
         truck30Count: parseInt(truck30) || 0,
         truck60Count: parseInt(truck60) || 0,
-      }),
-    }),
+      });
+      return await res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
       toast({ title: 'Distribution submitted successfully!' });

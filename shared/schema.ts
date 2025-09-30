@@ -22,9 +22,12 @@ export type User = typeof users.$inferSelect;
 export const games = pgTable("games", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
-  maxPlayers: integer("max_players").notNull().default(8),
+  adminEmail: text("admin_email").notNull(),
+  totalTeams: integer("total_teams").notNull().default(8),
+  humanTeams: integer("human_teams").notNull().default(1),
   currentRound: integer("current_round").notNull().default(1),
   totalRounds: integer("total_rounds").notNull().default(12),
+  roundDurationMinutes: integer("round_duration_minutes").notNull().default(1440), // default 1 day
   status: text("status").notNull().default('waiting'), // waiting, in-progress, completed
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -36,16 +39,36 @@ export const insertGameSchema = createInsertSchema(games).omit({
   createdAt: true,
 }).extend({
   status: gameStatusEnum.optional(),
+  roundDurationMinutes: z.number().min(120, "Minimum round duration is 2 hours").max(10080, "Maximum round duration is 7 days").optional(),
+  adminEmail: z.string().email("Invalid admin email"),
+  totalTeams: z.number().min(1, "Must have at least 1 team").max(20, "Maximum 20 teams"),
+  humanTeams: z.number().min(0, "Cannot have negative human teams"),
 });
 
 export type InsertGame = z.infer<typeof insertGameSchema>;
 export type Game = typeof games.$inferSelect;
+
+// Schema for human team configuration during game setup
+export const humanTeamConfigSchema = z.object({
+  teamName: z.string().min(1, "Team name is required"),
+  email: z.string().email("Invalid email address"),
+});
+
+export type HumanTeamConfig = z.infer<typeof humanTeamConfigSchema>;
+
+// Schema for game setup request
+export const gameSetupSchema = insertGameSchema.extend({
+  humanTeamConfigs: z.array(humanTeamConfigSchema).optional().default([]),
+});
+
+export type GameSetup = z.infer<typeof gameSetupSchema>;
 
 // Teams table
 export const teams = pgTable("teams", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
   teamName: text("team_name").notNull(),
+  email: text("email"), // for human teams
   isAI: boolean("is_ai").notNull().default(false),
   score: integer("score").notNull().default(0),
   revenue: real("revenue").notNull().default(0),
@@ -56,6 +79,8 @@ export const teams = pgTable("teams", {
 
 export const insertTeamSchema = createInsertSchema(teams).omit({
   id: true,
+}).extend({
+  email: z.string().email("Invalid team email").optional(),
 });
 
 export type InsertTeam = z.infer<typeof insertTeamSchema>;

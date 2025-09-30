@@ -33,9 +33,8 @@ export default function ForecastForm({ gameId, teamId, round }: ForecastFormProp
   const { toast } = useToast();
 
   const submitForecastMutation = useMutation({
-    mutationFn: () => apiRequest(`/api/games/${gameId}/forecasts`, {
-      method: 'POST',
-      body: JSON.stringify({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/forecasts`, {
         teamId,
         round,
         region: selectedRegion,
@@ -44,8 +43,9 @@ export default function ForecastForm({ gameId, teamId, round }: ForecastFormProp
         tdp1: parseInt(tdpValues.tdp1) || 0,
         tdp2: parseInt(tdpValues.tdp2) || 0,
         tdp3: parseInt(tdpValues.tdp3) || 0,
-      }),
-    }),
+      });
+      return await res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
       toast({ title: 'Forecast submitted successfully!' });
