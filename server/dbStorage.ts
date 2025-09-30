@@ -24,6 +24,7 @@ import type { IStorage } from "./storage";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { Pool } from "@neondatabase/serverless";
+import { generateNamesForGame } from "@shared/nameGenerator";
 
 const PgSession = connectPgSimple(session);
 
@@ -427,35 +428,25 @@ export class DbStorage implements IStorage {
   }
 
   async seedSupplyChainForGame(gameId: string): Promise<void> {
-    const regionsToCreate: InsertRegion[] = [
-      {
-        gameId,
-        name: "Novaria",
-        capital: "Novapolis",
-        area: 750000,
-        population: 45000000,
-        gdp: 1200,
-        perCapitaIncome: 26667,
-        unemploymentRate: 4.5,
-        marketType: "developed"
-      },
-      {
-        gameId,
-        name: "LalaLand",
-        capital: "Lalaville",
-        area: 920000,
-        population: 85000000,
-        gdp: 850,
-        perCapitaIncome: 10000,
-        unemploymentRate: 7.2,
-        marketType: "emerging"
-      }
-    ];
+    // Generate unique names for this game
+    const generatedNames = generateNamesForGame(gameId);
+    
+    const regionsToCreate: InsertRegion[] = generatedNames.regions.map((region, idx) => ({
+      gameId,
+      name: region.name,
+      capital: region.capital,
+      area: idx === 0 ? 750000 : 920000,
+      population: idx === 0 ? 45000000 : 85000000,
+      gdp: idx === 0 ? 1200 : 850,
+      perCapitaIncome: idx === 0 ? 26667 : 10000,
+      unemploymentRate: idx === 0 ? 4.5 : 7.2,
+      marketType: region.marketType
+    }));
 
     const createdRegions = await Promise.all(
       regionsToCreate.map(r => this.createRegion(r))
     );
-    const [novaria, lalaland] = createdRegions;
+    const [region0, region1] = createdRegions;
 
     const categoriesToCreate: InsertCategory[] = [
       { gameId, name: "Personal Care", description: "Personal hygiene and grooming products" },
@@ -467,46 +458,71 @@ export class DbStorage implements IStorage {
     );
     const [personalCare, nutrition] = createdCategories;
 
-    const productsToCreate: InsertProduct[] = [
-      { gameId, categoryId: personalCare.id, name: "Avion", basePrice: 45.0, unitCost: 18.0, palletSize: 120 },
-      { gameId, categoryId: personalCare.id, name: "Harmonia", basePrice: 52.0, unitCost: 21.0, palletSize: 100 },
-      { gameId, categoryId: personalCare.id, name: "Renara", basePrice: 38.0, unitCost: 15.0, palletSize: 140 },
-      { gameId, categoryId: nutrition.id, name: "Nutron", basePrice: 28.0, unitCost: 11.0, palletSize: 160 },
-      { gameId, categoryId: nutrition.id, name: "SuperFuel", basePrice: 35.0, unitCost: 14.0, palletSize: 150 },
-      { gameId, categoryId: nutrition.id, name: "VitaMax", basePrice: 42.0, unitCost: 17.0, palletSize: 130 }
-    ];
+    const productsToCreate: InsertProduct[] = generatedNames.products.map((product, idx) => {
+      const categoryId = product.category === 'Personal Care' ? personalCare.id : nutrition.id;
+      // Varied pricing and costs based on product index
+      const prices = [45.0, 52.0, 38.0, 28.0, 35.0, 42.0];
+      const costs = [18.0, 21.0, 15.0, 11.0, 14.0, 17.0];
+      const palletSizes = [120, 100, 140, 160, 150, 130];
+      
+      return {
+        gameId,
+        categoryId,
+        name: product.name,
+        basePrice: prices[idx],
+        unitCost: costs[idx],
+        palletSize: palletSizes[idx]
+      };
+    });
 
     const createdProducts = await Promise.all(
       productsToCreate.map(p => this.createProduct(p))
     );
 
-    // Locations matching the distribution network diagram
-    const locationsToCreate: InsertLocation[] = [
-      // NOVARIA - Personal Care Factories
-      { gameId, regionId: novaria.id, name: "Riverton", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 5000 },
-      { gameId, regionId: novaria.id, name: "Virelia", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 5000 },
-      // NOVARIA - Nutrition Factory
-      { gameId, regionId: novaria.id, name: "Emberdale", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 4000 },
-      // NOVARIA - Hub
-      { gameId, regionId: novaria.id, name: "Evercrest", type: "hub", storageCostPerPalletPerTDP: 3.0, capacity: 3000 },
-      // NOVARIA - Depots
-      { gameId, regionId: novaria.id, name: "Oasis City", type: "depot", storageCostPerPalletPerTDP: 3.5, capacity: 2000 },
-      { gameId, regionId: novaria.id, name: "Windmere", type: "depot", storageCostPerPalletPerTDP: 3.5, capacity: 2000 },
-      { gameId, regionId: novaria.id, name: "Brookhaven", type: "depot", storageCostPerPalletPerTDP: 3.5, capacity: 2000 },
-      
-      // LALALAND - Personal Care Factories
-      { gameId, regionId: lalaland.id, name: "Navanya", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 6000 },
-      { gameId, regionId: lalaland.id, name: "Pimpor", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 6000 },
-      // LALALAND - Nutrition Factory
-      { gameId, regionId: lalaland.id, name: "Vidyapur", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 5000 },
-      // LALALAND - Hubs
-      { gameId, regionId: lalaland.id, name: "Duniyabad", type: "hub", storageCostPerPalletPerTDP: 2.2, capacity: 4000 },
-      { gameId, regionId: lalaland.id, name: "Itahalli", type: "hub", storageCostPerPalletPerTDP: 2.2, capacity: 4500 },
-      // LALALAND - Depots
-      { gameId, regionId: lalaland.id, name: "Indranagar", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 },
-      { gameId, regionId: lalaland.id, name: "Nizamgarh", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 },
-      { gameId, regionId: lalaland.id, name: "Aliyur", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 }
-    ];
+    // Create locations from generated names
+    const locationsToCreate: InsertLocation[] = [];
+    
+    // Add factories
+    generatedNames.factories.forEach(factory => {
+      const regionId = factory.regionIndex === 0 ? region0.id : region1.id;
+      const isDeveloped = factory.regionIndex === 0;
+      locationsToCreate.push({
+        gameId,
+        regionId,
+        name: factory.name,
+        type: "factory",
+        storageCostPerPalletPerTDP: isDeveloped ? 2.5 : 1.8,
+        capacity: factory.productsCategory === 'Personal Care' ? (isDeveloped ? 5000 : 6000) : (isDeveloped ? 4000 : 5000)
+      });
+    });
+    
+    // Add hubs
+    generatedNames.hubs.forEach(hub => {
+      const regionId = hub.regionIndex === 0 ? region0.id : region1.id;
+      const isDeveloped = hub.regionIndex === 0;
+      locationsToCreate.push({
+        gameId,
+        regionId,
+        name: hub.name,
+        type: "hub",
+        storageCostPerPalletPerTDP: isDeveloped ? 3.0 : 2.2,
+        capacity: isDeveloped ? 3000 : 4000
+      });
+    });
+    
+    // Add depots
+    generatedNames.depots.forEach(depot => {
+      const regionId = depot.regionIndex === 0 ? region0.id : region1.id;
+      const isDeveloped = depot.regionIndex === 0;
+      locationsToCreate.push({
+        gameId,
+        regionId,
+        name: depot.name,
+        type: "depot",
+        storageCostPerPalletPerTDP: isDeveloped ? 3.5 : 2.5,
+        capacity: isDeveloped ? 2000 : 2500
+      });
+    });
 
     const createdLocations = await Promise.all(
       locationsToCreate.map(l => this.createLocation(l))
@@ -516,56 +532,64 @@ export class DbStorage implements IStorage {
     const hubs = createdLocations.filter(l => l.type === 'hub');
 
     const productionLinesToCreate: InsertProductionLine[] = [];
-    const [avion, harmonia, renara, nutron, superFuel, vitaMax] = createdProducts;
+    
+    // Separate products by category for production line assignments
+    const personalCareProducts = createdProducts.filter(p => 
+      generatedNames.products.find((gp, idx) => createdProducts[idx].id === p.id)?.category === 'Personal Care'
+    );
+    const nutritionProducts = createdProducts.filter(p => 
+      generatedNames.products.find((gp, idx) => createdProducts[idx].id === p.id)?.category === 'Nutrition'
+    );
 
+    // Create production lines based on factory type
     factories.forEach((factory, idx) => {
-      if (idx < 3) {
+      const factoryInfo = generatedNames.factories[idx];
+      const isDeveloped = factoryInfo.regionIndex === 0;
+      
+      if (factoryInfo.productsCategory === 'Personal Care') {
+        // Personal Care factory - produce 2-3 personal care products
         productionLinesToCreate.push({
           gameId,
           factoryId: factory.id,
           name: "PL1",
-          capacityPerTDP: 8000,
-          productIds: [avion.id, harmonia.id],
-          changeoverCost: 5000,
-          efficiencyLoss: 0.05
+          capacityPerTDP: isDeveloped ? 8000 : 9000,
+          productIds: personalCareProducts.slice(0, 2).map(p => p.id),
+          changeoverCost: isDeveloped ? 5000 : 4000,
+          efficiencyLoss: isDeveloped ? 0.05 : 0.04
         });
-        productionLinesToCreate.push({
-          gameId,
-          factoryId: factory.id,
-          name: "PL2",
-          capacityPerTDP: 7500,
-          productIds: [renara.id, nutron.id],
-          changeoverCost: 4500,
-          efficiencyLoss: 0.05
-        });
+        if (personalCareProducts.length > 2) {
+          productionLinesToCreate.push({
+            gameId,
+            factoryId: factory.id,
+            name: "PL2",
+            capacityPerTDP: isDeveloped ? 7500 : 8500,
+            productIds: [personalCareProducts[2].id, nutritionProducts[0]?.id].filter(Boolean),
+            changeoverCost: isDeveloped ? 4500 : 4500,
+            efficiencyLoss: isDeveloped ? 0.05 : 0.04
+          });
+        }
       } else {
+        // Nutrition factory - produce nutrition products
         productionLinesToCreate.push({
           gameId,
           factoryId: factory.id,
           name: "PL1",
-          capacityPerTDP: 9000,
-          productIds: [superFuel.id, vitaMax.id],
-          changeoverCost: 4000,
-          efficiencyLoss: 0.04
+          capacityPerTDP: isDeveloped ? 8000 : 9000,
+          productIds: nutritionProducts.slice(0, 2).map(p => p.id),
+          changeoverCost: isDeveloped ? 5000 : 4000,
+          efficiencyLoss: isDeveloped ? 0.05 : 0.04
         });
-        productionLinesToCreate.push({
-          gameId,
-          factoryId: factory.id,
-          name: "PL2",
-          capacityPerTDP: 8500,
-          productIds: [nutron.id, avion.id],
-          changeoverCost: 4500,
-          efficiencyLoss: 0.04
-        });
-        productionLinesToCreate.push({
-          gameId,
-          factoryId: factory.id,
-          name: "PL3",
-          capacityPerTDP: 8000,
-          productIds: [harmonia.id, renara.id],
-          changeoverCost: 5000,
-          efficiencyLoss: 0.05
-        });
+        if (nutritionProducts.length > 2) {
+          productionLinesToCreate.push({
+            gameId,
+            factoryId: factory.id,
+            name: "PL2",
+            capacityPerTDP: isDeveloped ? 7500 : 8500,
+            productIds: [nutritionProducts[2]?.id, personalCareProducts[0]?.id].filter(Boolean),
+            changeoverCost: isDeveloped ? 4500 : 4500,
+            efficiencyLoss: isDeveloped ? 0.05 : 0.04
+          });
+        }
       }
     });
 
