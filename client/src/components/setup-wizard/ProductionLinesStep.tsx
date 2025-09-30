@@ -110,8 +110,6 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
             <TableHead>Line Name</TableHead>
             <TableHead>Capacity/TDP (units)</TableHead>
             <TableHead>Products</TableHead>
-            <TableHead>Changeover Cost</TableHead>
-            <TableHead>Efficiency Loss</TableHead>
             <TableHead className="w-[100px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -146,32 +144,6 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
               </TableCell>
               <TableCell>
                 <span className="text-sm text-muted-foreground">{getProductNames(line.productIds)}</span>
-              </TableCell>
-              <TableCell>
-                {editingId === line.id ? (
-                  <Input
-                    type="number"
-                    step="100"
-                    value={editForm.changeoverCost || 0}
-                    onChange={(e) => setEditForm({ ...editForm, changeoverCost: parseFloat(e.target.value) })}
-                    className="h-8"
-                  />
-                ) : (
-                  `$${line.changeoverCost.toLocaleString()}`
-                )}
-              </TableCell>
-              <TableCell>
-                {editingId === line.id ? (
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={editForm.efficiencyLoss || 0}
-                    onChange={(e) => setEditForm({ ...editForm, efficiencyLoss: parseFloat(e.target.value) })}
-                    className="h-8"
-                  />
-                ) : (
-                  `${(line.efficiencyLoss * 100).toFixed(1)}%`
-                )}
               </TableCell>
               <TableCell>
                 {editingId === line.id ? (

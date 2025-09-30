@@ -124,7 +124,6 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
             <TableHead>Type</TableHead>
             <TableHead>Region</TableHead>
             <TableHead>Storage Cost ($/pallet/TDP)</TableHead>
-            <TableHead>Capacity (pallets)</TableHead>
             <TableHead className="w-[100px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -164,19 +163,6 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
                   />
                 ) : (
                   `$${location.storageCostPerPalletPerTDP.toFixed(2)}`
-                )}
-              </TableCell>
-              <TableCell>
-                {editingId === location.id ? (
-                  <Input
-                    type="number"
-                    value={editForm.capacity || 0}
-                    onChange={(e) => setEditForm({ ...editForm, capacity: parseInt(e.target.value) || null })}
-                    className="h-8"
-                    placeholder="Unlimited"
-                  />
-                ) : (
-                  location.capacity ? location.capacity.toLocaleString() : 'Unlimited'
                 )}
               </TableCell>
               <TableCell>
