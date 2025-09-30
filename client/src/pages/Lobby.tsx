@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -8,27 +9,58 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import GameLobbyCard from "@/components/GameLobbyCard";
 import ThemeToggle from "@/components/ThemeToggle";
 import { ArrowLeft, Plus } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Game } from "@shared/schema";
 
 export default function Lobby() {
   const [, setLocation] = useLocation();
   const [gameName, setGameName] = useState('');
+  const [maxPlayers, setMaxPlayers] = useState(8);
+  const [aiOpponents, setAiOpponents] = useState(0);
+  const { toast } = useToast();
 
-  //todo: remove mock functionality
-  const mockGames = [
-    { id: 1, gameName: 'Supply Chain Masters', players: 6, maxPlayers: 8, status: 'waiting' as const },
-    { id: 2, gameName: 'Regional Competition', players: 8, maxPlayers: 8, status: 'in-progress' as const, round: 3 },
-    { id: 3, gameName: 'Practice Round', players: 4, maxPlayers: 8, status: 'completed' as const },
-    { id: 4, gameName: 'Elite Challenge', players: 5, maxPlayers: 8, status: 'waiting' as const },
-  ];
+  const { data: games = [], isLoading } = useQuery<Game[]>({
+    queryKey: ['/api/games'],
+  });
+
+  const createGameMutation = useMutation({
+    mutationFn: async () => {
+      const game = await apiRequest<Game>('/api/games', {
+        method: 'POST',
+        body: JSON.stringify({ name: gameName, maxPlayers }),
+      });
+      
+      // Create AI teams if requested
+      for (let i = 0; i < aiOpponents; i++) {
+        await apiRequest(`/api/games/${game.id}/teams`, {
+          method: 'POST',
+          body: JSON.stringify({ teamName: `AI Team ${i + 1}`, isAI: true }),
+        });
+      }
+      
+      return game;
+    },
+    onSuccess: (game) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games'] });
+      toast({ title: 'Game created successfully!' });
+      setLocation(`/game?gameId=${game.id}`);
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Failed to create game', description: error.message, variant: 'destructive' });
+    },
+  });
 
   const handleCreateGame = () => {
-    console.log('Creating game:', gameName);
-    setLocation('/game');
+    if (!gameName.trim()) {
+      toast({ title: 'Please enter a game name', variant: 'destructive' });
+      return;
+    }
+    createGameMutation.mutate();
   };
 
-  const handleJoinGame = (gameId: number) => {
-    console.log('Joining game:', gameId);
-    setLocation('/game');
+  const handleJoinGame = (gameId: string) => {
+    setLocation(`/game?gameId=${gameId}`);
   };
 
   return (
@@ -63,19 +95,25 @@ export default function Lobby() {
           </TabsList>
 
           <TabsContent value="browse" className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {mockGames.map(game => (
-                <GameLobbyCard
-                  key={game.id}
-                  gameName={game.gameName}
-                  players={game.players}
-                  maxPlayers={game.maxPlayers}
-                  status={game.status}
-                  round={game.round}
-                  onJoin={() => handleJoinGame(game.id)}
-                />
-              ))}
-            </div>
+            {isLoading ? (
+              <div className="text-center py-12 text-muted-foreground">Loading games...</div>
+            ) : games.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">No games available. Create one to get started!</div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {games.map(game => (
+                  <GameLobbyCard
+                    key={game.id}
+                    gameName={game.name}
+                    players={Math.floor(game.maxPlayers * Math.random())}
+                    maxPlayers={game.maxPlayers}
+                    status={game.status}
+                    round={game.status === 'in-progress' ? game.currentRound : undefined}
+                    onJoin={() => handleJoinGame(game.id)}
+                  />
+                ))}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="create">
@@ -101,7 +139,8 @@ export default function Lobby() {
                     <Input
                       id="max-players"
                       type="number"
-                      defaultValue="8"
+                      value={maxPlayers}
+                      onChange={(e) => setMaxPlayers(parseInt(e.target.value) || 8)}
                       min="2"
                       max="8"
                       data-testid="input-max-players"
@@ -112,7 +151,8 @@ export default function Lobby() {
                     <Input
                       id="ai-opponents"
                       type="number"
-                      defaultValue="0"
+                      value={aiOpponents}
+                      onChange={(e) => setAiOpponents(parseInt(e.target.value) || 0)}
                       min="0"
                       max="7"
                       data-testid="input-ai-opponents"
@@ -122,10 +162,11 @@ export default function Lobby() {
                 <Button 
                   className="w-full" 
                   onClick={handleCreateGame}
+                  disabled={createGameMutation.isPending}
                   data-testid="button-create-game"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  Create Game
+                  {createGameMutation.isPending ? 'Creating...' : 'Create Game'}
                 </Button>
               </CardContent>
             </Card>

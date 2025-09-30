@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,16 +12,48 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Truck } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
-export default function DistributionForm() {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+interface DistributionFormProps {
+  gameId: string;
+  teamId: string;
+  round: number;
+}
+
+export default function DistributionForm({ gameId, teamId, round }: DistributionFormProps) {
+  const [from, setFrom] = useState('Factory');
+  const [to, setTo] = useState('Depot A');
   const [truck30, setTruck30] = useState('');
   const [truck60, setTruck60] = useState('');
+  const { toast } = useToast();
+
+  const submitDistributionMutation = useMutation({
+    mutationFn: () => apiRequest(`/api/games/${gameId}/distribution`, {
+      method: 'POST',
+      body: JSON.stringify({
+        teamId,
+        round,
+        fromLocation: from,
+        toLocation: to,
+        truck30Count: parseInt(truck30) || 0,
+        truck60Count: parseInt(truck60) || 0,
+      }),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
+      toast({ title: 'Distribution submitted successfully!' });
+      setTruck30('');
+      setTruck60('');
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Failed to submit distribution', description: error.message, variant: 'destructive' });
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Distribution submitted:', { from, to, truck30, truck60 });
+    submitDistributionMutation.mutate();
   };
 
   return (
@@ -39,10 +72,9 @@ export default function DistributionForm() {
                   <SelectValue placeholder="Select location" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="factory-evercrest">Factory - Evercrest</SelectItem>
-                  <SelectItem value="factory-emberdale">Factory - Emberdale</SelectItem>
-                  <SelectItem value="hub-oasis">Hub - Oasis City</SelectItem>
-                  <SelectItem value="hub-windmere">Hub - Windmere</SelectItem>
+                  <SelectItem value="Factory">Factory</SelectItem>
+                  <SelectItem value="Depot A">Depot A</SelectItem>
+                  <SelectItem value="Depot B">Depot B</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -53,9 +85,12 @@ export default function DistributionForm() {
                   <SelectValue placeholder="Select location" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="depot-riverton">Depot - Riverton</SelectItem>
-                  <SelectItem value="depot-virelia">Depot - Virelia</SelectItem>
-                  <SelectItem value="depot-brookhaven">Depot - Brookhaven</SelectItem>
+                  <SelectItem value="Depot A">Depot A</SelectItem>
+                  <SelectItem value="Depot B">Depot B</SelectItem>
+                  <SelectItem value="North">North</SelectItem>
+                  <SelectItem value="South">South</SelectItem>
+                  <SelectItem value="East">East</SelectItem>
+                  <SelectItem value="West">West</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -90,9 +125,14 @@ export default function DistributionForm() {
         </form>
       </CardContent>
       <CardFooter>
-        <Button type="submit" onClick={handleSubmit} data-testid="button-submit-distribution">
+        <Button 
+          type="submit" 
+          onClick={handleSubmit} 
+          disabled={submitDistributionMutation.isPending}
+          data-testid="button-submit-distribution"
+        >
           <Truck className="mr-2 h-4 w-4" />
-          Book Trucks
+          {submitDistributionMutation.isPending ? 'Submitting...' : 'Book Trucks'}
         </Button>
       </CardFooter>
     </Card>

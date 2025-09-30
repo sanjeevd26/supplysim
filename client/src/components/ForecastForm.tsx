@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,23 +12,53 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Save } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
-const products = ['Avion', 'Harmonia', 'Renara', 'SuperFuel', 'Nutron', 'VitaMax'];
-const regions = ['Novaria', 'LalaLand'];
-const depots = {
-  Novaria: ['Oasis City', 'Riverton', 'Virelia', 'Evercrest', 'Windmere', 'Brookhaven', 'Emberdale'],
-  LalaLand: ['Navanya', 'Duniyabad', 'Nizamgarh', 'Pimpor', 'Itahalli', 'Aliyur', 'Vidyapur', 'Indranagar']
-};
+const products = ['Product X', 'Product Y'];
+const regions = ['North', 'South', 'East', 'West'];
+const depots = ['Depot A', 'Depot B'];
 
-export default function ForecastForm() {
-  const [selectedRegion, setSelectedRegion] = useState<string>('Novaria');
-  const [selectedProduct, setSelectedProduct] = useState<string>('Avion');
-  const [selectedDepot, setSelectedDepot] = useState<string>('Oasis City');
+interface ForecastFormProps {
+  gameId: string;
+  teamId: string;
+  round: number;
+}
+
+export default function ForecastForm({ gameId, teamId, round }: ForecastFormProps) {
+  const [selectedRegion, setSelectedRegion] = useState<string>('North');
+  const [selectedProduct, setSelectedProduct] = useState<string>('Product X');
+  const [selectedDepot, setSelectedDepot] = useState<string>('Depot A');
   const [tdpValues, setTdpValues] = useState({ tdp1: '', tdp2: '', tdp3: '' });
+  const { toast } = useToast();
+
+  const submitForecastMutation = useMutation({
+    mutationFn: () => apiRequest(`/api/games/${gameId}/forecasts`, {
+      method: 'POST',
+      body: JSON.stringify({
+        teamId,
+        round,
+        region: selectedRegion,
+        depot: selectedDepot,
+        product: selectedProduct,
+        tdp1: parseInt(tdpValues.tdp1) || 0,
+        tdp2: parseInt(tdpValues.tdp2) || 0,
+        tdp3: parseInt(tdpValues.tdp3) || 0,
+      }),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
+      toast({ title: 'Forecast submitted successfully!' });
+      setTdpValues({ tdp1: '', tdp2: '', tdp3: '' });
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Failed to submit forecast', description: error.message, variant: 'destructive' });
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Forecast submitted:', { selectedRegion, selectedProduct, selectedDepot, tdpValues });
+    submitForecastMutation.mutate();
   };
 
   return (
@@ -72,7 +103,7 @@ export default function ForecastForm() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {depots[selectedRegion as keyof typeof depots].map(depot => (
+                  {depots.map(depot => (
                     <SelectItem key={depot} value={depot}>{depot}</SelectItem>
                   ))}
                 </SelectContent>
@@ -118,9 +149,14 @@ export default function ForecastForm() {
         </form>
       </CardContent>
       <CardFooter>
-        <Button type="submit" onClick={handleSubmit} data-testid="button-submit-forecast">
+        <Button 
+          type="submit" 
+          onClick={handleSubmit} 
+          disabled={submitForecastMutation.isPending}
+          data-testid="button-submit-forecast"
+        >
           <Save className="mr-2 h-4 w-4" />
-          Save Forecast
+          {submitForecastMutation.isPending ? 'Submitting...' : 'Save Forecast'}
         </Button>
       </CardFooter>
     </Card>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,19 +12,51 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DollarSign, TrendingUp } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
-const products = ['Avion', 'Harmonia', 'Renara', 'SuperFuel', 'Nutron', 'VitaMax'];
-const regions = ['Novaria', 'LalaLand'];
+const products = ['Product X', 'Product Y'];
+const regions = ['North', 'South', 'East', 'West'];
 
-export default function PricingForm() {
-  const [selectedRegion, setSelectedRegion] = useState<string>('Novaria');
-  const [selectedProduct, setSelectedProduct] = useState<string>('Avion');
+interface PricingFormProps {
+  gameId: string;
+  teamId: string;
+  round: number;
+}
+
+export default function PricingForm({ gameId, teamId, round }: PricingFormProps) {
+  const [selectedRegion, setSelectedRegion] = useState<string>('North');
+  const [selectedProduct, setSelectedProduct] = useState<string>('Product X');
   const [price, setPrice] = useState('');
   const [promotion, setPromotion] = useState('');
+  const { toast } = useToast();
+
+  const submitPricingMutation = useMutation({
+    mutationFn: () => apiRequest(`/api/games/${gameId}/pricing`, {
+      method: 'POST',
+      body: JSON.stringify({
+        teamId,
+        round,
+        region: selectedRegion,
+        product: selectedProduct,
+        price: parseFloat(price) || 0,
+        promotionBudget: parseFloat(promotion) || 0,
+      }),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
+      toast({ title: 'Pricing submitted successfully!' });
+      setPrice('');
+      setPromotion('');
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Failed to submit pricing', description: error.message, variant: 'destructive' });
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Pricing submitted:', { selectedRegion, selectedProduct, price, promotion });
+    submitPricingMutation.mutate();
   };
 
   return (
@@ -99,9 +132,14 @@ export default function PricingForm() {
         </form>
       </CardContent>
       <CardFooter>
-        <Button type="submit" onClick={handleSubmit} data-testid="button-submit-pricing">
+        <Button 
+          type="submit" 
+          onClick={handleSubmit} 
+          disabled={submitPricingMutation.isPending}
+          data-testid="button-submit-pricing"
+        >
           <DollarSign className="mr-2 h-4 w-4" />
-          Update Pricing
+          {submitPricingMutation.isPending ? 'Submitting...' : 'Update Pricing'}
         </Button>
       </CardFooter>
     </Card>
