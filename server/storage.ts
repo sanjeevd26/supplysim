@@ -35,6 +35,7 @@ export interface IStorage {
   createTeam(team: InsertTeam): Promise<Team>;
   getTeam(id: string): Promise<Team | undefined>;
   getTeamsByGame(gameId: string): Promise<Team[]>;
+  getAllTeams(): Promise<Team[]>;
   updateTeam(id: string, updates: Partial<Team>): Promise<Team | undefined>;
 
   // Participants
@@ -190,6 +191,10 @@ export class MemStorage implements IStorage {
 
   async getTeamsByGame(gameId: string): Promise<Team[]> {
     return Array.from(this.teams.values()).filter(team => team.gameId === gameId);
+  }
+
+  async getAllTeams(): Promise<Team[]> {
+    return Array.from(this.teams.values());
   }
 
   async updateTeam(id: string, updates: Partial<Team>): Promise<Team | undefined> {

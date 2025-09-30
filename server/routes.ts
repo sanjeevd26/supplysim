@@ -9,27 +9,95 @@ import {
   insertParticipantSchema,
   insertForecastSchema,
   insertPricingSchema,
-  insertDistributionSchema
+  insertDistributionSchema,
+  insertUserSchema,
+  type Game,
+  type Team
 } from "@shared/schema";
 import { z } from "zod";
 import { advanceRound } from "./roundProgression";
 import { broadcastToGame, gameConnections, type WSMessage } from "./ws";
+import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Game management APIs
+  // Setup authentication routes
+  setupAuth(app);
+
+  // User management APIs (Admin only)
   
-  // Get all games
-  app.get('/api/games', async (req, res) => {
+  // Get all users (Admin only)
+  app.get('/api/users', requireAdmin, async (req, res) => {
     try {
-      const games = await storage.getAllGames();
-      res.json(games);
+      const users = await storage.getAllUsers();
+      // Don't send passwords to client
+      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
+      res.json(usersWithoutPasswords);
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
   });
 
-  // Create a new game with admin setup
-  app.post('/api/games', async (req, res) => {
+  // Create a new user (Admin only)
+  app.post('/api/users', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertUserSchema.parse(req.body);
+      
+      // Check if username or email already exists
+      const existingUsername = await storage.getUserByUsername(validated.username);
+      if (existingUsername) {
+        return res.status(400).json({ message: 'Username already exists' });
+      }
+
+      const existingEmail = await storage.getUserByEmail(validated.email);
+      if (existingEmail) {
+        return res.status(400).json({ message: 'Email already exists' });
+      }
+
+      // Hash password before storing
+      const hashedPassword = await hashPassword(validated.password);
+      const user = await storage.createUser({
+        ...validated,
+        password: hashedPassword,
+      });
+
+      // Don't send password to client
+      const { password, ...userWithoutPassword } = user;
+      res.status(201).json(userWithoutPassword);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Game management APIs
+  
+  // Get all games (Admin sees all, Player sees only their own)
+  app.get('/api/games', requireAuth, async (req, res) => {
+    try {
+      const games = await storage.getAllGames();
+      
+      // Admin sees all games
+      if (req.user!.role === 'admin') {
+        return res.json(games);
+      }
+      
+      // Player only sees games where they have a team
+      const userEmail = req.user!.email;
+      const teams = await storage.getAllTeams();
+      const userTeams = teams.filter((team: Team) => team.email === userEmail);
+      const userGameIds = new Set(userTeams.map((team: Team) => team.gameId));
+      const filteredGames = games.filter((game: Game) => userGameIds.has(game.id));
+      
+      res.json(filteredGames);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Create a new game with admin setup (Admin only)
+  app.post('/api/games', requireAdmin, async (req, res) => {
     try {
       const validated = gameSetupSchema.parse({
         name: req.body.name,
