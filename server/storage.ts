@@ -37,6 +37,7 @@ export interface IStorage {
   getGame(id: string): Promise<Game | undefined>;
   getAllGames(): Promise<Game[]>;
   updateGame(id: string, updates: Partial<Game>): Promise<Game | undefined>;
+  deleteGame(id: string): Promise<boolean>;
 
   // Teams
   createTeam(team: InsertTeam): Promise<Team>;
@@ -220,6 +221,34 @@ export class MemStorage implements IStorage {
     const updated = { ...game, ...updates };
     this.games.set(id, updated);
     return updated;
+  }
+
+  async deleteGame(id: string): Promise<boolean> {
+    const deleted = this.games.delete(id);
+    // Also delete related data (cascading delete)
+    if (deleted) {
+      // Delete teams
+      const teams = Array.from(this.teams.values()).filter(t => t.gameId === id);
+      teams.forEach(t => this.teams.delete(t.id));
+      
+      // Delete participants
+      const participants = Array.from(this.participants.values()).filter(p => p.gameId === id);
+      participants.forEach(p => this.participants.delete(p.id));
+      
+      // Delete other game-related data
+      Array.from(this.forecasts.values()).filter(f => f.gameId === id).forEach(f => this.forecasts.delete(f.id));
+      Array.from(this.pricing.values()).filter(p => p.gameId === id).forEach(p => this.pricing.delete(p.id));
+      Array.from(this.distribution.values()).filter(d => d.gameId === id).forEach(d => this.distribution.delete(d.id));
+      Array.from(this.roundResults.values()).filter(r => r.gameId === id).forEach(r => this.roundResults.delete(r.id));
+      Array.from(this.regions.values()).filter(r => r.gameId === id).forEach(r => this.regions.delete(r.id));
+      Array.from(this.categories.values()).filter(c => c.gameId === id).forEach(c => this.categories.delete(c.id));
+      Array.from(this.products.values()).filter(p => p.gameId === id).forEach(p => this.products.delete(p.id));
+      Array.from(this.locations.values()).filter(l => l.gameId === id).forEach(l => this.locations.delete(l.id));
+      Array.from(this.productionLines.values()).filter(pl => pl.gameId === id).forEach(pl => this.productionLines.delete(pl.id));
+      Array.from(this.routes.values()).filter(r => r.gameId === id).forEach(r => this.routes.delete(r.id));
+      Array.from(this.salesHistory.values()).filter(sh => sh.gameId === id).forEach(sh => this.salesHistory.delete(sh.id));
+    }
+    return deleted;
   }
 
   // Teams

@@ -5,6 +5,7 @@ export type WSMessage =
   | { type: 'join_game', gameId: string, playerId: string }
   | { type: 'leave_game', gameId: string, playerId: string }
   | { type: 'game_updated', gameId: string, game: any }
+  | { type: 'game_deleted', gameId: string }
   | { type: 'team_updated', gameId: string, team: any }
   | { type: 'decision_submitted', gameId: string, teamId: string, decisionType: string }
   | { type: 'round_completed', gameId: string, round: number }

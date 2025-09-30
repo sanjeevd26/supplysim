@@ -1,22 +1,63 @@
 import { useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import GameSetupForm from "@/components/GameSetupForm";
 import { useAuth } from "@/hooks/use-auth";
-import { ArrowLeft, UserCog, LogOut } from "lucide-react";
+import { ArrowLeft, UserCog, LogOut, Pencil, Trash2 } from "lucide-react";
 import type { Game } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Lobby() {
   const [, setLocation] = useLocation();
   const { user, isAdmin, logoutMutation } = useAuth();
+  const { toast } = useToast();
 
   const { data: games = [], isLoading } = useQuery<Game[]>({
     queryKey: ['/api/games'],
   });
 
+  const deleteGameMutation = useMutation({
+    mutationFn: async (gameId: string) => {
+      const response = await fetch(`/api/games/${gameId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to delete game');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games'] });
+      toast({
+        title: "Game deleted",
+        description: "The game has been successfully deleted.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete game",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleJoinGame = (gameId: string) => {
     setLocation(`/game?gameId=${gameId}`);
+  };
+
+  const handleEditGame = (gameId: string) => {
+    setLocation(`/setup-wizard?gameId=${gameId}`);
+  };
+
+  const handleDeleteGame = async (gameId: string, gameName: string) => {
+    if (confirm(`Are you sure you want to delete "${gameName}"? This action cannot be undone.`)) {
+      deleteGameMutation.mutate(gameId);
+    }
   };
 
   const handleLogout = async () => {
@@ -118,6 +159,27 @@ export default function Lobby() {
                       }`}>
                         {game.status}
                       </span>
+                      {isAdmin && (
+                        <>
+                          <Button 
+                            variant="outline"
+                            size="icon"
+                            onClick={() => handleEditGame(game.id)}
+                            data-testid={`button-edit-${game.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="outline"
+                            size="icon"
+                            onClick={() => handleDeleteGame(game.id, game.name)}
+                            disabled={deleteGameMutation.isPending}
+                            data-testid={`button-delete-${game.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
                       <Button 
                         size="sm"
                         onClick={() => handleJoinGame(game.id)}

@@ -236,6 +236,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete game
+  app.delete('/api/games/:gameId', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const deleted = await storage.deleteGame(req.params.gameId);
+      
+      if (deleted) {
+        // Notify all connected clients about game deletion
+        broadcastToGame(req.params.gameId, {
+          type: 'game_deleted',
+          gameId: req.params.gameId,
+        });
+        
+        res.json({ message: 'Game deleted successfully' });
+      } else {
+        res.status(500).json({ message: 'Failed to delete game' });
+      }
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
   // Start a game
   app.post('/api/games/:gameId/start', async (req, res) => {
     try {

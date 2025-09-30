@@ -89,6 +89,14 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
+  async deleteGame(id: string): Promise<boolean> {
+    // Cascading delete is handled by the database (onDelete: 'cascade' in schema)
+    const result = await db.delete(games)
+      .where(eq(games.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
   async createTeam(team: InsertTeam): Promise<Team> {
     const result = await db.insert(teams).values(team).returning();
     return result[0];
