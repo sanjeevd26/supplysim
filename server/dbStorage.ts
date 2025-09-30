@@ -480,22 +480,32 @@ export class DbStorage implements IStorage {
       productsToCreate.map(p => this.createProduct(p))
     );
 
+    // Locations matching the distribution network diagram
     const locationsToCreate: InsertLocation[] = [
-      { gameId, regionId: novaria.id, name: "NovaFactory1", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 5000 },
-      { gameId, regionId: novaria.id, name: "NovaFactory2", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 5000 },
-      { gameId, regionId: novaria.id, name: "NovaFactory3", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 4000 },
-      { gameId, regionId: lalaland.id, name: "LalaFactory1", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 6000 },
-      { gameId, regionId: lalaland.id, name: "LalaFactory2", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 6000 },
-      { gameId, regionId: lalaland.id, name: "LalaFactory3", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 5000 },
-      { gameId, regionId: novaria.id, name: "NovaHub", type: "hub", storageCostPerPalletPerTDP: 3.0, capacity: 3000 },
-      { gameId, regionId: lalaland.id, name: "LalaHub", type: "hub", storageCostPerPalletPerTDP: 2.2, capacity: 4000 },
-      { gameId, regionId: novaria.id, name: "NovaCentralHub", type: "hub", storageCostPerPalletPerTDP: 3.0, capacity: 3500 },
-      { gameId, regionId: lalaland.id, name: "LalaCentralHub", type: "hub", storageCostPerPalletPerTDP: 2.2, capacity: 4500 },
-      { gameId, regionId: novaria.id, name: "NovaDepot1", type: "depot", storageCostPerPalletPerTDP: 3.5, capacity: 2000 },
-      { gameId, regionId: novaria.id, name: "NovaDepot2", type: "depot", storageCostPerPalletPerTDP: 3.5, capacity: 2000 },
-      { gameId, regionId: lalaland.id, name: "LalaDepot1", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 },
-      { gameId, regionId: lalaland.id, name: "LalaDepot2", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 },
-      { gameId, regionId: lalaland.id, name: "LalaDepot3", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 }
+      // NOVARIA - Personal Care Factories
+      { gameId, regionId: novaria.id, name: "Riverton", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 5000 },
+      { gameId, regionId: novaria.id, name: "Virelia", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 5000 },
+      // NOVARIA - Nutrition Factory
+      { gameId, regionId: novaria.id, name: "Emberdale", type: "factory", storageCostPerPalletPerTDP: 2.5, capacity: 4000 },
+      // NOVARIA - Hub
+      { gameId, regionId: novaria.id, name: "Evercrest", type: "hub", storageCostPerPalletPerTDP: 3.0, capacity: 3000 },
+      // NOVARIA - Depots
+      { gameId, regionId: novaria.id, name: "Oasis City", type: "depot", storageCostPerPalletPerTDP: 3.5, capacity: 2000 },
+      { gameId, regionId: novaria.id, name: "Windmere", type: "depot", storageCostPerPalletPerTDP: 3.5, capacity: 2000 },
+      { gameId, regionId: novaria.id, name: "Brookhaven", type: "depot", storageCostPerPalletPerTDP: 3.5, capacity: 2000 },
+      
+      // LALALAND - Personal Care Factories
+      { gameId, regionId: lalaland.id, name: "Navanya", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 6000 },
+      { gameId, regionId: lalaland.id, name: "Pimpor", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 6000 },
+      // LALALAND - Nutrition Factory
+      { gameId, regionId: lalaland.id, name: "Vidyapur", type: "factory", storageCostPerPalletPerTDP: 1.8, capacity: 5000 },
+      // LALALAND - Hubs
+      { gameId, regionId: lalaland.id, name: "Duniyabad", type: "hub", storageCostPerPalletPerTDP: 2.2, capacity: 4000 },
+      { gameId, regionId: lalaland.id, name: "Itahalli", type: "hub", storageCostPerPalletPerTDP: 2.2, capacity: 4500 },
+      // LALALAND - Depots
+      { gameId, regionId: lalaland.id, name: "Indranagar", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 },
+      { gameId, regionId: lalaland.id, name: "Nizamgarh", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 },
+      { gameId, regionId: lalaland.id, name: "Aliyur", type: "depot", storageCostPerPalletPerTDP: 2.5, capacity: 2500 }
     ];
 
     const createdLocations = await Promise.all(
@@ -604,52 +614,66 @@ export class DbStorage implements IStorage {
       routesToCreate.map(r => this.createRoute(r))
     );
 
+    // Generate TDP-level sales history at Depot-Product granularity
     const salesHistoryToCreate: InsertSalesHistory[] = [];
     const currentYear = new Date().getFullYear();
     const baseYear = currentYear - 3;
 
     for (let year = baseYear; year < currentYear; year++) {
       for (let month = 1; month <= 12; month++) {
-        for (const product of createdProducts) {
-          for (const region of createdRegions) {
-            const monthsSinceStart = (year - baseYear) * 12 + (month - 1);
-            
-            let baseUnits = 0;
-            if (region.name === "Novaria") {
-              if (product.name === "Avion") baseUnits = 18000;
-              else if (product.name === "Harmonia") baseUnits = 16000;
-              else if (product.name === "Renara") baseUnits = 20000;
-              else if (product.name === "Nutron") baseUnits = 22000;
-              else if (product.name === "SuperFuel") baseUnits = 19000;
-              else if (product.name === "VitaMax") baseUnits = 17000;
-            } else {
-              if (product.name === "Avion") baseUnits = 25000;
-              else if (product.name === "Harmonia") baseUnits = 22000;
-              else if (product.name === "Renara") baseUnits = 28000;
-              else if (product.name === "Nutron") baseUnits = 30000;
-              else if (product.name === "SuperFuel") baseUnits = 26000;
-              else if (product.name === "VitaMax") baseUnits = 24000;
+        for (let tdp = 1; tdp <= 3; tdp++) {
+          for (const product of createdProducts) {
+            for (const depot of depots) {
+              const monthsSinceStart = (year - baseYear) * 12 + (month - 1);
+              
+              // Determine region for this depot
+              const depotRegion = createdRegions.find(r => r.id === depot.regionId);
+              const isNovaria = depotRegion?.name === "Novaria";
+              
+              // Base units per TDP per depot (approximately 1/3 of monthly regional demand distributed across depots)
+              let baseUnitsPerTDP = 0;
+              if (isNovaria) {
+                if (product.name === "Avion") baseUnitsPerTDP = 2000;
+                else if (product.name === "Harmonia") baseUnitsPerTDP = 1800;
+                else if (product.name === "Renara") baseUnitsPerTDP = 2200;
+                else if (product.name === "Nutron") baseUnitsPerTDP = 2400;
+                else if (product.name === "SuperFuel") baseUnitsPerTDP = 2100;
+                else if (product.name === "VitaMax") baseUnitsPerTDP = 1900;
+              } else {
+                if (product.name === "Avion") baseUnitsPerTDP = 2800;
+                else if (product.name === "Harmonia") baseUnitsPerTDP = 2500;
+                else if (product.name === "Renara") baseUnitsPerTDP = 3100;
+                else if (product.name === "Nutron") baseUnitsPerTDP = 3300;
+                else if (product.name === "SuperFuel") baseUnitsPerTDP = 2900;
+                else if (product.name === "VitaMax") baseUnitsPerTDP = 2700;
+              }
+
+              const growthRate = depotRegion?.marketType === "developed" ? 0.02 : 0.08;
+              const growthFactor = Math.pow(1 + growthRate, monthsSinceStart / 12);
+              
+              // Seasonality varies by month
+              const seasonality = 1 + 0.1 * Math.sin((month - 1) * Math.PI / 6);
+              
+              // TDP variation (TDP1 slightly higher, TDP3 slightly lower)
+              const tdpFactor = tdp === 1 ? 1.05 : tdp === 3 ? 0.95 : 1.0;
+              
+              // Random variation
+              const randomVariation = 0.85 + Math.random() * 0.3;
+              
+              const units = Math.round(baseUnitsPerTDP * growthFactor * seasonality * tdpFactor * randomVariation);
+              const revenue = units * product.basePrice;
+
+              salesHistoryToCreate.push({
+                gameId,
+                productId: product.id,
+                depotId: depot.id,
+                year,
+                month,
+                tdp,
+                units,
+                revenue
+              });
             }
-
-            const growthRate = region.marketType === "developed" ? 0.02 : 0.08;
-            const growthFactor = Math.pow(1 + growthRate, monthsSinceStart / 12);
-            
-            const seasonality = 1 + 0.1 * Math.sin((month - 1) * Math.PI / 6);
-            
-            const randomVariation = 0.9 + Math.random() * 0.2;
-            
-            const units = Math.round(baseUnits * growthFactor * seasonality * randomVariation);
-            const revenue = units * product.basePrice;
-
-            salesHistoryToCreate.push({
-              gameId,
-              productId: product.id,
-              regionId: region.id,
-              year,
-              month,
-              units,
-              revenue
-            });
           }
         }
       }

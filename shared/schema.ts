@@ -337,14 +337,15 @@ export const insertRouteSchema = createInsertSchema(routes).omit({
 export type InsertRoute = z.infer<typeof insertRouteSchema>;
 export type Route = typeof routes.$inferSelect;
 
-// Sales History
+// Sales History (TDP-level at Depot-Product granularity)
 export const salesHistory = pgTable("sales_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
   productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
-  regionId: varchar("region_id").notNull().references(() => regions.id, { onDelete: 'cascade' }),
+  depotId: varchar("depot_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
   year: integer("year").notNull(),
   month: integer("month").notNull(), // 1-12
+  tdp: integer("tdp").notNull(), // 1, 2, or 3 (Ten Day Period)
   units: integer("units").notNull(),
   revenue: real("revenue").notNull(),
 });
@@ -353,6 +354,7 @@ export const insertSalesHistorySchema = createInsertSchema(salesHistory).omit({
   id: true,
 }).extend({
   month: z.number().min(1).max(12),
+  tdp: z.number().min(1).max(3),
   units: z.number().min(0),
 });
 
