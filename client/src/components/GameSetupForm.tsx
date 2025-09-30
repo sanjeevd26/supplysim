@@ -55,8 +55,11 @@ export default function GameSetupForm() {
     },
     onSuccess: (game: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/games'] });
-      toast({ title: 'Game created successfully!' });
-      setLocation(`/game?gameId=${game.id}`);
+      toast({ 
+        title: 'Game created successfully!',
+        description: 'Configure your supply chain before starting the game.'
+      });
+      setLocation(`/game-setup?gameId=${game.id}`);
     },
     onError: (error: Error) => {
       toast({ 

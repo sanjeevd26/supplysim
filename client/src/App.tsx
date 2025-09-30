@@ -9,6 +9,7 @@ import Login from "@/pages/Login";
 import Landing from "@/pages/Landing";
 import Lobby from "@/pages/Lobby";
 import Game from "@/pages/Game";
+import GameSetupWizard from "@/pages/GameSetupWizard";
 import NotFound from "@/pages/not-found";
 import Users from "@/pages/Users";
 
@@ -19,6 +20,7 @@ function Router() {
       <ProtectedRoute path="/" component={Landing} />
       <ProtectedRoute path="/lobby" component={Lobby} />
       <ProtectedRoute path="/game" component={Game} />
+      <ProtectedRoute path="/game-setup" component={GameSetupWizard} requireAdmin={true} />
       <ProtectedRoute path="/users" component={Users} requireAdmin={true} />
       <Route component={NotFound} />
     </Switch>
