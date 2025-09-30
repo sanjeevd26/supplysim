@@ -3,17 +3,23 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider } from "@/hooks/use-auth";
+import { ProtectedRoute } from "@/lib/protected-route";
+import Login from "@/pages/Login";
 import Landing from "@/pages/Landing";
 import Lobby from "@/pages/Lobby";
 import Game from "@/pages/Game";
+import Users from "@/pages/Users";
 import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Landing} />
-      <Route path="/lobby" component={Lobby} />
-      <Route path="/game" component={Game} />
+      <Route path="/login" component={Login} />
+      <ProtectedRoute path="/" component={Landing} />
+      <ProtectedRoute path="/lobby" component={Lobby} />
+      <ProtectedRoute path="/game" component={Game} />
+      <ProtectedRoute path="/users" component={Users} requireAdmin={true} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -22,10 +28,12 @@ function Router() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
