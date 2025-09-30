@@ -136,28 +136,14 @@ function generateCityName(rng: () => number, used: Set<string>): string {
   return name;
 }
 
-// Generate location name by type
+// Generate location name by type (using city/town names)
 function generateLocationName(
   rng: () => number,
   type: 'factory' | 'hub' | 'depot',
   used: Set<string>
 ): string {
-  let name = '';
-  let attempts = 0;
-  
-  const prefixes = type === 'factory' ? FACTORY_PREFIXES :
-                   type === 'hub' ? HUB_PREFIXES : DEPOT_PREFIXES;
-  const suffixes = type === 'factory' ? FACTORY_SUFFIXES :
-                   type === 'hub' ? HUB_SUFFIXES : DEPOT_SUFFIXES;
-  
-  while ((!name || used.has(name)) && attempts < 100) {
-    const prefix = prefixes[Math.floor(rng() * prefixes.length)];
-    const suffix = suffixes[Math.floor(rng() * suffixes.length)];
-    name = prefix + suffix;
-    attempts++;
-  }
-  used.add(name);
-  return name;
+  // All locations use city/town names regardless of type
+  return generateCityName(rng, used);
 }
 
 // Generate product name by category
