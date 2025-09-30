@@ -110,14 +110,41 @@ Preferred communication style: Simple, everyday language.
 
 ### Authentication and Authorization
 
-**Current State**: Minimal authentication infrastructure in place (users table exists)
+**Current State**: Fully implemented session-based authentication with role-based access control
 
-**Game Access Control**: 
-- Admin email stored per game
-- Participant-based access through team membership
-- No password authentication currently implemented
+**Authentication System**:
+- Session-based auth using passport.js with LocalStrategy
+- Password hashing with scrypt (salted, 64-byte derived keys)
+- Express-session with httpOnly, secure cookies (production)
+- Multi-device login support through server-side session storage
+- Admin user (d.sanjeev@gmail.com) automatically seeded on startup
 
-**Future Consideration**: Authentication system needs implementation for production use
+**User Roles**:
+- **Admin**: Full access to all features, can create users and games, sees all data
+- **Player**: Limited access, can only view their own games and participate in assigned teams
+
+**Access Control**:
+- Protected API routes using requireAuth and requireAdmin middleware
+- Frontend protected routes using ProtectedRoute component with role checking
+- Data filtering: Players only see games where they have team assignments
+- Admin sees all games and can manage all users
+
+**User Management**:
+- Admin-only user creation through /users page
+- Required fields: username, email, password, role
+- Validation: unique username/email, minimum password length (6 chars)
+- No self-registration - only admins can create accounts
+
+**Security Features**:
+- Passwords never sent to client (omitted from all API responses)
+- SESSION_SECRET required and validated at startup
+- Server-side role enforcement on all sensitive endpoints
+- Client-side route protection with role-based rendering
+
+**Default Credentials**:
+- Email: d.sanjeev@gmail.com
+- Username: admin
+- Password: admin123 (change after first login)
 
 ## External Dependencies
 
