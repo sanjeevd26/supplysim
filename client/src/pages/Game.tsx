@@ -11,7 +11,7 @@ import type { Game, Team } from "@shared/schema";
 
 export default function Game() {
   const [location] = useLocation();
-  const params = new URLSearchParams(location.split('?')[1]);
+  const params = new URLSearchParams(window.location.search);
   const gameId = params.get('gameId');
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const { toast } = useToast();
