@@ -27,8 +27,8 @@ export default function GameSetupForm() {
   const { toast } = useToast();
   const [gameName, setGameName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
-  const [totalTeams, setTotalTeams] = useState(8);
-  const [totalRounds, setTotalRounds] = useState(12);
+  const [totalTeams, setTotalTeams] = useState(4);
+  const [totalRounds, setTotalRounds] = useState("12");
   const [roundDuration, setRoundDuration] = useState("1440"); // in minutes, default 1 day
   const [humanTeams, setHumanTeams] = useState<HumanTeam[]>([
     { id: crypto.randomUUID(), teamName: "", email: "" }
@@ -46,7 +46,7 @@ export default function GameSetupForm() {
         adminEmail,
         totalTeams,
         humanTeams: humanTeams.length,
-        totalRounds,
+        totalRounds: parseInt(totalRounds),
         roundDurationMinutes: parseInt(roundDuration),
         humanTeamConfigs,
       });
@@ -119,6 +119,13 @@ export default function GameSetupForm() {
     { value: "10080", label: "7 days" },
   ];
 
+  const totalRoundsOptions = [
+    { value: "3", label: "3 rounds" },
+    { value: "6", label: "6 rounds" },
+    { value: "9", label: "9 rounds" },
+    { value: "12", label: "12 rounds" },
+  ];
+
   const aiTeamsCount = totalTeams - humanTeams.length;
 
   return (
@@ -159,28 +166,31 @@ export default function GameSetupForm() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="totalTeams">Total Teams</Label>
+                <Label htmlFor="totalTeams">Total Teams (4-8)</Label>
                 <Input
                   id="totalTeams"
                   type="number"
-                  min="1"
-                  max="20"
+                  min="4"
+                  max="8"
                   value={totalTeams}
-                  onChange={(e) => setTotalTeams(parseInt(e.target.value) || 1)}
+                  onChange={(e) => setTotalTeams(parseInt(e.target.value) || 4)}
                   data-testid="input-total-teams"
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="totalRounds">Number of Rounds</Label>
-                <Input
-                  id="totalRounds"
-                  type="number"
-                  min="1"
-                  max="50"
-                  value={totalRounds}
-                  onChange={(e) => setTotalRounds(parseInt(e.target.value) || 1)}
-                  data-testid="input-total-rounds"
-                />
+                <Select value={totalRounds} onValueChange={setTotalRounds}>
+                  <SelectTrigger id="totalRounds" data-testid="select-total-rounds">
+                    <SelectValue placeholder="Select rounds" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {totalRoundsOptions.map(option => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="roundDuration">Round Duration</Label>

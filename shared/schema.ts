@@ -51,8 +51,11 @@ export const insertGameSchema = createInsertSchema(games).omit({
   status: gameStatusEnum.optional(),
   roundDurationMinutes: z.number().min(120, "Minimum round duration is 2 hours").max(10080, "Maximum round duration is 7 days").optional(),
   adminEmail: z.string().email("Invalid admin email"),
-  totalTeams: z.number().min(1, "Must have at least 1 team").max(20, "Maximum 20 teams"),
-  humanTeams: z.number().min(0, "Cannot have negative human teams"),
+  totalTeams: z.number().min(4, "Must have at least 4 teams").max(8, "Maximum 8 teams"),
+  humanTeams: z.number().min(1, "Must have at least 1 human team"),
+  totalRounds: z.number().refine((val) => [3, 6, 9, 12].includes(val), {
+    message: "Total rounds must be 3, 6, 9, or 12",
+  }).optional(),
 });
 
 export type InsertGame = z.infer<typeof insertGameSchema>;
