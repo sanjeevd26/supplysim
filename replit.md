@@ -83,7 +83,13 @@ Preferred communication style: Simple, everyday language.
 
 ### Data Storage Solution
 
-**Storage**: In-memory storage (MemStorage) as per project guidelines
+**Storage**: PostgreSQL database using Neon serverless with Drizzle ORM (DbStorage implementation)
+
+**Database Connection**: 
+- Neon serverless PostgreSQL via `@neondatabase/serverless`
+- Drizzle ORM for type-safe database queries
+- Connection configured in `server/db.ts`
+- Session storage using `connect-pg-simple` for PostgreSQL-backed sessions
 
 **Schema Design** (defined in `shared/schema.ts`):
 
@@ -113,7 +119,7 @@ Preferred communication style: Simple, everyday language.
 - Zod schema validation using drizzle-zod integration
 - Enum-based status tracking (waiting, in-progress, completed)
 
-**Storage Abstraction**: Interface-based storage layer (`storage.ts`) with MemStorage implementation
+**Storage Abstraction**: Interface-based storage layer (`storage.ts`) with DbStorage implementation (`server/dbStorage.ts`)
 
 **Supply Chain Seeding**:
 - Automatic generation of comprehensive supply chain network when games are created
