@@ -11,6 +11,13 @@ import {
   insertPricingSchema,
   insertDistributionSchema,
   insertUserSchema,
+  insertRegionSchema,
+  insertCategorySchema,
+  insertProductSchema,
+  insertLocationSchema,
+  insertProductionLineSchema,
+  insertRouteSchema,
+  insertSalesHistorySchema,
   type Game,
   type Team
 } from "@shared/schema";
@@ -585,6 +592,388 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
       res.json(results);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // ===== Supply Chain Configuration Routes =====
+
+  // Regions
+  app.get('/api/games/:gameId/regions', requireAuth, async (req, res) => {
+    try {
+      const regions = await storage.getRegionsByGame(req.params.gameId);
+      res.json(regions);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/regions', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertRegionSchema.parse({
+        gameId: req.params.gameId,
+        ...req.body
+      });
+      const region = await storage.createRegion(validated);
+      res.json(region);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.patch('/api/regions/:id', requireAdmin, async (req, res) => {
+    try {
+      // Validate update payload (partial schema, no gameId/id changes)
+      const updateSchema = insertRegionSchema.partial().omit({ gameId: true });
+      const validated = updateSchema.parse(req.body);
+      
+      const updated = await storage.updateRegion(req.params.id, validated);
+      if (!updated) {
+        return res.status(404).json({ message: 'Region not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.delete('/api/regions/:id', requireAdmin, async (req, res) => {
+    try {
+      const success = await storage.deleteRegion(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Region not found' });
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Categories
+  app.get('/api/games/:gameId/categories', requireAuth, async (req, res) => {
+    try {
+      const categories = await storage.getCategoriesByGame(req.params.gameId);
+      res.json(categories);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/categories', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertCategorySchema.parse({
+        gameId: req.params.gameId,
+        ...req.body
+      });
+      const category = await storage.createCategory(validated);
+      res.json(category);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.patch('/api/categories/:id', requireAdmin, async (req, res) => {
+    try {
+      // Validate update payload (partial schema, no gameId/id changes)
+      const updateSchema = insertCategorySchema.partial().omit({ gameId: true });
+      const validated = updateSchema.parse(req.body);
+      
+      const updated = await storage.updateCategory(req.params.id, validated);
+      if (!updated) {
+        return res.status(404).json({ message: 'Category not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.delete('/api/categories/:id', requireAdmin, async (req, res) => {
+    try {
+      const success = await storage.deleteCategory(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Category not found' });
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Products
+  app.get('/api/games/:gameId/products', requireAuth, async (req, res) => {
+    try {
+      const products = await storage.getProductsByGame(req.params.gameId);
+      res.json(products);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/products', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertProductSchema.parse({
+        gameId: req.params.gameId,
+        ...req.body
+      });
+      const product = await storage.createProduct(validated);
+      res.json(product);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.patch('/api/products/:id', requireAdmin, async (req, res) => {
+    try {
+      // Validate update payload (partial schema, no gameId/id changes)
+      const updateSchema = insertProductSchema.partial().omit({ gameId: true });
+      const validated = updateSchema.parse(req.body);
+      
+      const updated = await storage.updateProduct(req.params.id, validated);
+      if (!updated) {
+        return res.status(404).json({ message: 'Product not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.delete('/api/products/:id', requireAdmin, async (req, res) => {
+    try {
+      const success = await storage.deleteProduct(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Product not found' });
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Locations
+  app.get('/api/games/:gameId/locations', requireAuth, async (req, res) => {
+    try {
+      const locations = await storage.getLocationsByGame(req.params.gameId);
+      res.json(locations);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/locations', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertLocationSchema.parse({
+        gameId: req.params.gameId,
+        ...req.body
+      });
+      const location = await storage.createLocation(validated);
+      res.json(location);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.patch('/api/locations/:id', requireAdmin, async (req, res) => {
+    try {
+      // Validate update payload (partial schema, no gameId/id changes)
+      const updateSchema = insertLocationSchema.partial().omit({ gameId: true });
+      const validated = updateSchema.parse(req.body);
+      
+      const updated = await storage.updateLocation(req.params.id, validated);
+      if (!updated) {
+        return res.status(404).json({ message: 'Location not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.delete('/api/locations/:id', requireAdmin, async (req, res) => {
+    try {
+      const success = await storage.deleteLocation(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Location not found' });
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Production Lines
+  app.get('/api/games/:gameId/production-lines', requireAuth, async (req, res) => {
+    try {
+      const lines = await storage.getProductionLinesByGame(req.params.gameId);
+      res.json(lines);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/production-lines', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertProductionLineSchema.parse({
+        gameId: req.params.gameId,
+        ...req.body
+      });
+      const line = await storage.createProductionLine(validated);
+      res.json(line);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.patch('/api/production-lines/:id', requireAdmin, async (req, res) => {
+    try {
+      // Validate update payload (partial schema, no gameId/id changes)
+      const updateSchema = insertProductionLineSchema.partial().omit({ gameId: true });
+      const validated = updateSchema.parse(req.body);
+      
+      const updated = await storage.updateProductionLine(req.params.id, validated);
+      if (!updated) {
+        return res.status(404).json({ message: 'Production line not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.delete('/api/production-lines/:id', requireAdmin, async (req, res) => {
+    try {
+      const success = await storage.deleteProductionLine(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Production line not found' });
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Routes
+  app.get('/api/games/:gameId/routes', requireAuth, async (req, res) => {
+    try {
+      const routes = await storage.getRoutesByGame(req.params.gameId);
+      res.json(routes);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/routes', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertRouteSchema.parse({
+        gameId: req.params.gameId,
+        ...req.body
+      });
+      const route = await storage.createRoute(validated);
+      res.json(route);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.patch('/api/routes/:id', requireAdmin, async (req, res) => {
+    try {
+      // Validate update payload (partial schema, no gameId/id changes)
+      const updateSchema = insertRouteSchema.partial().omit({ gameId: true });
+      const validated = updateSchema.parse(req.body);
+      
+      const updated = await storage.updateRoute(req.params.id, validated);
+      if (!updated) {
+        return res.status(404).json({ message: 'Route not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.delete('/api/routes/:id', requireAdmin, async (req, res) => {
+    try {
+      const success = await storage.deleteRoute(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Route not found' });
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Sales History
+  app.get('/api/games/:gameId/sales-history', requireAuth, async (req, res) => {
+    try {
+      const history = await storage.getSalesHistoryByGame(req.params.gameId);
+      res.json(history);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/sales-history', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertSalesHistorySchema.parse({
+        gameId: req.params.gameId,
+        ...req.body
+      });
+      const history = await storage.createSalesHistory(validated);
+      res.json(history);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.delete('/api/sales-history/:id', requireAdmin, async (req, res) => {
+    try {
+      const success = await storage.deleteSalesHistory(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Sales history not found' });
+      }
+      res.json({ success: true });
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
