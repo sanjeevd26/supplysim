@@ -110,14 +110,24 @@ function analyzeSalesHistory(
   const avgSales = tdpSales.reduce((sum, val) => sum + val, 0) / tdpSales.length;
 
   // Detect trend (compare recent vs older data)
-  const midPoint = Math.floor(relevantHistory.length / 2);
-  const recentSales = relevantHistory.slice(midPoint);
-  const olderSales = relevantHistory.slice(0, midPoint);
-  
-  const recentAvg = recentSales.reduce((sum, h) => sum + h.units, 0) / recentSales.length;
-  const olderAvg = olderSales.reduce((sum, h) => sum + h.units, 0) / olderSales.length;
-  
-  const trend = olderAvg > 0 ? recentAvg / olderAvg : 1.0;
+  // Need at least 2 records to calculate a trend
+  let trend = 1.0;
+  if (relevantHistory.length >= 2) {
+    const midPoint = Math.floor(relevantHistory.length / 2);
+    const recentSales = relevantHistory.slice(midPoint);
+    const olderSales = relevantHistory.slice(0, midPoint);
+    
+    // Only calculate if both slices have data
+    if (recentSales.length > 0 && olderSales.length > 0) {
+      const recentAvg = recentSales.reduce((sum, h) => sum + h.units, 0) / recentSales.length;
+      const olderAvg = olderSales.reduce((sum, h) => sum + h.units, 0) / olderSales.length;
+      
+      // Guard against division by zero
+      if (olderAvg > 0 && !isNaN(recentAvg) && !isNaN(olderAvg)) {
+        trend = recentAvg / olderAvg;
+      }
+    }
+  }
 
   // Apply seasonal factor based on round number
   const seasonalFactor = 1 + 0.15 * Math.sin((context.round / 12) * 2 * Math.PI);
@@ -125,10 +135,13 @@ function analyzeSalesHistory(
   // Calculate forecasts with growth trend and seasonality
   const baseForecast = Math.round(avgSales * trend * seasonalFactor);
   
+  // Final safety check - ensure no NaN values
+  const safeForecast = isNaN(baseForecast) || baseForecast < 0 ? 500 : baseForecast;
+  
   return {
-    avgTDP1: baseForecast,
-    avgTDP2: Math.round(baseForecast * 0.95), // Slight decay over TDPs
-    avgTDP3: Math.round(baseForecast * 0.90),
+    avgTDP1: safeForecast,
+    avgTDP2: Math.round(safeForecast * 0.95), // Slight decay over TDPs
+    avgTDP3: Math.round(safeForecast * 0.90),
     trend,
   };
 }

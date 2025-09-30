@@ -8,9 +8,6 @@ import type {
 } from "@shared/schema";
 
 // Simulation constants
-const REGIONS = ['North', 'South', 'East', 'West'];
-const DEPOTS = ['D1', 'D2', 'D3'];
-const PRODUCTS = ['A', 'B'];
 const BASE_DEMAND = 1000; // Base demand per region/product
 const DEMAND_VARIANCE = 0.2; // ±20% variance
 const BASE_PRICE = 50; // Base price per unit
@@ -93,31 +90,38 @@ export function calculateDemand(
 ): DemandResult[] {
   const results: DemandResult[] = [];
 
-  for (const region of REGIONS) {
-    for (const product of PRODUCTS) {
-      // Get pricing for this region/product
-      const price = pricing.find(
-        p => p.region === region && p.product === product
-      );
+  // Extract unique region-product combinations from pricing decisions
+  // This makes the simulation work with any supply chain configuration
+  const regionProductPairs = new Set<string>();
+  for (const price of pricing) {
+    regionProductPairs.add(`${price.region}|${price.product}`);
+  }
 
-      // Generate actual demand
-      const actualDemand = generateActualDemand(region, product, round, price);
+  for (const pair of Array.from(regionProductPairs)) {
+    const [region, product] = pair.split('|');
+    
+    // Get pricing for this region/product
+    const price = pricing.find(
+      p => p.region === region && p.product === product
+    );
 
-      // Get forecast (sum of TDP forecasts across all depots)
-      const forecastSum = forecasts
-        .filter(f => f.region === region && f.product === product)
-        .reduce((sum, f) => sum + f.tdp1 + f.tdp2 + f.tdp3, 0);
+    // Generate actual demand
+    const actualDemand = generateActualDemand(region, product, round, price);
 
-      const accuracy = calculateForecastAccuracy(actualDemand, forecastSum);
+    // Get forecast (sum of TDP forecasts across all depots)
+    const forecastSum = forecasts
+      .filter(f => f.region === region && f.product === product)
+      .reduce((sum, f) => sum + f.tdp1 + f.tdp2 + f.tdp3, 0);
 
-      results.push({
-        region,
-        product,
-        actualDemand,
-        forecast: forecastSum,
-        forecastAccuracy: accuracy,
-      });
-    }
+    const accuracy = calculateForecastAccuracy(actualDemand, forecastSum);
+
+    results.push({
+      region,
+      product,
+      actualDemand,
+      forecast: forecastSum,
+      forecastAccuracy: accuracy,
+    });
   }
 
   return results;
