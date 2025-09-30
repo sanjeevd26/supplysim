@@ -14,7 +14,7 @@ import RegionsStep from "@/components/setup-wizard/RegionsStep";
 import ProductsStep from "@/components/setup-wizard/ProductsStep";
 import LocationsStep from "@/components/setup-wizard/LocationsStep";
 import ProductionLinesStep from "@/components/setup-wizard/ProductionLinesStep";
-import RoutesStep from "@/components/setup-wizard/RoutesStep";
+import NetworkDiagram from "@/components/NetworkDiagram";
 import SalesHistoryStep from "@/components/setup-wizard/SalesHistoryStep";
 import FinalizeStep from "@/components/setup-wizard/FinalizeStep";
 
@@ -23,8 +23,8 @@ const STEPS = [
   { id: 2, title: "Products", description: "Review product portfolio and categories" },
   { id: 3, title: "Locations", description: "Configure factories, hubs, and depots" },
   { id: 4, title: "Production", description: "Set up production lines and capabilities" },
-  { id: 5, title: "Routes", description: "Define transportation network" },
-  { id: 6, title: "History", description: "Review sales data (3 years)" },
+  { id: 5, title: "Network", description: "View distribution network diagram" },
+  { id: 6, title: "History", description: "Review TDP-level sales data" },
   { id: 7, title: "Finalize", description: "Complete setup and start game" },
 ];
 
@@ -215,8 +215,8 @@ export default function GameSetupWizard() {
             {currentStep === 2 && <ProductsStep gameId={gameId} categories={categories} products={products} />}
             {currentStep === 3 && <LocationsStep gameId={gameId} locations={locations} regions={regions} />}
             {currentStep === 4 && <ProductionLinesStep gameId={gameId} productionLines={productionLines} locations={locations} products={products} />}
-            {currentStep === 5 && <RoutesStep gameId={gameId} routes={routes} locations={locations} />}
-            {currentStep === 6 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} regions={regions} />}
+            {currentStep === 5 && <NetworkDiagram locations={locations} routes={routes} products={products} />}
+            {currentStep === 6 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} />}
             {currentStep === 7 && <FinalizeStep game={game} regions={regions} products={products} locations={locations} productionLines={productionLines} routes={routes} salesHistory={salesHistory} />}
           </CardContent>
         </Card>

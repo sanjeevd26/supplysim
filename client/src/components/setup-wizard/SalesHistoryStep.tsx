@@ -15,19 +15,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import type { SalesHistory, Product, Region } from "@shared/schema";
+import type { SalesHistory, Product, Location } from "@shared/schema";
 
 interface SalesHistoryStepProps {
   gameId: string;
   salesHistory: SalesHistory[];
   products: Product[];
-  regions: Region[];
+  locations: Location[];
 }
 
-export default function SalesHistoryStep({ salesHistory, products, regions }: SalesHistoryStepProps) {
+export default function SalesHistoryStep({ salesHistory, products, locations }: SalesHistoryStepProps) {
   const [selectedProduct, setSelectedProduct] = useState<string>("all");
-  const [selectedRegion, setSelectedRegion] = useState<string>("all");
+  const [selectedDepot, setSelectedDepot] = useState<string>("all");
   const [selectedYear, setSelectedYear] = useState<string>("all");
+  
+  const depots = useMemo(() => locations.filter(l => l.type === 'depot'), [locations]);
 
   // Get unique years
   const years = useMemo(() => {
@@ -39,11 +41,11 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
   const filteredHistory = useMemo(() => {
     return salesHistory.filter(h => {
       if (selectedProduct !== "all" && h.productId !== selectedProduct) return false;
-      if (selectedRegion !== "all" && h.regionId !== selectedRegion) return false;
+      if (selectedDepot !== "all" && h.depotId !== selectedDepot) return false;
       if (selectedYear !== "all" && h.year.toString() !== selectedYear) return false;
       return true;
     });
-  }, [salesHistory, selectedProduct, selectedRegion, selectedYear]);
+  }, [salesHistory, selectedProduct, selectedDepot, selectedYear]);
 
   // Calculate statistics
   const stats = useMemo(() => {
@@ -59,8 +61,8 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
     return products.find(p => p.id === productId)?.name || 'Unknown';
   };
 
-  const getRegionName = (regionId: string) => {
-    return regions.find(r => r.id === regionId)?.name || 'Unknown';
+  const getDepotName = (depotId: string) => {
+    return locations.find(l => l.id === depotId)?.name || 'Unknown';
   };
 
   const getMonthName = (month: number) => {
@@ -68,11 +70,15 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
     return names[month - 1] || month;
   };
 
+  const getTDPLabel = (tdp: number) => {
+    return `TDP${tdp}`;
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-muted/50 p-4 rounded-lg">
         <p className="text-sm text-muted-foreground">
-          Review 3 years of historical sales data. This information helps teams make informed forecasting decisions. Use filters to analyze specific products, regions, or time periods.
+          Review 3 years of historical sales data at TDP-Depot-Product level. Each month is divided into 3 Ten-Day Periods (TDP1: days 1-10, TDP2: days 11-20, TDP3: days 21-end). This granular information helps teams make informed forecasting decisions.
         </p>
       </div>
 
@@ -93,15 +99,15 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
           </Select>
         </div>
         <div>
-          <label className="text-sm font-medium mb-2 block">Region</label>
-          <Select value={selectedRegion} onValueChange={setSelectedRegion}>
-            <SelectTrigger data-testid="filter-region">
+          <label className="text-sm font-medium mb-2 block">Depot</label>
+          <Select value={selectedDepot} onValueChange={setSelectedDepot}>
+            <SelectTrigger data-testid="filter-depot">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Regions</SelectItem>
-              {regions.map(region => (
-                <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>
+              <SelectItem value="all">All Depots</SelectItem>
+              {depots.map(depot => (
+                <SelectItem key={depot.id} value={depot.id}>{depot.name}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -137,7 +143,7 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
           <p className="text-2xl font-bold">${(stats.totalRevenue / 1000000).toFixed(1)}M</p>
         </div>
         <div className="border rounded-lg p-4">
-          <p className="text-sm text-muted-foreground mb-1">Avg Units/Month</p>
+          <p className="text-sm text-muted-foreground mb-1">Avg Units/TDP</p>
           <p className="text-2xl font-bold">{Math.round(stats.avgUnits).toLocaleString()}</p>
         </div>
       </div>
@@ -150,8 +156,9 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
               <TableRow>
                 <TableHead>Year</TableHead>
                 <TableHead>Month</TableHead>
+                <TableHead>TDP</TableHead>
                 <TableHead>Product</TableHead>
-                <TableHead>Region</TableHead>
+                <TableHead>Depot</TableHead>
                 <TableHead>Units</TableHead>
                 <TableHead>Revenue</TableHead>
                 <TableHead>Avg Price</TableHead>
@@ -160,7 +167,7 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
             <TableBody>
               {filteredHistory.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     No sales history data available with current filters
                   </TableCell>
                 </TableRow>
@@ -169,6 +176,7 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
                   .sort((a, b) => {
                     if (a.year !== b.year) return b.year - a.year;
                     if (a.month !== b.month) return b.month - a.month;
+                    if (a.tdp !== b.tdp) return b.tdp - a.tdp;
                     return 0;
                   })
                   .slice(0, 100) // Show first 100 records
@@ -181,10 +189,13 @@ export default function SalesHistoryStep({ salesHistory, products, regions }: Sa
                           <Badge variant="outline">{getMonthName(history.month)}</Badge>
                         </TableCell>
                         <TableCell>
+                          <Badge variant="secondary">{getTDPLabel(history.tdp)}</Badge>
+                        </TableCell>
+                        <TableCell>
                           <span className="font-medium">{getProductName(history.productId)}</span>
                         </TableCell>
                         <TableCell>
-                          <span className="text-sm text-muted-foreground">{getRegionName(history.regionId)}</span>
+                          <span className="text-sm text-muted-foreground">{getDepotName(history.depotId)}</span>
                         </TableCell>
                         <TableCell>{history.units.toLocaleString()}</TableCell>
                         <TableCell>${history.revenue.toLocaleString()}</TableCell>
