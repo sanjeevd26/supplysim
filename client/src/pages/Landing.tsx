@@ -1,25 +1,52 @@
 import { useLocation } from "wouter";
 import LandingHero from "@/components/LandingHero";
 import FeatureCard from "@/components/FeatureCard";
-import { Users, Brain, TrendingUp, Target, Award, Zap } from "lucide-react";
+import { Users, Brain, TrendingUp, Target, Award, Zap, UserCog, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function Landing() {
   const [, setLocation] = useLocation();
+  const { user, isAdmin, logoutMutation } = useAuth();
+
+  const handleLogout = async () => {
+    await logoutMutation.mutateAsync();
+    setLocation("/login");
+  };
 
   return (
     <div className="min-h-screen">
       <header className="absolute top-0 left-0 right-0 z-20 border-b border-white/10 bg-background/80 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="text-2xl font-bold text-primary">SupplySim</div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            {user && (
+              <span className="text-sm text-muted-foreground mr-2">{user.username}</span>
+            )}
             <ThemeToggle />
+            {isAdmin && (
+              <Button 
+                variant="outline"
+                onClick={() => setLocation('/users')} 
+                data-testid="button-nav-users"
+              >
+                <UserCog className="mr-2 h-4 w-4" />
+                Users
+              </Button>
+            )}
             <Button 
               onClick={() => setLocation('/lobby')} 
               data-testid="button-nav-lobby"
             >
               Enter Lobby
+            </Button>
+            <Button 
+              variant="ghost"
+              onClick={handleLogout} 
+              data-testid="button-logout"
+            >
+              <LogOut className="h-4 w-4" />
             </Button>
           </div>
         </div>

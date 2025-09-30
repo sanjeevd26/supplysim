@@ -5,11 +5,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import GameLobbyCard from "@/components/GameLobbyCard";
 import GameSetupForm from "@/components/GameSetupForm";
 import ThemeToggle from "@/components/ThemeToggle";
-import { ArrowLeft } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { ArrowLeft, UserCog, LogOut } from "lucide-react";
 import type { Game } from "@shared/schema";
 
 export default function Lobby() {
   const [, setLocation] = useLocation();
+  const { user, isAdmin, logoutMutation } = useAuth();
 
   const { data: games = [], isLoading } = useQuery<Game[]>({
     queryKey: ['/api/games'],
@@ -17,6 +19,11 @@ export default function Lobby() {
 
   const handleJoinGame = (gameId: string) => {
     setLocation(`/game?gameId=${gameId}`);
+  };
+
+  const handleLogout = async () => {
+    await logoutMutation.mutateAsync();
+    setLocation("/login");
   };
 
   return (
@@ -34,20 +41,44 @@ export default function Lobby() {
             </Button>
             <div className="text-2xl font-bold text-primary">SupplySim</div>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            {user && (
+              <span className="text-sm text-muted-foreground mr-2">{user.username}</span>
+            )}
+            <ThemeToggle />
+            {isAdmin && (
+              <Button 
+                variant="outline"
+                onClick={() => setLocation('/users')} 
+                data-testid="button-nav-users"
+              >
+                <UserCog className="mr-2 h-4 w-4" />
+                Users
+              </Button>
+            )}
+            <Button 
+              variant="ghost"
+              onClick={handleLogout} 
+              data-testid="button-logout-lobby"
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-4xl font-bold mb-2">Game Lobby</h1>
-          <p className="text-muted-foreground">Create a new game or join an existing one</p>
+          <p className="text-muted-foreground">
+            {isAdmin ? "Create a new game or manage existing games" : "Browse and join available games"}
+          </p>
         </div>
 
         <Tabs defaultValue="browse" className="space-y-6">
           <TabsList>
             <TabsTrigger value="browse" data-testid="tab-browse">Browse Games</TabsTrigger>
-            <TabsTrigger value="create" data-testid="tab-create">Create Game</TabsTrigger>
+            {isAdmin && <TabsTrigger value="create" data-testid="tab-create">Create Game</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="browse" className="space-y-6">
@@ -63,7 +94,7 @@ export default function Lobby() {
                     gameName={game.name}
                     players={game.humanTeams || 0}
                     maxPlayers={game.totalTeams || 8}
-                    status={game.status}
+                    status={game.status as "waiting" | "in-progress" | "completed"}
                     round={game.status === 'in-progress' ? game.currentRound : undefined}
                     onJoin={() => handleJoinGame(game.id)}
                   />
@@ -72,9 +103,11 @@ export default function Lobby() {
             )}
           </TabsContent>
 
-          <TabsContent value="create">
-            <GameSetupForm />
-          </TabsContent>
+          {isAdmin && (
+            <TabsContent value="create">
+              <GameSetupForm />
+            </TabsContent>
+          )}
         </Tabs>
       </main>
     </div>
