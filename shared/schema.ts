@@ -304,9 +304,7 @@ export const productionLines = pgTable("production_lines", {
   factoryId: varchar("factory_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
   name: text("name").notNull(), // PL1, PL2, PL3, PL4
   capacityPerTDP: integer("capacity_per_tdp").notNull(), // units
-  productIds: text("product_ids").array().notNull(), // array of product IDs this line can produce
-  changeoverCost: real("changeover_cost").notNull().default(0),
-  efficiencyLoss: real("efficiency_loss").notNull().default(0.05), // 5% default loss
+  productIds: text("product_ids").array().notNull() // array of product IDs this line can produce
 });
 
 export const insertProductionLineSchema = createInsertSchema(productionLines).omit({

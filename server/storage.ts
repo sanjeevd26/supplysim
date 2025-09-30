@@ -672,9 +672,7 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const line: ProductionLine = { 
       id, 
-      ...insertLine,
-      changeoverCost: insertLine.changeoverCost ?? 0,
-      efficiencyLoss: insertLine.efficiencyLoss ?? 0.05
+      ...insertLine
     };
     this.productionLines.set(id, line);
     return line;
@@ -987,8 +985,6 @@ export class MemStorage implements IStorage {
       name: 'PL1',
       capacityPerTDP: 500000,
       productIds: [avion.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -997,8 +993,6 @@ export class MemStorage implements IStorage {
       name: 'PL2',
       capacityPerTDP: 250000,
       productIds: [avion.id, harmonia.id],
-      changeoverCost: 5000,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1007,8 +1001,6 @@ export class MemStorage implements IStorage {
       name: 'PL3',
       capacityPerTDP: 300000,
       productIds: [harmonia.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     // Virelia lines
@@ -1018,8 +1010,6 @@ export class MemStorage implements IStorage {
       name: 'PL1',
       capacityPerTDP: 400000,
       productIds: [avion.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1028,8 +1018,6 @@ export class MemStorage implements IStorage {
       name: 'PL2',
       capacityPerTDP: 200000,
       productIds: [avion.id, renara.id],
-      changeoverCost: 5000,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1038,8 +1026,6 @@ export class MemStorage implements IStorage {
       name: 'PL3',
       capacityPerTDP: 200000,
       productIds: [avion.id, renara.id],
-      changeoverCost: 5000,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1048,8 +1034,6 @@ export class MemStorage implements IStorage {
       name: 'PL4',
       capacityPerTDP: 400000,
       productIds: [renara.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     // Emberdale lines
@@ -1059,8 +1043,6 @@ export class MemStorage implements IStorage {
       name: 'PL1',
       capacityPerTDP: 200000,
       productIds: [superFuel.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1069,8 +1051,6 @@ export class MemStorage implements IStorage {
       name: 'PL2',
       capacityPerTDP: 200000,
       productIds: [nutron.id, superFuel.id, vitaMax.id],
-      changeoverCost: 8000,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1079,8 +1059,6 @@ export class MemStorage implements IStorage {
       name: 'PL3',
       capacityPerTDP: 300000,
       productIds: [nutron.id, vitaMax.id],
-      changeoverCost: 5000,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1089,8 +1067,6 @@ export class MemStorage implements IStorage {
       name: 'PL4',
       capacityPerTDP: 300000,
       productIds: [nutron.id, vitaMax.id],
-      changeoverCost: 5000,
-      efficiencyLoss: 0.05
     });
 
     // Navanya lines
@@ -1100,8 +1076,6 @@ export class MemStorage implements IStorage {
       name: 'PL1',
       capacityPerTDP: 400000,
       productIds: [avion.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1110,8 +1084,6 @@ export class MemStorage implements IStorage {
       name: 'PL2',
       capacityPerTDP: 250000,
       productIds: [avion.id, harmonia.id],
-      changeoverCost: 5000,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1120,8 +1092,6 @@ export class MemStorage implements IStorage {
       name: 'PL3',
       capacityPerTDP: 300000,
       productIds: [harmonia.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     // Pimpor lines
@@ -1131,8 +1101,6 @@ export class MemStorage implements IStorage {
       name: 'PL1',
       capacityPerTDP: 300000,
       productIds: [harmonia.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1141,8 +1109,6 @@ export class MemStorage implements IStorage {
       name: 'PL2',
       capacityPerTDP: 400000,
       productIds: [harmonia.id, renara.id],
-      changeoverCost: 5000,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1151,8 +1117,6 @@ export class MemStorage implements IStorage {
       name: 'PL3',
       capacityPerTDP: 400000,
       productIds: [renara.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1161,8 +1125,6 @@ export class MemStorage implements IStorage {
       name: 'PL4',
       capacityPerTDP: 600000,
       productIds: [renara.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     // Vidyapur lines
@@ -1172,8 +1134,6 @@ export class MemStorage implements IStorage {
       name: 'PL1',
       capacityPerTDP: 250000,
       productIds: [superFuel.id],
-      changeoverCost: 0,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1182,8 +1142,6 @@ export class MemStorage implements IStorage {
       name: 'PL2',
       capacityPerTDP: 300000,
       productIds: [nutron.id, superFuel.id, vitaMax.id],
-      changeoverCost: 8000,
-      efficiencyLoss: 0.05
     });
 
     await this.createProductionLine({
@@ -1192,8 +1150,6 @@ export class MemStorage implements IStorage {
       name: 'PL3',
       capacityPerTDP: 350000,
       productIds: [nutron.id, vitaMax.id],
-      changeoverCost: 5000,
-      efficiencyLoss: 0.05
     });
 
     // Create routes (Factory -> Hub -> Depot)

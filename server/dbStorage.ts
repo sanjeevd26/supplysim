@@ -559,8 +559,6 @@ export class DbStorage implements IStorage {
           name: "PL1",
           capacityPerTDP: isDeveloped ? 8000 : 9000,
           productIds: personalCareProducts.slice(0, 2).map(p => p.id),
-          changeoverCost: isDeveloped ? 5000 : 4000,
-          efficiencyLoss: isDeveloped ? 0.05 : 0.04
         });
         if (personalCareProducts.length > 2) {
           productionLinesToCreate.push({
@@ -569,8 +567,6 @@ export class DbStorage implements IStorage {
             name: "PL2",
             capacityPerTDP: isDeveloped ? 7500 : 8500,
             productIds: [personalCareProducts[2].id, nutritionProducts[0]?.id].filter(Boolean),
-            changeoverCost: isDeveloped ? 4500 : 4500,
-            efficiencyLoss: isDeveloped ? 0.05 : 0.04
           });
         }
       } else {
@@ -581,8 +577,6 @@ export class DbStorage implements IStorage {
           name: "PL1",
           capacityPerTDP: isDeveloped ? 8000 : 9000,
           productIds: nutritionProducts.slice(0, 2).map(p => p.id),
-          changeoverCost: isDeveloped ? 5000 : 4000,
-          efficiencyLoss: isDeveloped ? 0.05 : 0.04
         });
         if (nutritionProducts.length > 2) {
           productionLinesToCreate.push({
@@ -591,8 +585,6 @@ export class DbStorage implements IStorage {
             name: "PL2",
             capacityPerTDP: isDeveloped ? 7500 : 8500,
             productIds: [nutritionProducts[2]?.id, personalCareProducts[0]?.id].filter(Boolean),
-            changeoverCost: isDeveloped ? 4500 : 4500,
-            efficiencyLoss: isDeveloped ? 0.05 : 0.04
           });
         }
       }
