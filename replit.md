@@ -70,7 +70,16 @@ Preferred communication style: Simple, everyday language.
 
 **Business Logic**:
 - **Round Progression System** (`roundProgression.ts`): Orchestrates round advancement with idempotency checks to prevent duplicate processing
-- **Simulation Engine** (`simulation.ts`): Calculates round results based on team decisions using economic models including:
+- **Enhanced AI Engine** (`aiEngine.ts`): Generates intelligent decisions for AI teams using real game data:
+  - **Data-Driven Analysis**: Loads actual supply chain configuration (regions, products, locations, routes, sales history) from database
+  - **Sales History Analysis**: Analyzes 3 years of historical TDP-level sales data to detect trends and seasonality
+  - **Intelligent Forecasting**: Generates depot-product forecasts based on historical patterns, growth trends, and seasonal factors
+  - **Dynamic Pricing**: Sets competitive prices adjusted for regional market dynamics (developed vs emerging markets)
+  - **Optimized Distribution**: Calculates truck allocations across actual supply chain routes using demand aggregation
+  - **Safety Guards**: Multiple NaN checks and fallbacks ensure valid decisions even with minimal historical data
+  - **Adaptive Strategy**: Applies ±10% randomness to avoid predictable patterns and simulate realistic decision variance
+- **Simulation Engine** (`simulation.ts`): Calculates round results based on team decisions using economic models:
+  - Dynamically extracts region-product combinations from pricing decisions (no hardcoded values)
   - Demand generation with variance and randomness
   - Price elasticity calculations
   - Promotion effectiveness modeling
