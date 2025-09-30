@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Factory, Warehouse, Store } from "lucide-react";
+import { Factory, Warehouse, Store, ArrowRight } from "lucide-react";
 import type { Location, Route, Product } from "@shared/schema";
 
 interface NetworkDiagramProps {
@@ -13,13 +13,14 @@ export default function NetworkDiagram({ locations, routes, products }: NetworkD
   // Group locations by region and type
   const locationsByRegion = locations.reduce((acc, loc) => {
     if (!acc[loc.regionId]) {
-      acc[loc.regionId] = { factories: [], hubs: [], depots: [] };
+      acc[loc.regionId] = { factories: [], hubs: [], depots: [], regionName: '' };
     }
+    acc[loc.regionId].regionName = loc.regionId; // Will be replaced with actual name
     if (loc.type === 'factory') acc[loc.regionId].factories.push(loc);
     else if (loc.type === 'hub') acc[loc.regionId].hubs.push(loc);
     else if (loc.type === 'depot') acc[loc.regionId].depots.push(loc);
     return acc;
-  }, {} as Record<string, { factories: Location[], hubs: Location[], depots: Location[] }>);
+  }, {} as Record<string, { factories: Location[], hubs: Location[], depots: Location[], regionName: string }>);
 
   const regions = Array.from(new Set(locations.map(l => l.regionId)));
   
@@ -35,10 +36,8 @@ export default function NetworkDiagram({ locations, routes, products }: NetworkD
     return 'bg-blue-700 dark:bg-blue-800 text-white border-blue-600 dark:border-blue-700';
   };
 
-  // Determine which products are made at each factory based on routes and location names
+  // Get products for a factory by looking at location name patterns
   const getFactoryProducts = (factory: Location) => {
-    // Personal Care factories: Riverton, Virelia, Navanya, Pimpor
-    // Nutrition factories: Emberdale, Vidyapur
     const personalCareProducts = products.filter(p => ['Avion', 'Harmonia', 'Renara'].includes(p.name));
     const nutritionProducts = products.filter(p => ['SuperFuel', 'Nutron', 'VitaMax'].includes(p.name));
     
@@ -49,6 +48,11 @@ export default function NetworkDiagram({ locations, routes, products }: NetworkD
     } else {
       return nutritionProducts;
     }
+  };
+
+  // Get routes from a location
+  const getRoutesFrom = (locationId: string) => {
+    return routes.filter(r => r.fromLocationId === locationId);
   };
 
   const RegionColumn = ({ regionId, title }: { regionId: string, title: string }) => {
@@ -71,9 +75,10 @@ export default function NetworkDiagram({ locations, routes, products }: NetworkD
                   ? 'PERSONAL CARE'
                   : 'NUTRITION'
                 : '';
+              const outboundRoutes = getRoutesFrom(factory.id);
               
               return (
-                <div key={factory.id}>
+                <div key={factory.id} className="space-y-2">
                   {category && (
                     <div className="mb-2 px-2 py-1 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-100 text-xs font-semibold transform -rotate-90 origin-left w-32 h-6">
                       {category}
@@ -90,6 +95,19 @@ export default function NetworkDiagram({ locations, routes, products }: NetworkD
                       ))}
                     </div>
                   </Card>
+                  {outboundRoutes.length > 0 && (
+                    <div className="pl-4 space-y-1">
+                      {outboundRoutes.map(route => {
+                        const toLocation = locations.find(l => l.id === route.toLocationId);
+                        return (
+                          <div key={route.id} className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <ArrowRight className="h-3 w-3" />
+                            <span>{toLocation?.name || 'Unknown'}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -97,14 +115,32 @@ export default function NetworkDiagram({ locations, routes, products }: NetworkD
 
           {/* Hubs Column */}
           <div className="space-y-3 flex flex-col justify-center">
-            {hubs.map(hub => (
-              <Card key={hub.id} className={`p-3 ${getLocationColor('hub')}`}>
-                <div className="flex items-center gap-2">
-                  {getLocationIcon('hub')}
-                  <span className="font-bold text-sm">{hub.name}</span>
+            {hubs.map(hub => {
+              const outboundRoutes = getRoutesFrom(hub.id);
+              return (
+                <div key={hub.id} className="space-y-2">
+                  <Card className={`p-3 ${getLocationColor('hub')}`}>
+                    <div className="flex items-center gap-2">
+                      {getLocationIcon('hub')}
+                      <span className="font-bold text-sm">{hub.name}</span>
+                    </div>
+                  </Card>
+                  {outboundRoutes.length > 0 && (
+                    <div className="pl-4 space-y-1">
+                      {outboundRoutes.map(route => {
+                        const toLocation = locations.find(l => l.id === route.toLocationId);
+                        return (
+                          <div key={route.id} className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <ArrowRight className="h-3 w-3" />
+                            <span>{toLocation?.name || 'Unknown'}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </Card>
-            ))}
+              );
+            })}
           </div>
 
           {/* Depots Column */}
