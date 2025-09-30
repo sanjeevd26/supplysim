@@ -172,7 +172,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (updatedGame) {
           res.json(updatedGame);
           // Broadcast game update to all connected clients
-          broadcastToGame(updatedGame.id, { type: 'game_updated', game: updatedGame });
+          broadcastToGame(updatedGame.id, { 
+            type: 'game_updated', 
+            gameId: updatedGame.id,
+            game: updatedGame 
+          });
         } else {
           res.json(game);
         }
@@ -198,6 +202,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       res.json(game);
     } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Update game
+  app.patch('/api/games/:gameId', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      // Validate update payload - allow partial updates (id is already omitted in insertGameSchema)
+      const updateSchema = insertGameSchema.partial();
+      const validated = updateSchema.parse(req.body);
+      
+      const updated = await storage.updateGame(req.params.gameId, validated);
+      
+      // Broadcast game update to all participants
+      broadcastToGame(req.params.gameId, {
+        type: 'game_updated',
+        gameId: req.params.gameId,
+        game: updated,
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
       res.status(400).json({ message: error.message });
     }
   });
