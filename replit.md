@@ -1,0 +1,167 @@
+# SupplySim - Multiplayer Supply Chain Management Game
+
+## Overview
+
+SupplySim is a real-time multiplayer business simulation game focused on supply chain management. Players compete in teams (human and AI-controlled) across multiple rounds, making strategic decisions about forecasting, pricing, distribution, and production planning. The game tracks performance through KPIs including revenue, service level, costs, and profit margins, with results calculated through a sophisticated simulation engine.
+
+The application is a full-stack web application built with a React frontend and Express backend, featuring real-time multiplayer functionality through WebSockets and a data-intensive dashboard interface.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework**: React 18 with TypeScript using Vite as the build tool
+
+**UI Component System**: Hybrid approach using shadcn/ui components (Radix UI primitives) with a custom design system combining Material Design principles and business intelligence dashboard patterns. The design emphasizes data clarity and information hierarchy over visual flourish.
+
+**Styling**: Tailwind CSS with extensive custom theming including:
+- HSL-based color system supporting light/dark modes
+- Custom design tokens for professional blue primary, success green secondary, and alert red accent colors
+- Inter/Roboto font stack optimized for dashboard readability
+- Utility classes for elevation effects (hover-elevate, active-elevate-2)
+
+**State Management**: 
+- TanStack Query (React Query) for server state management with custom query client configuration
+- Local component state via React hooks
+- WebSocket integration for real-time game state synchronization
+
+**Routing**: Wouter (lightweight client-side routing)
+
+**Key Pages**:
+- Landing: Marketing/hero page with feature showcase
+- Lobby: Game browsing and admin game setup interface
+- Game: Main gameplay dashboard with tabbed interface for forecasts, pricing, distribution, and analytics
+
+**Admin Game Setup**:
+- Comprehensive game configuration form for admins
+- Configurable parameters:
+  - Game name
+  - Admin email (required)
+  - Total number of teams (1-20)
+  - Number of human teams with individual names and email addresses
+  - Number of rounds (customizable)
+  - Round duration (2 hours to 7 days)
+- Auto-creation of human and AI teams during setup
+- AI teams automatically fill remaining slots (totalTeams - humanTeams)
+- Team cap enforcement to prevent exceeding configured limits
+
+### Backend Architecture
+
+**Runtime**: Node.js with Express.js framework
+
+**Language**: TypeScript with ES modules
+
+**API Design**: RESTful HTTP endpoints with WebSocket support for real-time features
+
+**Key API Routes**:
+- `/api/games` - Game CRUD operations
+- `/api/games/:id/teams` - Team management
+- `/api/games/:id/forecasts` - Forecast decision submissions
+- `/api/games/:id/pricing` - Pricing decision submissions
+- `/api/games/:id/distribution` - Distribution decision submissions
+- `/ws` - WebSocket endpoint for real-time game updates
+
+**Business Logic**:
+- **Round Progression System** (`roundProgression.ts`): Orchestrates round advancement with idempotency checks to prevent duplicate processing
+- **Simulation Engine** (`simulation.ts`): Calculates round results based on team decisions using economic models including:
+  - Demand generation with variance and randomness
+  - Price elasticity calculations
+  - Promotion effectiveness modeling
+  - Service level metrics
+  - Cost calculations (production, inventory, transportation, promotion)
+  - Revenue and profit margin computation
+
+**WebSocket Architecture** (`ws.ts`):
+- Connection pooling per game ID
+- Broadcast messaging to all clients in a game
+- Auto-reconnection support with game state recovery
+- Message types: game_updated, team_updated, decision_submitted, round_completed, participant_ready
+
+### Data Storage Solution
+
+**ORM**: Drizzle ORM with PostgreSQL dialect
+
+**Database**: PostgreSQL (via Neon serverless driver @neondatabase/serverless)
+
+**Schema Design** (defined in `shared/schema.ts`):
+
+**Core Tables**:
+- `users` - User authentication (future use)
+- `games` - Game configuration and state (includes adminEmail, totalTeams, humanTeams, roundDurationMinutes)
+- `teams` - Team entities (human and AI) with optional email for human teams
+- `participants` - Players within teams
+- `forecasts` - Team forecast decisions per round/region/depot/product
+- `pricing` - Team pricing decisions per round/region/product
+- `distribution` - Team distribution decisions per round/route
+- `round_results` - Calculated performance metrics per team per round
+
+**Key Design Patterns**:
+- UUID primary keys via `gen_random_uuid()`
+- Upsert operations for decision tables (forecast, pricing, distribution) to allow decision changes within a round
+- Timestamp tracking with `defaultNow()`
+- Zod schema validation using drizzle-zod integration
+- Enum-based status tracking (waiting, in-progress, completed)
+
+**Storage Abstraction**: Interface-based storage layer (`storage.ts`) enabling in-memory implementation for development and database implementation for production
+
+### Authentication and Authorization
+
+**Current State**: Minimal authentication infrastructure in place (users table exists)
+
+**Game Access Control**: 
+- Admin email stored per game
+- Participant-based access through team membership
+- No password authentication currently implemented
+
+**Future Consideration**: Authentication system needs implementation for production use
+
+## External Dependencies
+
+### Core Framework Dependencies
+
+- **React Ecosystem**: react, react-dom, @tanstack/react-query, wouter
+- **UI Components**: @radix-ui/* (20+ component primitives), shadcn/ui patterns
+- **Styling**: tailwindcss, postcss, autoprefixer, class-variance-authority, clsx
+- **Forms**: react-hook-form, @hookform/resolvers, zod (validation)
+
+### Backend Dependencies
+
+- **Server**: express, ws (WebSocket)
+- **Database**: drizzle-orm, @neondatabase/serverless, drizzle-zod
+- **Build Tools**: vite, tsx, esbuild
+
+### Development Tools
+
+- **TypeScript**: Full type coverage across client/server/shared
+- **Build**: Vite for frontend, esbuild for backend bundling
+- **Database Migrations**: drizzle-kit
+
+### Third-Party Services
+
+**Database Hosting**: Neon (serverless PostgreSQL)
+- Connection via `DATABASE_URL` environment variable
+- Serverless driver for edge compatibility
+- Configured through drizzle.config.ts
+
+**Replit Integration**: 
+- `@replit/vite-plugin-runtime-error-modal`
+- `@replit/vite-plugin-cartographer` (development only)
+- `@replit/vite-plugin-dev-banner` (development only)
+
+### Asset Dependencies
+
+- **Fonts**: Google Fonts (Inter, Roboto)
+- **Icons**: lucide-react icon library
+- **Images**: Custom generated hero image for landing page
+
+### Configuration Files
+
+- `components.json` - shadcn/ui configuration (New York style, Neutral base color)
+- `tailwind.config.ts` - Extensive theme customization
+- `tsconfig.json` - Path aliases (@/, @shared/, @assets/)
+- `vite.config.ts` - Client build configuration with alias resolution
+- `drizzle.config.ts` - Database schema and migration configuration
