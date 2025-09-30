@@ -2,7 +2,14 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { insertGameSchema, insertTeamSchema, insertParticipantSchema } from "@shared/schema";
+import { 
+  insertGameSchema, 
+  insertTeamSchema, 
+  insertParticipantSchema,
+  insertForecastSchema,
+  insertPricingSchema,
+  insertDistributionSchema
+} from "@shared/schema";
 import { z } from "zod";
 
 // WebSocket message types
@@ -227,6 +234,196 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(participant);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Decision submission APIs
+
+  // Submit forecast decision (upsert)
+  app.post('/api/games/:gameId/forecasts', async (req, res) => {
+    try {
+      // Validate game exists and is in progress
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+      if (game.status !== 'in-progress') {
+        return res.status(400).json({ message: 'Game is not in progress' });
+      }
+
+      // Validate team exists and belongs to game
+      const team = await storage.getTeam(req.body.teamId);
+      if (!team || team.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Invalid team for this game' });
+      }
+
+      const validated = insertForecastSchema.parse({
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        round: req.body.round ?? game.currentRound,
+        region: req.body.region,
+        depot: req.body.depot,
+        product: req.body.product,
+        tdp1: req.body.tdp1 ?? 0,
+        tdp2: req.body.tdp2 ?? 0,
+        tdp3: req.body.tdp3 ?? 0,
+      });
+
+      const forecast = await storage.upsertForecast(validated);
+
+      // Broadcast decision submitted
+      broadcastToGame(req.params.gameId, {
+        type: 'decision_submitted',
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        decisionType: 'forecast',
+      });
+
+      res.json(forecast);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get forecasts for a team and round
+  app.get('/api/teams/:teamId/forecasts', async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const forecasts = await storage.getForecastsByTeamAndRound(req.params.teamId, round);
+      res.json(forecasts);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Submit pricing decision (upsert)
+  app.post('/api/games/:gameId/pricing', async (req, res) => {
+    try {
+      // Validate game exists and is in progress
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+      if (game.status !== 'in-progress') {
+        return res.status(400).json({ message: 'Game is not in progress' });
+      }
+
+      // Validate team exists and belongs to game
+      const team = await storage.getTeam(req.body.teamId);
+      if (!team || team.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Invalid team for this game' });
+      }
+
+      const validated = insertPricingSchema.parse({
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        round: req.body.round ?? game.currentRound,
+        region: req.body.region,
+        product: req.body.product,
+        price: req.body.price,
+        promotionBudget: req.body.promotionBudget ?? 0,
+      });
+
+      const pricing = await storage.upsertPricing(validated);
+
+      // Broadcast decision submitted
+      broadcastToGame(req.params.gameId, {
+        type: 'decision_submitted',
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        decisionType: 'pricing',
+      });
+
+      res.json(pricing);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get pricing for a team and round
+  app.get('/api/teams/:teamId/pricing', async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const pricing = await storage.getPricingByTeamAndRound(req.params.teamId, round);
+      res.json(pricing);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Submit distribution decision (upsert)
+  app.post('/api/games/:gameId/distribution', async (req, res) => {
+    try {
+      // Validate game exists and is in progress
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+      if (game.status !== 'in-progress') {
+        return res.status(400).json({ message: 'Game is not in progress' });
+      }
+
+      // Validate team exists and belongs to game
+      const team = await storage.getTeam(req.body.teamId);
+      if (!team || team.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Invalid team for this game' });
+      }
+
+      const validated = insertDistributionSchema.parse({
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        round: req.body.round ?? game.currentRound,
+        fromLocation: req.body.fromLocation,
+        toLocation: req.body.toLocation,
+        truck30Count: req.body.truck30Count ?? 0,
+        truck60Count: req.body.truck60Count ?? 0,
+      });
+
+      const distribution = await storage.upsertDistribution(validated);
+
+      // Broadcast decision submitted
+      broadcastToGame(req.params.gameId, {
+        type: 'decision_submitted',
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        decisionType: 'distribution',
+      });
+
+      res.json(distribution);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get distribution for a team and round
+  app.get('/api/teams/:teamId/distribution', async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const distribution = await storage.getDistributionByTeamAndRound(req.params.teamId, round);
+      res.json(distribution);
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
