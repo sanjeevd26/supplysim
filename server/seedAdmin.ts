@@ -22,8 +22,10 @@ export async function seedAdminUser() {
   });
   
   console.log("Admin user created successfully");
-  console.log("Email: d.sanjeev@gmail.com");
-  console.log("Username: admin");
-  console.log("Password: admin123");
-  console.log("⚠️  Please change the password after first login");
+  if (process.env.NODE_ENV === 'development') {
+    console.log("Email: d.sanjeev@gmail.com");
+    console.log("Username: admin");
+    console.log("Password: admin123");
+    console.log("⚠️  Please change the password after first login");
+  }
 }
