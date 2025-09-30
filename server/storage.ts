@@ -6,7 +6,14 @@ import {
   type Forecast, type InsertForecast,
   type Pricing, type InsertPricing,
   type Distribution, type InsertDistribution,
-  type RoundResult, type InsertRoundResult
+  type RoundResult, type InsertRoundResult,
+  type Region, type InsertRegion,
+  type Category, type InsertCategory,
+  type Product, type InsertProduct,
+  type Location, type InsertLocation,
+  type ProductionLine, type InsertProductionLine,
+  type Route, type InsertRoute,
+  type SalesHistory, type InsertSalesHistory
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import session from "express-session";
@@ -63,6 +70,46 @@ export interface IStorage {
   createRoundResult(result: InsertRoundResult): Promise<RoundResult>;
   getRoundResultsByTeamAndRound(teamId: string, round: number): Promise<RoundResult | undefined>;
   getRoundResultsByGameAndRound(gameId: string, round: number): Promise<RoundResult[]>;
+
+  // Supply Chain Configuration
+  createRegion(region: InsertRegion): Promise<Region>;
+  getRegionsByGame(gameId: string): Promise<Region[]>;
+  updateRegion(id: string, updates: Partial<Region>): Promise<Region | undefined>;
+
+  createCategory(category: InsertCategory): Promise<Category>;
+  getCategoriesByGame(gameId: string): Promise<Category[]>;
+  updateCategory(id: string, updates: Partial<Category>): Promise<Category | undefined>;
+
+  createProduct(product: InsertProduct): Promise<Product>;
+  getProductsByGame(gameId: string): Promise<Product[]>;
+  updateProduct(id: string, updates: Partial<Product>): Promise<Product | undefined>;
+
+  createLocation(location: InsertLocation): Promise<Location>;
+  getLocationsByGame(gameId: string): Promise<Location[]>;
+  updateLocation(id: string, updates: Partial<Location>): Promise<Location | undefined>;
+
+  createProductionLine(line: InsertProductionLine): Promise<ProductionLine>;
+  getProductionLinesByGame(gameId: string): Promise<ProductionLine[]>;
+  updateProductionLine(id: string, updates: Partial<ProductionLine>): Promise<ProductionLine | undefined>;
+
+  createRoute(route: InsertRoute): Promise<Route>;
+  getRoutesByGame(gameId: string): Promise<Route[]>;
+  updateRoute(id: string, updates: Partial<Route>): Promise<Route | undefined>;
+
+  createSalesHistory(history: InsertSalesHistory): Promise<SalesHistory>;
+  getSalesHistoryByGame(gameId: string): Promise<SalesHistory[]>;
+
+  // Delete operations for supply chain entities
+  deleteRegion(id: string): Promise<boolean>;
+  deleteCategory(id: string): Promise<boolean>;
+  deleteProduct(id: string): Promise<boolean>;
+  deleteLocation(id: string): Promise<boolean>;
+  deleteProductionLine(id: string): Promise<boolean>;
+  deleteRoute(id: string): Promise<boolean>;
+  deleteSalesHistory(id: string): Promise<boolean>;
+
+  // Seed supply chain configuration for a game
+  seedSupplyChainForGame(gameId: string): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -75,6 +122,13 @@ export class MemStorage implements IStorage {
   private pricing: Map<string, Pricing>;
   private distribution: Map<string, Distribution>;
   private roundResults: Map<string, RoundResult>;
+  private regions: Map<string, Region>;
+  private categories: Map<string, Category>;
+  private products: Map<string, Product>;
+  private locations: Map<string, Location>;
+  private productionLines: Map<string, ProductionLine>;
+  private routes: Map<string, Route>;
+  private salesHistory: Map<string, SalesHistory>;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -88,6 +142,13 @@ export class MemStorage implements IStorage {
     this.pricing = new Map();
     this.distribution = new Map();
     this.roundResults = new Map();
+    this.regions = new Map();
+    this.categories = new Map();
+    this.products = new Map();
+    this.locations = new Map();
+    this.productionLines = new Map();
+    this.routes = new Map();
+    this.salesHistory = new Map();
   }
 
   // Users
@@ -138,6 +199,7 @@ export class MemStorage implements IStorage {
       totalRounds: insertGame.totalRounds ?? 12,
       roundDurationMinutes: insertGame.roundDurationMinutes ?? 1440,
       status: insertGame.status ?? 'waiting',
+      configurationStatus: 'draft',
       createdAt: new Date(),
     };
     this.games.set(id, game);
@@ -497,6 +559,843 @@ export class MemStorage implements IStorage {
     return Array.from(this.roundResults.values()).filter(
       r => r.gameId === gameId && r.round === round
     );
+  }
+
+  // Supply Chain Configuration Methods
+
+  async createRegion(insertRegion: InsertRegion): Promise<Region> {
+    const id = randomUUID();
+    const region: Region = { id, ...insertRegion };
+    this.regions.set(id, region);
+    return region;
+  }
+
+  async getRegionsByGame(gameId: string): Promise<Region[]> {
+    return Array.from(this.regions.values()).filter(r => r.gameId === gameId);
+  }
+
+  async updateRegion(id: string, updates: Partial<Region>): Promise<Region | undefined> {
+    const region = this.regions.get(id);
+    if (!region) return undefined;
+    const updated = { ...region, ...updates };
+    this.regions.set(id, updated);
+    return updated;
+  }
+
+  async createCategory(insertCategory: InsertCategory): Promise<Category> {
+    const id = randomUUID();
+    const category: Category = { id, ...insertCategory, description: insertCategory.description ?? null };
+    this.categories.set(id, category);
+    return category;
+  }
+
+  async getCategoriesByGame(gameId: string): Promise<Category[]> {
+    return Array.from(this.categories.values()).filter(c => c.gameId === gameId);
+  }
+
+  async updateCategory(id: string, updates: Partial<Category>): Promise<Category | undefined> {
+    const category = this.categories.get(id);
+    if (!category) return undefined;
+    const updated = { ...category, ...updates };
+    this.categories.set(id, updated);
+    return updated;
+  }
+
+  async createProduct(insertProduct: InsertProduct): Promise<Product> {
+    const id = randomUUID();
+    const product: Product = { id, ...insertProduct };
+    this.products.set(id, product);
+    return product;
+  }
+
+  async getProductsByGame(gameId: string): Promise<Product[]> {
+    return Array.from(this.products.values()).filter(p => p.gameId === gameId);
+  }
+
+  async updateProduct(id: string, updates: Partial<Product>): Promise<Product | undefined> {
+    const product = this.products.get(id);
+    if (!product) return undefined;
+    const updated = { ...product, ...updates };
+    this.products.set(id, updated);
+    return updated;
+  }
+
+  async createLocation(insertLocation: InsertLocation): Promise<Location> {
+    const id = randomUUID();
+    const location: Location = { id, ...insertLocation, capacity: insertLocation.capacity ?? null };
+    this.locations.set(id, location);
+    return location;
+  }
+
+  async getLocationsByGame(gameId: string): Promise<Location[]> {
+    return Array.from(this.locations.values()).filter(l => l.gameId === gameId);
+  }
+
+  async updateLocation(id: string, updates: Partial<Location>): Promise<Location | undefined> {
+    const location = this.locations.get(id);
+    if (!location) return undefined;
+    const updated = { ...location, ...updates };
+    this.locations.set(id, updated);
+    return updated;
+  }
+
+  async createProductionLine(insertLine: InsertProductionLine): Promise<ProductionLine> {
+    const id = randomUUID();
+    const line: ProductionLine = { 
+      id, 
+      ...insertLine,
+      changeoverCost: insertLine.changeoverCost ?? 0,
+      efficiencyLoss: insertLine.efficiencyLoss ?? 0.05
+    };
+    this.productionLines.set(id, line);
+    return line;
+  }
+
+  async getProductionLinesByGame(gameId: string): Promise<ProductionLine[]> {
+    return Array.from(this.productionLines.values()).filter(pl => pl.gameId === gameId);
+  }
+
+  async updateProductionLine(id: string, updates: Partial<ProductionLine>): Promise<ProductionLine | undefined> {
+    const line = this.productionLines.get(id);
+    if (!line) return undefined;
+    const updated = { ...line, ...updates };
+    this.productionLines.set(id, updated);
+    return updated;
+  }
+
+  async createRoute(insertRoute: InsertRoute): Promise<Route> {
+    const id = randomUUID();
+    const route: Route = { 
+      id, 
+      ...insertRoute,
+      leadTimeTDPs: insertRoute.leadTimeTDPs ?? 1,
+      truck30Efficiency: insertRoute.truck30Efficiency ?? 0.95,
+      truck60Efficiency: insertRoute.truck60Efficiency ?? 0.90
+    };
+    this.routes.set(id, route);
+    return route;
+  }
+
+  async getRoutesByGame(gameId: string): Promise<Route[]> {
+    return Array.from(this.routes.values()).filter(r => r.gameId === gameId);
+  }
+
+  async updateRoute(id: string, updates: Partial<Route>): Promise<Route | undefined> {
+    const route = this.routes.get(id);
+    if (!route) return undefined;
+    const updated = { ...route, ...updates };
+    this.routes.set(id, updated);
+    return updated;
+  }
+
+  async createSalesHistory(insertHistory: InsertSalesHistory): Promise<SalesHistory> {
+    const id = randomUUID();
+    const history: SalesHistory = { id, ...insertHistory };
+    this.salesHistory.set(id, history);
+    return history;
+  }
+
+  async getSalesHistoryByGame(gameId: string): Promise<SalesHistory[]> {
+    return Array.from(this.salesHistory.values()).filter(sh => sh.gameId === gameId);
+  }
+
+  // Delete operations for supply chain entities
+  async deleteRegion(id: string): Promise<boolean> {
+    return this.regions.delete(id);
+  }
+
+  async deleteCategory(id: string): Promise<boolean> {
+    return this.categories.delete(id);
+  }
+
+  async deleteProduct(id: string): Promise<boolean> {
+    return this.products.delete(id);
+  }
+
+  async deleteLocation(id: string): Promise<boolean> {
+    return this.locations.delete(id);
+  }
+
+  async deleteProductionLine(id: string): Promise<boolean> {
+    return this.productionLines.delete(id);
+  }
+
+  async deleteRoute(id: string): Promise<boolean> {
+    return this.routes.delete(id);
+  }
+
+  async deleteSalesHistory(id: string): Promise<boolean> {
+    return this.salesHistory.delete(id);
+  }
+
+  // Seed comprehensive supply chain configuration for a game
+  async seedSupplyChainForGame(gameId: string): Promise<void> {
+    // Create 2 regions
+    const novariaRegion = await this.createRegion({
+      gameId,
+      name: 'Novaria',
+      capital: 'Oasis City',
+      area: 650200,
+      population: 112890000,
+      gdp: 5091,
+      perCapitaIncome: 45097,
+      unemploymentRate: 5.3,
+      marketType: 'developed'
+    });
+
+    const lalaLandRegion = await this.createRegion({
+      gameId,
+      name: 'LalaLand',
+      capital: 'Veridia',
+      area: 850168,
+      population: 262020000,
+      gdp: 897,
+      perCapitaIncome: 3423,
+      unemploymentRate: 8.5,
+      marketType: 'emerging'
+    });
+
+    // Create 2 categories
+    const personalCareCategory = await this.createCategory({
+      gameId,
+      name: 'Personal Care',
+      description: 'Personal care and hygiene products'
+    });
+
+    const nutritionCategory = await this.createCategory({
+      gameId,
+      name: 'Nutrition',
+      description: 'Nutritional supplements and food products'
+    });
+
+    // Create 6 products
+    const avion = await this.createProduct({
+      gameId,
+      categoryId: personalCareCategory.id,
+      name: 'Avion',
+      basePrice: 36,
+      unitCost: 14.8,
+      palletSize: 100
+    });
+
+    const harmonia = await this.createProduct({
+      gameId,
+      categoryId: personalCareCategory.id,
+      name: 'Harmonia',
+      basePrice: 87,
+      unitCost: 54.7,
+      palletSize: 80
+    });
+
+    const renara = await this.createProduct({
+      gameId,
+      categoryId: personalCareCategory.id,
+      name: 'Renara',
+      basePrice: 46,
+      unitCost: 22.5,
+      palletSize: 90
+    });
+
+    const nutron = await this.createProduct({
+      gameId,
+      categoryId: nutritionCategory.id,
+      name: 'Nutron',
+      basePrice: 62,
+      unitCost: 38.2,
+      palletSize: 100
+    });
+
+    const superFuel = await this.createProduct({
+      gameId,
+      categoryId: nutritionCategory.id,
+      name: 'SuperFuel',
+      basePrice: 103,
+      unitCost: 64.6,
+      palletSize: 80
+    });
+
+    const vitaMax = await this.createProduct({
+      gameId,
+      categoryId: nutritionCategory.id,
+      name: 'VitaMax',
+      basePrice: 78,
+      unitCost: 47.7,
+      palletSize: 90
+    });
+
+    // Create locations (3 factories, 2 hubs, 2 depots per region)
+    // Novaria factories
+    const riverton = await this.createLocation({
+      gameId,
+      regionId: novariaRegion.id,
+      name: 'Riverton',
+      type: 'factory',
+      storageCostPerPalletPerTDP: 4,
+      capacity: null
+    });
+
+    const virelia = await this.createLocation({
+      gameId,
+      regionId: novariaRegion.id,
+      name: 'Virelia',
+      type: 'factory',
+      storageCostPerPalletPerTDP: 4,
+      capacity: null
+    });
+
+    const emberdale = await this.createLocation({
+      gameId,
+      regionId: novariaRegion.id,
+      name: 'Emberdale',
+      type: 'factory',
+      storageCostPerPalletPerTDP: 4,
+      capacity: null
+    });
+
+    // Novaria hubs
+    const evercrest = await this.createLocation({
+      gameId,
+      regionId: novariaRegion.id,
+      name: 'Evercrest',
+      type: 'hub',
+      storageCostPerPalletPerTDP: 1,
+      capacity: null
+    });
+
+    const brookhaven = await this.createLocation({
+      gameId,
+      regionId: novariaRegion.id,
+      name: 'Brookhaven',
+      type: 'hub',
+      storageCostPerPalletPerTDP: 1,
+      capacity: null
+    });
+
+    // Novaria depots
+    const oasisCity = await this.createLocation({
+      gameId,
+      regionId: novariaRegion.id,
+      name: 'Oasis City',
+      type: 'depot',
+      storageCostPerPalletPerTDP: 2,
+      capacity: null
+    });
+
+    const windmere = await this.createLocation({
+      gameId,
+      regionId: novariaRegion.id,
+      name: 'Windmere',
+      type: 'depot',
+      storageCostPerPalletPerTDP: 2,
+      capacity: null
+    });
+
+    // LalaLand factories
+    const navanya = await this.createLocation({
+      gameId,
+      regionId: lalaLandRegion.id,
+      name: 'Navanya',
+      type: 'factory',
+      storageCostPerPalletPerTDP: 4,
+      capacity: null
+    });
+
+    const pimpor = await this.createLocation({
+      gameId,
+      regionId: lalaLandRegion.id,
+      name: 'Pimpor',
+      type: 'factory',
+      storageCostPerPalletPerTDP: 4,
+      capacity: null
+    });
+
+    const vidyapur = await this.createLocation({
+      gameId,
+      regionId: lalaLandRegion.id,
+      name: 'Vidyapur',
+      type: 'factory',
+      storageCostPerPalletPerTDP: 4,
+      capacity: null
+    });
+
+    // LalaLand hubs
+    const duniyabad = await this.createLocation({
+      gameId,
+      regionId: lalaLandRegion.id,
+      name: 'Duniyabad',
+      type: 'hub',
+      storageCostPerPalletPerTDP: 1,
+      capacity: null
+    });
+
+    const itahalli = await this.createLocation({
+      gameId,
+      regionId: lalaLandRegion.id,
+      name: 'Itahalli',
+      type: 'hub',
+      storageCostPerPalletPerTDP: 1,
+      capacity: null
+    });
+
+    // LalaLand depots
+    const indranagar = await this.createLocation({
+      gameId,
+      regionId: lalaLandRegion.id,
+      name: 'Indranagar',
+      type: 'depot',
+      storageCostPerPalletPerTDP: 2,
+      capacity: null
+    });
+
+    const nizamgarh = await this.createLocation({
+      gameId,
+      regionId: lalaLandRegion.id,
+      name: 'Nizamgarh',
+      type: 'depot',
+      storageCostPerPalletPerTDP: 2,
+      capacity: null
+    });
+
+    const aliyur = await this.createLocation({
+      gameId,
+      regionId: lalaLandRegion.id,
+      name: 'Aliyur',
+      type: 'depot',
+      storageCostPerPalletPerTDP: 2,
+      capacity: null
+    });
+
+    // Create production lines
+    // Riverton lines
+    await this.createProductionLine({
+      gameId,
+      factoryId: riverton.id,
+      name: 'PL1',
+      capacityPerTDP: 500000,
+      productIds: [avion.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: riverton.id,
+      name: 'PL2',
+      capacityPerTDP: 250000,
+      productIds: [avion.id, harmonia.id],
+      changeoverCost: 5000,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: riverton.id,
+      name: 'PL3',
+      capacityPerTDP: 300000,
+      productIds: [harmonia.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    // Virelia lines
+    await this.createProductionLine({
+      gameId,
+      factoryId: virelia.id,
+      name: 'PL1',
+      capacityPerTDP: 400000,
+      productIds: [avion.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: virelia.id,
+      name: 'PL2',
+      capacityPerTDP: 200000,
+      productIds: [avion.id, renara.id],
+      changeoverCost: 5000,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: virelia.id,
+      name: 'PL3',
+      capacityPerTDP: 200000,
+      productIds: [avion.id, renara.id],
+      changeoverCost: 5000,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: virelia.id,
+      name: 'PL4',
+      capacityPerTDP: 400000,
+      productIds: [renara.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    // Emberdale lines
+    await this.createProductionLine({
+      gameId,
+      factoryId: emberdale.id,
+      name: 'PL1',
+      capacityPerTDP: 200000,
+      productIds: [superFuel.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: emberdale.id,
+      name: 'PL2',
+      capacityPerTDP: 200000,
+      productIds: [nutron.id, superFuel.id, vitaMax.id],
+      changeoverCost: 8000,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: emberdale.id,
+      name: 'PL3',
+      capacityPerTDP: 300000,
+      productIds: [nutron.id, vitaMax.id],
+      changeoverCost: 5000,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: emberdale.id,
+      name: 'PL4',
+      capacityPerTDP: 300000,
+      productIds: [nutron.id, vitaMax.id],
+      changeoverCost: 5000,
+      efficiencyLoss: 0.05
+    });
+
+    // Navanya lines
+    await this.createProductionLine({
+      gameId,
+      factoryId: navanya.id,
+      name: 'PL1',
+      capacityPerTDP: 400000,
+      productIds: [avion.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: navanya.id,
+      name: 'PL2',
+      capacityPerTDP: 250000,
+      productIds: [avion.id, harmonia.id],
+      changeoverCost: 5000,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: navanya.id,
+      name: 'PL3',
+      capacityPerTDP: 300000,
+      productIds: [harmonia.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    // Pimpor lines
+    await this.createProductionLine({
+      gameId,
+      factoryId: pimpor.id,
+      name: 'PL1',
+      capacityPerTDP: 300000,
+      productIds: [harmonia.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: pimpor.id,
+      name: 'PL2',
+      capacityPerTDP: 400000,
+      productIds: [harmonia.id, renara.id],
+      changeoverCost: 5000,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: pimpor.id,
+      name: 'PL3',
+      capacityPerTDP: 400000,
+      productIds: [renara.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: pimpor.id,
+      name: 'PL4',
+      capacityPerTDP: 600000,
+      productIds: [renara.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    // Vidyapur lines
+    await this.createProductionLine({
+      gameId,
+      factoryId: vidyapur.id,
+      name: 'PL1',
+      capacityPerTDP: 250000,
+      productIds: [superFuel.id],
+      changeoverCost: 0,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: vidyapur.id,
+      name: 'PL2',
+      capacityPerTDP: 300000,
+      productIds: [nutron.id, superFuel.id, vitaMax.id],
+      changeoverCost: 8000,
+      efficiencyLoss: 0.05
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: vidyapur.id,
+      name: 'PL3',
+      capacityPerTDP: 350000,
+      productIds: [nutron.id, vitaMax.id],
+      changeoverCost: 5000,
+      efficiencyLoss: 0.05
+    });
+
+    // Create routes (Factory -> Hub -> Depot)
+    // Novaria Personal Care routes
+    await this.createRoute({
+      gameId,
+      fromLocationId: riverton.id,
+      toLocationId: evercrest.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 500,
+      truck60Cost: 800,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: evercrest.id,
+      toLocationId: oasisCity.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 400,
+      truck60Cost: 650,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: evercrest.id,
+      toLocationId: windmere.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 450,
+      truck60Cost: 700,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: virelia.id,
+      toLocationId: brookhaven.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 500,
+      truck60Cost: 800,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: brookhaven.id,
+      toLocationId: oasisCity.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 400,
+      truck60Cost: 650,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    // Novaria Nutrition routes
+    await this.createRoute({
+      gameId,
+      fromLocationId: emberdale.id,
+      toLocationId: evercrest.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 500,
+      truck60Cost: 800,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: emberdale.id,
+      toLocationId: brookhaven.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 500,
+      truck60Cost: 800,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    // LalaLand Personal Care routes
+    await this.createRoute({
+      gameId,
+      fromLocationId: navanya.id,
+      toLocationId: duniyabad.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 600,
+      truck60Cost: 950,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: duniyabad.id,
+      toLocationId: indranagar.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 450,
+      truck60Cost: 700,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: duniyabad.id,
+      toLocationId: nizamgarh.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 500,
+      truck60Cost: 750,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: pimpor.id,
+      toLocationId: itahalli.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 600,
+      truck60Cost: 950,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: itahalli.id,
+      toLocationId: indranagar.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 450,
+      truck60Cost: 700,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: itahalli.id,
+      toLocationId: aliyur.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 500,
+      truck60Cost: 750,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    // LalaLand Nutrition routes
+    await this.createRoute({
+      gameId,
+      fromLocationId: vidyapur.id,
+      toLocationId: duniyabad.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 600,
+      truck60Cost: 950,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    await this.createRoute({
+      gameId,
+      fromLocationId: vidyapur.id,
+      toLocationId: itahalli.id,
+      leadTimeTDPs: 1,
+      truck30Cost: 600,
+      truck60Cost: 950,
+      truck30Efficiency: 0.95,
+      truck60Efficiency: 0.90
+    });
+
+    // Generate 3 years of sales history
+    const currentYear = new Date().getFullYear();
+    const products = [avion, harmonia, renara, nutron, superFuel, vitaMax];
+    const regions = [novariaRegion, lalaLandRegion];
+
+    for (const product of products) {
+      for (const region of regions) {
+        const isNovaria = region.name === 'Novaria';
+        
+        // Base sales units vary by product and region
+        let baseSales = 0;
+        if (product.name === 'Avion') baseSales = isNovaria ? 50000 : 30000;
+        else if (product.name === 'Harmonia') baseSales = isNovaria ? 40000 : 25000;
+        else if (product.name === 'Renara') baseSales = isNovaria ? 45000 : 35000;
+        else if (product.name === 'Nutron') baseSales = isNovaria ? 55000 : 40000;
+        else if (product.name === 'SuperFuel') baseSales = isNovaria ? 35000 : 20000;
+        else if (product.name === 'VitaMax') baseSales = isNovaria ? 45000 : 30000;
+
+        for (let year = currentYear - 3; year < currentYear; year++) {
+          for (let month = 1; month <= 12; month++) {
+            const seasonality = 1 + 0.1 * Math.sin((month / 12) * 2 * Math.PI);
+            const growthFactor = isNovaria ? 1.02 : 1.08;
+            const yearlyGrowth = Math.pow(growthFactor, year - (currentYear - 3));
+            const randomVariation = 0.9 + Math.random() * 0.2;
+            
+            const units = Math.floor(baseSales * seasonality * yearlyGrowth * randomVariation);
+            const revenue = units * product.basePrice;
+
+            await this.createSalesHistory({
+              gameId,
+              productId: product.id,
+              regionId: region.id,
+              year,
+              month,
+              units,
+              revenue
+            });
+          }
+        }
+      }
+    }
+
+    // Update game configuration status
+    await this.updateGame(gameId, { configurationStatus: 'configured' });
   }
 }
 

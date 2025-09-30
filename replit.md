@@ -41,13 +41,13 @@ Preferred communication style: Simple, everyday language.
 - Configurable parameters:
   - Game name
   - Admin email (required)
-  - Total number of teams (1-20)
-  - Number of human teams with individual names and email addresses
-  - Number of rounds (customizable)
+  - Total number of teams (4-8, enforced)
+  - Number of human teams with individual names and email addresses (minimum 1)
+  - Number of rounds (3, 6, 9, or 12 only)
   - Round duration (2 hours to 7 days)
 - Auto-creation of human and AI teams during setup
 - AI teams automatically fill remaining slots (totalTeams - humanTeams)
-- Team cap enforcement to prevent exceeding configured limits
+- Automatic supply chain configuration seeding for each new game
 
 ### Backend Architecture
 
@@ -83,21 +83,28 @@ Preferred communication style: Simple, everyday language.
 
 ### Data Storage Solution
 
-**ORM**: Drizzle ORM with PostgreSQL dialect
-
-**Database**: PostgreSQL (via Neon serverless driver @neondatabase/serverless)
+**Storage**: In-memory storage (MemStorage) as per project guidelines
 
 **Schema Design** (defined in `shared/schema.ts`):
 
 **Core Tables**:
-- `users` - User authentication (future use)
-- `games` - Game configuration and state (includes adminEmail, totalTeams, humanTeams, roundDurationMinutes)
+- `users` - User authentication with role-based access control (admin, player)
+- `games` - Game configuration and state (includes adminEmail, totalTeams, humanTeams, roundDurationMinutes, configurationStatus)
 - `teams` - Team entities (human and AI) with optional email for human teams
 - `participants` - Players within teams
 - `forecasts` - Team forecast decisions per round/region/depot/product
 - `pricing` - Team pricing decisions per round/region/product
 - `distribution` - Team distribution decisions per round/route
 - `round_results` - Calculated performance metrics per team per round
+
+**Supply Chain Configuration Tables**:
+- `regions` - Two regions (Novaria, LalaLand) with economic data (GDP, population, market type)
+- `categories` - Product categories (Personal Care, Nutrition)
+- `products` - Six products (Avion, Harmonia, Renara, Nutron, SuperFuel, VitaMax) with pricing and costs
+- `locations` - Factories, hubs, and depots across both regions (15 total: 6 factories, 4 hubs, 5 depots)
+- `productionLines` - 21 production lines across factories with specific product capabilities
+- `routes` - 16 transportation routes connecting factories to hubs to depots
+- `salesHistory` - 36 months (3 years) of historical sales data for all products and regions
 
 **Key Design Patterns**:
 - UUID primary keys via `gen_random_uuid()`
@@ -106,7 +113,13 @@ Preferred communication style: Simple, everyday language.
 - Zod schema validation using drizzle-zod integration
 - Enum-based status tracking (waiting, in-progress, completed)
 
-**Storage Abstraction**: Interface-based storage layer (`storage.ts`) enabling in-memory implementation for development and database implementation for production
+**Storage Abstraction**: Interface-based storage layer (`storage.ts`) with MemStorage implementation
+
+**Supply Chain Seeding**:
+- Automatic generation of comprehensive supply chain network when games are created
+- Includes: 2 regions, 2 categories, 6 products, 15 locations, 21 production lines, 16 routes
+- Generates 3 years of historical sales data with realistic seasonality and growth patterns
+- Updates game configurationStatus from 'draft' to 'configured' upon successful seeding
 
 ### Authentication and Authorization
 

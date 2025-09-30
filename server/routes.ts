@@ -18,7 +18,6 @@ import { z } from "zod";
 import { advanceRound } from "./roundProgression";
 import { broadcastToGame, gameConnections, type WSMessage } from "./ws";
 import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
-import { seedSupplyChainConfiguration } from "./supplyChainSeeder";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
@@ -160,13 +159,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Seed supply chain configuration
       try {
-        await seedSupplyChainConfiguration(game.id);
+        await storage.seedSupplyChainForGame(game.id);
+        // Fetch the updated game with configurationStatus = 'configured'
+        const updatedGame = await storage.getGame(game.id);
+        if (updatedGame) {
+          res.json(updatedGame);
+          // Broadcast game update to all connected clients
+          broadcastToGame(updatedGame.id, { type: 'game_updated', game: updatedGame });
+        } else {
+          res.json(game);
+        }
       } catch (seedError: any) {
         console.error('Failed to seed supply chain configuration:', seedError);
-        // Don't fail the game creation if seeding fails, but log it
+        // Return the game in draft status if seeding fails
+        res.json(game);
       }
-      
-      res.json(game);
     } catch (error: any) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
