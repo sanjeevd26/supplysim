@@ -2,6 +2,8 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
+import { insertGameSchema, insertTeamSchema, insertParticipantSchema } from "@shared/schema";
+import { z } from "zod";
 
 // WebSocket message types
 type WSMessage = 
@@ -32,11 +34,203 @@ export function broadcastToGame(gameId: string, message: WSMessage) {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Game management APIs
+  
+  // Get all games
+  app.get('/api/games', async (req, res) => {
+    try {
+      const games = await storage.getAllGames();
+      res.json(games);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Create a new game
+  app.post('/api/games', async (req, res) => {
+    try {
+      const validated = insertGameSchema.parse({
+        name: req.body.name || req.body.gameName,
+        maxPlayers: req.body.maxPlayers || 8,
+        totalRounds: req.body.totalRounds || 12,
+        currentRound: 1,
+        status: 'waiting',
+      });
+      
+      const game = await storage.createGame(validated);
+      res.json(game);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get game by ID
+  app.get('/api/games/:gameId', async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+      res.json(game);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Start a game
+  app.post('/api/games/:gameId/start', async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      if (game.status !== 'waiting') {
+        return res.status(400).json({ message: 'Game already started' });
+      }
+
+      const updated = await storage.updateGame(req.params.gameId, { 
+        status: 'in-progress' 
+      });
+
+      // Broadcast game update to all participants
+      broadcastToGame(req.params.gameId, {
+        type: 'game_updated',
+        gameId: req.params.gameId,
+        game: updated,
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Create a team for a game
+  app.post('/api/games/:gameId/teams', async (req, res) => {
+    try {
+      // Validate game exists
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const validated = insertTeamSchema.parse({
+        gameId: req.params.gameId,
+        teamName: req.body.teamName,
+        isAI: req.body.isAI || false,
+      });
+      
+      const team = await storage.createTeam(validated);
+
+      // Broadcast team created
+      broadcastToGame(req.params.gameId, {
+        type: 'team_updated',
+        gameId: req.params.gameId,
+        team,
+      });
+
+      res.json(team);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get teams for a game
+  app.get('/api/games/:gameId/teams', async (req, res) => {
+    try {
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      res.json(teams);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Join a game as a participant
+  app.post('/api/games/:gameId/participants', async (req, res) => {
+    try {
+      // Validate game exists
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      // Validate team exists and belongs to this game
+      const team = await storage.getTeam(req.body.teamId);
+      if (!team) {
+        return res.status(404).json({ message: 'Team not found' });
+      }
+      if (team.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Team does not belong to this game' });
+      }
+
+      const validated = insertParticipantSchema.parse({
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        playerName: req.body.playerName,
+        userId: req.body.userId ?? undefined,
+        ready: false,
+      });
+
+      const participant = await storage.createParticipant(validated);
+
+      // Broadcast participant joined
+      const participants = await storage.getParticipantsByGame(req.params.gameId);
+      broadcastToGame(req.params.gameId, {
+        type: 'game_updated',
+        gameId: req.params.gameId,
+        game: { ...game, participants },
+      });
+
+      res.json(participant);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get participants for a game
+  app.get('/api/games/:gameId/participants', async (req, res) => {
+    try {
+      const participants = await storage.getParticipantsByGame(req.params.gameId);
+      res.json(participants);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Update participant ready status
+  app.patch('/api/participants/:participantId/ready', async (req, res) => {
+    try {
+      const { ready } = req.body;
+      
+      const participant = await storage.updateParticipant(req.params.participantId, { ready });
+      
+      if (!participant) {
+        return res.status(404).json({ message: 'Participant not found' });
+      }
+
+      // Broadcast ready status update
+      broadcastToGame(participant.gameId, {
+        type: 'participant_ready',
+        gameId: participant.gameId,
+        participantId: req.params.participantId,
+        ready,
+      });
+
+      res.json(participant);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
 
   const httpServer = createServer(app);
 
