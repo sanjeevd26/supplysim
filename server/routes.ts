@@ -18,6 +18,7 @@ import { z } from "zod";
 import { advanceRound } from "./roundProgression";
 import { broadcastToGame, gameConnections, type WSMessage } from "./ws";
 import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
+import { seedSupplyChainConfiguration } from "./supplyChainSeeder";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
@@ -155,6 +156,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           teamName: `AI Team ${i + 1}`,
           isAI: true,
         });
+      }
+
+      // Seed supply chain configuration
+      try {
+        await seedSupplyChainConfiguration(game.id);
+      } catch (seedError: any) {
+        console.error('Failed to seed supply chain configuration:', seedError);
+        // Don't fail the game creation if seeding fails, but log it
       }
       
       res.json(game);

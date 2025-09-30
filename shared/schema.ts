@@ -39,10 +39,12 @@ export const games = pgTable("games", {
   totalRounds: integer("total_rounds").notNull().default(12),
   roundDurationMinutes: integer("round_duration_minutes").notNull().default(1440), // default 1 day
   status: text("status").notNull().default('waiting'), // waiting, in-progress, completed
+  configurationStatus: text("configuration_status").notNull().default('draft'), // draft, configured, finalized
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const gameStatusEnum = z.enum(['waiting', 'in-progress', 'completed']);
+export const configurationStatusEnum = z.enum(['draft', 'configured', 'finalized']);
 
 export const insertGameSchema = createInsertSchema(games).omit({
   id: true,
@@ -217,3 +219,142 @@ export const insertRoundResultSchema = createInsertSchema(roundResults).omit({
 
 export type InsertRoundResult = z.infer<typeof insertRoundResultSchema>;
 export type RoundResult = typeof roundResults.$inferSelect;
+
+// Supply Chain Configuration Tables
+
+// Regions
+export const regions = pgTable("regions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  capital: text("capital").notNull(),
+  area: integer("area").notNull(), // sq. km
+  population: integer("population").notNull(),
+  gdp: real("gdp").notNull(), // in billions
+  perCapitaIncome: real("per_capita_income").notNull(),
+  unemploymentRate: real("unemployment_rate").notNull(),
+  marketType: text("market_type").notNull(), // developed, emerging
+});
+
+export const insertRegionSchema = createInsertSchema(regions).omit({
+  id: true,
+});
+
+export type InsertRegion = z.infer<typeof insertRegionSchema>;
+export type Region = typeof regions.$inferSelect;
+
+// Categories
+export const categories = pgTable("categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  description: text("description"),
+});
+
+export const insertCategorySchema = createInsertSchema(categories).omit({
+  id: true,
+});
+
+export type InsertCategory = z.infer<typeof insertCategorySchema>;
+export type Category = typeof categories.$inferSelect;
+
+// Products
+export const products = pgTable("products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  categoryId: varchar("category_id").notNull().references(() => categories.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  basePrice: real("base_price").notNull(),
+  unitCost: real("unit_cost").notNull(),
+  palletSize: integer("pallet_size").notNull(), // units per pallet
+});
+
+export const insertProductSchema = createInsertSchema(products).omit({
+  id: true,
+});
+
+export type InsertProduct = z.infer<typeof insertProductSchema>;
+export type Product = typeof products.$inferSelect;
+
+// Locations (Factories, Hubs, Depots)
+export const locations = pgTable("locations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  regionId: varchar("region_id").notNull().references(() => regions.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  type: text("type").notNull(), // factory, hub, depot
+  storageCostPerPalletPerTDP: real("storage_cost_per_pallet_per_tdp").notNull(),
+  capacity: integer("capacity"), // in pallets, null for unlimited
+});
+
+export const locationTypeEnum = z.enum(['factory', 'hub', 'depot']);
+
+export const insertLocationSchema = createInsertSchema(locations).omit({
+  id: true,
+}).extend({
+  type: locationTypeEnum,
+});
+
+export type InsertLocation = z.infer<typeof insertLocationSchema>;
+export type Location = typeof locations.$inferSelect;
+
+// Production Lines
+export const productionLines = pgTable("production_lines", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  factoryId: varchar("factory_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(), // PL1, PL2, PL3, PL4
+  capacityPerTDP: integer("capacity_per_tdp").notNull(), // units
+  productIds: text("product_ids").array().notNull(), // array of product IDs this line can produce
+  changeoverCost: real("changeover_cost").notNull().default(0),
+  efficiencyLoss: real("efficiency_loss").notNull().default(0.05), // 5% default loss
+});
+
+export const insertProductionLineSchema = createInsertSchema(productionLines).omit({
+  id: true,
+});
+
+export type InsertProductionLine = z.infer<typeof insertProductionLineSchema>;
+export type ProductionLine = typeof productionLines.$inferSelect;
+
+// Routes (Transportation network)
+export const routes = pgTable("routes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  fromLocationId: varchar("from_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  toLocationId: varchar("to_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  leadTimeTDPs: integer("lead_time_tdps").notNull().default(1),
+  truck30Cost: real("truck30_cost").notNull(), // cost per 30-pallet truck
+  truck60Cost: real("truck60_cost").notNull(), // cost per 60-pallet truck
+  truck30Efficiency: real("truck30_efficiency").notNull().default(0.95), // 95% efficient
+  truck60Efficiency: real("truck60_efficiency").notNull().default(0.90), // 90% efficient
+});
+
+export const insertRouteSchema = createInsertSchema(routes).omit({
+  id: true,
+});
+
+export type InsertRoute = z.infer<typeof insertRouteSchema>;
+export type Route = typeof routes.$inferSelect;
+
+// Sales History
+export const salesHistory = pgTable("sales_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  regionId: varchar("region_id").notNull().references(() => regions.id, { onDelete: 'cascade' }),
+  year: integer("year").notNull(),
+  month: integer("month").notNull(), // 1-12
+  units: integer("units").notNull(),
+  revenue: real("revenue").notNull(),
+});
+
+export const insertSalesHistorySchema = createInsertSchema(salesHistory).omit({
+  id: true,
+}).extend({
+  month: z.number().min(1).max(12),
+  units: z.number().min(0),
+});
+
+export type InsertSalesHistory = z.infer<typeof insertSalesHistorySchema>;
+export type SalesHistory = typeof salesHistory.$inferSelect;
