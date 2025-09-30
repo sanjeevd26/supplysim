@@ -1,10 +1,8 @@
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import GameLobbyCard from "@/components/GameLobbyCard";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import GameSetupForm from "@/components/GameSetupForm";
-import ThemeToggle from "@/components/ThemeToggle";
 import { useAuth } from "@/hooks/use-auth";
 import { ArrowLeft, UserCog, LogOut } from "lucide-react";
 import type { Game } from "@shared/schema";
@@ -29,26 +27,26 @@ export default function Lobby() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
             <Button 
               variant="ghost" 
               size="icon"
               onClick={() => setLocation('/')}
               data-testid="button-back-home"
             >
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-4 w-4" />
             </Button>
-            <div className="text-2xl font-bold text-primary">SupplySim AI</div>
+            <div className="text-xl font-bold text-primary">SupplySim AI</div>
           </div>
           <div className="flex items-center gap-2">
             {user && (
               <span className="text-sm text-muted-foreground mr-2">{user.username}</span>
             )}
-            <ThemeToggle />
             {isAdmin && (
               <Button 
                 variant="outline"
+                size="sm"
                 onClick={() => setLocation('/users')} 
                 data-testid="button-nav-users"
               >
@@ -58,6 +56,7 @@ export default function Lobby() {
             )}
             <Button 
               variant="ghost"
+              size="icon"
               onClick={handleLogout} 
               data-testid="button-logout-lobby"
             >
@@ -67,48 +66,72 @@ export default function Lobby() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold mb-2">Game Lobby</h1>
-          <p className="text-muted-foreground">
-            {isAdmin ? "Create a new game or manage existing games" : "Browse and join available games"}
+      <main className="container mx-auto px-4 py-6 max-w-5xl">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold mb-1">Game Lobby</h1>
+          <p className="text-sm text-muted-foreground">
+            {isAdmin ? "Create and manage games" : "Browse and join games"}
           </p>
         </div>
 
-        <Tabs defaultValue="browse" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="browse" data-testid="tab-browse">Browse Games</TabsTrigger>
-            {isAdmin && <TabsTrigger value="create" data-testid="tab-create">Create Game</TabsTrigger>}
-          </TabsList>
+        {isAdmin && (
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle>Create New Game</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <GameSetupForm />
+            </CardContent>
+          </Card>
+        )}
 
-          <TabsContent value="browse" className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Available Games</CardTitle>
+          </CardHeader>
+          <CardContent>
             {isLoading ? (
-              <div className="text-center py-12 text-muted-foreground">Loading games...</div>
+              <p className="text-center py-8 text-muted-foreground">Loading...</p>
             ) : games.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">No games available. Create one to get started!</div>
+              <p className="text-center py-8 text-muted-foreground">
+                {isAdmin ? "Create your first game above" : "No games available yet"}
+              </p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="space-y-3">
                 {games.map(game => (
-                  <GameLobbyCard
+                  <div
                     key={game.id}
-                    gameName={game.name}
-                    players={game.humanTeams || 0}
-                    maxPlayers={game.totalTeams || 8}
-                    status={game.status as "waiting" | "in-progress" | "completed"}
-                    round={game.status === 'in-progress' ? game.currentRound : undefined}
-                    onJoin={() => handleJoinGame(game.id)}
-                  />
+                    className="flex items-center justify-between p-4 border rounded-lg hover-elevate"
+                    data-testid={`game-${game.id}`}
+                  >
+                    <div>
+                      <h3 className="font-semibold">{game.name}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {game.humanTeams}/{game.totalTeams} players • Round {game.currentRound}/{game.totalRounds}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-xs px-2 py-1 rounded ${
+                        game.status === 'waiting' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' :
+                        game.status === 'in-progress' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
+                        'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
+                      }`}>
+                        {game.status}
+                      </span>
+                      <Button 
+                        size="sm"
+                        onClick={() => handleJoinGame(game.id)}
+                        data-testid={`button-join-${game.id}`}
+                      >
+                        Join
+                      </Button>
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
-          </TabsContent>
-
-          {isAdmin && (
-            <TabsContent value="create">
-              <GameSetupForm />
-            </TabsContent>
-          )}
-        </Tabs>
+          </CardContent>
+        </Card>
       </main>
     </div>
   );
