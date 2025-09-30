@@ -11,34 +11,8 @@ import {
   insertDistributionSchema
 } from "@shared/schema";
 import { z } from "zod";
-
-// WebSocket message types
-type WSMessage = 
-  | { type: 'join_game', gameId: string, playerId: string }
-  | { type: 'leave_game', gameId: string, playerId: string }
-  | { type: 'game_updated', gameId: string, game: any }
-  | { type: 'team_updated', gameId: string, team: any }
-  | { type: 'decision_submitted', gameId: string, teamId: string, decisionType: string }
-  | { type: 'round_completed', gameId: string, round: number }
-  | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }
-  | { type: 'joined', gameId: string }
-  | { type: 'error', reason: string };
-
-// Store WebSocket connections by game ID
-const gameConnections = new Map<string, Set<WebSocket>>();
-
-// Helper to broadcast message to all clients in a game
-export function broadcastToGame(gameId: string, message: WSMessage) {
-  const connections = gameConnections.get(gameId);
-  if (!connections) return;
-
-  const messageStr = JSON.stringify(message);
-  connections.forEach(ws => {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(messageStr);
-    }
-  });
-}
+import { advanceRound } from "./roundProgression";
+import { broadcastToGame, gameConnections, type WSMessage } from "./ws";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Game management APIs
@@ -424,6 +398,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const distribution = await storage.getDistributionByTeamAndRound(req.params.teamId, round);
       res.json(distribution);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Round progression
+
+  // Advance to next round (process current round and move to next)
+  app.post('/api/games/:gameId/advance-round', async (req, res) => {
+    try {
+      await advanceRound(req.params.gameId);
+      
+      const game = await storage.getGame(req.params.gameId);
+      res.json(game);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get round results for a team and round
+  app.get('/api/teams/:teamId/results', async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const result = await storage.getRoundResultsByTeamAndRound(req.params.teamId, round);
+      res.json(result);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get all round results for a game and round
+  app.get('/api/games/:gameId/results', async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
+      res.json(results);
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
