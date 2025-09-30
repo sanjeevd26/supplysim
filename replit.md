@@ -58,7 +58,10 @@ Preferred communication style: Simple, everyday language.
 **API Design**: RESTful HTTP endpoints with WebSocket support for real-time features
 
 **Key API Routes**:
-- `/api/games` - Game CRUD operations
+- `POST /api/games` - Create new game with auto-seeded supply chain
+- `PATCH /api/games/:gameId` - Update game properties (e.g., configurationStatus)
+- `GET /api/games/:gameId` - Get game details
+- `POST /api/games/:gameId/start` - Start a game
 - `/api/games/:id/teams` - Team management
 - `/api/games/:id/forecasts` - Forecast decision submissions
 - `/api/games/:id/pricing` - Pricing decision submissions
@@ -80,6 +83,15 @@ Preferred communication style: Simple, everyday language.
 - Broadcast messaging to all clients in a game
 - Auto-reconnection support with game state recovery
 - Message types: game_updated, team_updated, decision_submitted, round_completed, participant_ready
+
+**Deterministic Name Generation** (`shared/nameGenerator.ts`):
+- Generates unique, realistic names for each game using gameId as seed
+- Mulberry32 PRNG ensures deterministic, reproducible name generation
+- Vocabulary banks for regions, locations (factories/hubs/depots), and products
+- Collision tracking prevents name reuse within a single game
+- Each game gets unique names: regions, products, and 15 locations (6 factories, 4 hubs, 5 depots)
+- Names are contextual: developed region (Novaria-style) vs emerging region (LalaLand-style) naming patterns
+- Factory-product mappings generated based on category (Personal Care vs Nutrition)
 
 ### Data Storage Solution
 
@@ -104,13 +116,13 @@ Preferred communication style: Simple, everyday language.
 - `round_results` - Calculated performance metrics per team per round
 
 **Supply Chain Configuration Tables**:
-- `regions` - Two regions (Novaria, LalaLand) with economic data (GDP, population, market type)
+- `regions` - Two regions with unique generated names and economic data (GDP, population, market type: developed/emerging)
 - `categories` - Product categories (Personal Care, Nutrition)
-- `products` - Six products (Avion, Harmonia, Renara, Nutron, SuperFuel, VitaMax) with pricing and costs
-- `locations` - Factories, hubs, and depots across both regions (15 total: 6 factories, 4 hubs, 5 depots)
-- `productionLines` - 21 production lines across factories with specific product capabilities
+- `products` - Six products with unique generated names, pricing and costs
+- `locations` - Factories, hubs, and depots with generated names across both regions (15 total: 6 factories, 4 hubs, 5 depots)
+- `productionLines` - Production lines across factories with specific product capabilities (determined by factory type)
 - `routes` - 16 transportation routes connecting factories to hubs to depots
-- `salesHistory` - 36 months (3 years) of historical sales data for all products and regions
+- `salesHistory` - TDP-level sales data (depot-product granularity) with 3,888 records per game
 
 **Key Design Patterns**:
 - UUID primary keys via `gen_random_uuid()`
