@@ -1,15 +1,17 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Factory, Warehouse, Store, ArrowRight } from "lucide-react";
-import type { Location, Route, Product } from "@shared/schema";
+import type { Location, Route, Product, ProductionLine, Category } from "@shared/schema";
 
 interface NetworkDiagramProps {
   locations: Location[];
   routes: Route[];
   products: Product[];
+  productionLines: ProductionLine[];
+  categories: Category[];
 }
 
-export default function NetworkDiagram({ locations, routes, products }: NetworkDiagramProps) {
+export default function NetworkDiagram({ locations, routes, products, productionLines, categories }: NetworkDiagramProps) {
   // Group locations by region and type
   const locationsByRegion = locations.reduce((acc, loc) => {
     if (!acc[loc.regionId]) {
@@ -36,18 +38,24 @@ export default function NetworkDiagram({ locations, routes, products }: NetworkD
     return 'bg-blue-700 dark:bg-blue-800 text-white border-blue-600 dark:border-blue-700';
   };
 
-  // Get products for a factory by looking at location name patterns
+  // Get products for a factory from production line data
   const getFactoryProducts = (factory: Location) => {
-    const personalCareProducts = products.filter(p => ['Avion', 'Harmonia', 'Renara'].includes(p.name));
-    const nutritionProducts = products.filter(p => ['SuperFuel', 'Nutron', 'VitaMax'].includes(p.name));
+    const factoryPLs = productionLines.filter(pl => pl.factoryId === factory.id);
+    const productIds = new Set<string>();
     
-    if (['Riverton', 'Navanya'].includes(factory.name)) {
-      return personalCareProducts.filter(p => ['Avion', 'Harmonia'].includes(p.name));
-    } else if (['Virelia', 'Pimpor'].includes(factory.name)) {
-      return personalCareProducts.filter(p => ['Avion', 'Renara'].includes(p.name));
-    } else {
-      return nutritionProducts;
-    }
+    factoryPLs.forEach(pl => {
+      pl.productIds.forEach(pid => productIds.add(pid));
+    });
+    
+    return products.filter(p => productIds.has(p.id));
+  };
+  
+  // Get category name for factory products
+  const getFactoryCategory = (factoryProducts: Product[]) => {
+    if (factoryProducts.length === 0) return '';
+    const categoryId = factoryProducts[0].categoryId;
+    const category = categories.find(c => c.id === categoryId);
+    return category?.name.toUpperCase() || '';
   };
 
   // Get routes from a location
@@ -70,11 +78,7 @@ export default function NetworkDiagram({ locations, routes, products }: NetworkD
           <div className="space-y-3">
             {factories.map(factory => {
               const factoryProducts = getFactoryProducts(factory);
-              const category = factoryProducts.length > 0 && factoryProducts[0].name
-                ? ['Avion', 'Harmonia', 'Renara'].includes(factoryProducts[0].name)
-                  ? 'PERSONAL CARE'
-                  : 'NUTRITION'
-                : '';
+              const category = getFactoryCategory(factoryProducts);
               const outboundRoutes = getRoutesFrom(factory.id);
               
               return (
