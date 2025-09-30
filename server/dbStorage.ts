@@ -499,8 +499,7 @@ export class DbStorage implements IStorage {
         regionId,
         name: factory.name,
         type: "factory",
-        storageCostPerPalletPerTDP: isDeveloped ? 2.5 : 1.8,
-        capacity: factory.productsCategory === 'Personal Care' ? (isDeveloped ? 5000 : 6000) : (isDeveloped ? 4000 : 5000)
+        storageCostPerPalletPerTDP: isDeveloped ? 2.5 : 1.8
       });
     });
     
@@ -513,8 +512,7 @@ export class DbStorage implements IStorage {
         regionId,
         name: hub.name,
         type: "hub",
-        storageCostPerPalletPerTDP: isDeveloped ? 3.0 : 2.2,
-        capacity: isDeveloped ? 3000 : 4000
+        storageCostPerPalletPerTDP: isDeveloped ? 3.0 : 2.2
       });
     });
     
@@ -527,8 +525,7 @@ export class DbStorage implements IStorage {
         regionId,
         name: depot.name,
         type: "depot",
-        storageCostPerPalletPerTDP: isDeveloped ? 3.5 : 2.5,
-        capacity: isDeveloped ? 2000 : 2500
+        storageCostPerPalletPerTDP: isDeveloped ? 3.5 : 2.5
       });
     });
 

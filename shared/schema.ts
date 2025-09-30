@@ -283,8 +283,7 @@ export const locations = pgTable("locations", {
   regionId: varchar("region_id").notNull().references(() => regions.id, { onDelete: 'cascade' }),
   name: text("name").notNull(),
   type: text("type").notNull(), // factory, hub, depot
-  storageCostPerPalletPerTDP: real("storage_cost_per_pallet_per_tdp").notNull(),
-  capacity: integer("capacity"), // in pallets, null for unlimited
+  storageCostPerPalletPerTDP: real("storage_cost_per_pallet_per_tdp").notNull(), // Static costs from PDF
 });
 
 export const locationTypeEnum = z.enum(['factory', 'hub', 'depot']);

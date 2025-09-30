@@ -651,7 +651,7 @@ export class MemStorage implements IStorage {
 
   async createLocation(insertLocation: InsertLocation): Promise<Location> {
     const id = randomUUID();
-    const location: Location = { id, ...insertLocation, capacity: insertLocation.capacity ?? null };
+    const location: Location = { id, ...insertLocation };
     this.locations.set(id, location);
     return location;
   }
@@ -859,8 +859,7 @@ export class MemStorage implements IStorage {
       regionId: novariaRegion.id,
       name: 'Riverton',
       type: 'factory',
-      storageCostPerPalletPerTDP: 4,
-      capacity: null
+      storageCostPerPalletPerTDP: 4
     });
 
     const virelia = await this.createLocation({
@@ -868,8 +867,7 @@ export class MemStorage implements IStorage {
       regionId: novariaRegion.id,
       name: 'Virelia',
       type: 'factory',
-      storageCostPerPalletPerTDP: 4,
-      capacity: null
+      storageCostPerPalletPerTDP: 4
     });
 
     const emberdale = await this.createLocation({
@@ -877,8 +875,7 @@ export class MemStorage implements IStorage {
       regionId: novariaRegion.id,
       name: 'Emberdale',
       type: 'factory',
-      storageCostPerPalletPerTDP: 4,
-      capacity: null
+      storageCostPerPalletPerTDP: 4
     });
 
     // Novaria hubs
@@ -887,8 +884,7 @@ export class MemStorage implements IStorage {
       regionId: novariaRegion.id,
       name: 'Evercrest',
       type: 'hub',
-      storageCostPerPalletPerTDP: 1,
-      capacity: null
+      storageCostPerPalletPerTDP: 1
     });
 
     const brookhaven = await this.createLocation({
@@ -896,8 +892,7 @@ export class MemStorage implements IStorage {
       regionId: novariaRegion.id,
       name: 'Brookhaven',
       type: 'hub',
-      storageCostPerPalletPerTDP: 1,
-      capacity: null
+      storageCostPerPalletPerTDP: 1
     });
 
     // Novaria depots
@@ -906,8 +901,7 @@ export class MemStorage implements IStorage {
       regionId: novariaRegion.id,
       name: 'Oasis City',
       type: 'depot',
-      storageCostPerPalletPerTDP: 2,
-      capacity: null
+      storageCostPerPalletPerTDP: 2
     });
 
     const windmere = await this.createLocation({
@@ -915,8 +909,7 @@ export class MemStorage implements IStorage {
       regionId: novariaRegion.id,
       name: 'Windmere',
       type: 'depot',
-      storageCostPerPalletPerTDP: 2,
-      capacity: null
+      storageCostPerPalletPerTDP: 2
     });
 
     // LalaLand factories
@@ -925,8 +918,7 @@ export class MemStorage implements IStorage {
       regionId: lalaLandRegion.id,
       name: 'Navanya',
       type: 'factory',
-      storageCostPerPalletPerTDP: 4,
-      capacity: null
+      storageCostPerPalletPerTDP: 4
     });
 
     const pimpor = await this.createLocation({
@@ -934,8 +926,7 @@ export class MemStorage implements IStorage {
       regionId: lalaLandRegion.id,
       name: 'Pimpor',
       type: 'factory',
-      storageCostPerPalletPerTDP: 4,
-      capacity: null
+      storageCostPerPalletPerTDP: 4
     });
 
     const vidyapur = await this.createLocation({
@@ -943,8 +934,7 @@ export class MemStorage implements IStorage {
       regionId: lalaLandRegion.id,
       name: 'Vidyapur',
       type: 'factory',
-      storageCostPerPalletPerTDP: 4,
-      capacity: null
+      storageCostPerPalletPerTDP: 4
     });
 
     // LalaLand hubs
@@ -953,8 +943,7 @@ export class MemStorage implements IStorage {
       regionId: lalaLandRegion.id,
       name: 'Duniyabad',
       type: 'hub',
-      storageCostPerPalletPerTDP: 1,
-      capacity: null
+      storageCostPerPalletPerTDP: 1
     });
 
     const itahalli = await this.createLocation({
@@ -962,8 +951,7 @@ export class MemStorage implements IStorage {
       regionId: lalaLandRegion.id,
       name: 'Itahalli',
       type: 'hub',
-      storageCostPerPalletPerTDP: 1,
-      capacity: null
+      storageCostPerPalletPerTDP: 1
     });
 
     // LalaLand depots
@@ -972,8 +960,7 @@ export class MemStorage implements IStorage {
       regionId: lalaLandRegion.id,
       name: 'Indranagar',
       type: 'depot',
-      storageCostPerPalletPerTDP: 2,
-      capacity: null
+      storageCostPerPalletPerTDP: 2
     });
 
     const nizamgarh = await this.createLocation({
@@ -981,8 +968,7 @@ export class MemStorage implements IStorage {
       regionId: lalaLandRegion.id,
       name: 'Nizamgarh',
       type: 'depot',
-      storageCostPerPalletPerTDP: 2,
-      capacity: null
+      storageCostPerPalletPerTDP: 2
     });
 
     const aliyur = await this.createLocation({
@@ -990,8 +976,7 @@ export class MemStorage implements IStorage {
       regionId: lalaLandRegion.id,
       name: 'Aliyur',
       type: 'depot',
-      storageCostPerPalletPerTDP: 2,
-      capacity: null
+      storageCostPerPalletPerTDP: 2
     });
 
     // Create production lines
