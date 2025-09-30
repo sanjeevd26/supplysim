@@ -52,7 +52,7 @@ export default function Login() {
       <div className="w-full max-w-md">
         <Card>
           <CardHeader className="space-y-1">
-            <CardTitle className="text-2xl font-bold text-center">SupplySim</CardTitle>
+            <CardTitle className="text-2xl font-bold text-center">SupplySim AI</CardTitle>
             <CardDescription className="text-center">
               Sign in to your account to access the supply chain simulation
             </CardDescription>

@@ -9,8 +9,8 @@ import Login from "@/pages/Login";
 import Landing from "@/pages/Landing";
 import Lobby from "@/pages/Lobby";
 import Game from "@/pages/Game";
-import Users from "@/pages/Users";
 import NotFound from "@/pages/not-found";
+import Users from "@/pages/Users";
 
 function Router() {
   return (

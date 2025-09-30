@@ -39,7 +39,7 @@ export default function Lobby() {
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="text-2xl font-bold text-primary">SupplySim</div>
+            <div className="text-2xl font-bold text-primary">SupplySim AI</div>
           </div>
           <div className="flex items-center gap-2">
             {user && (

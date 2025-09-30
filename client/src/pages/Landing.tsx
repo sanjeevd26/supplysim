@@ -19,7 +19,7 @@ export default function Landing() {
     <div className="min-h-screen">
       <header className="absolute top-0 left-0 right-0 z-20 border-b border-white/10 bg-background/80 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="text-2xl font-bold text-primary">SupplySim</div>
+          <div className="text-2xl font-bold text-primary">SupplySim AI</div>
           <div className="flex items-center gap-2">
             {user && (
               <span className="text-sm text-muted-foreground mr-2">{user.username}</span>
