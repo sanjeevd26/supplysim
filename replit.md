@@ -128,7 +128,7 @@ Preferred communication style: Simple, everyday language.
 - `regions` - Two regions with unique generated names and economic data (GDP, population, market type: developed/emerging)
 - `categories` - Product categories (Personal Care, Nutrition)
 - `products` - Six products with unique generated names, pricing and costs
-- `locations` - Factories, hubs, and depots with generated names across both regions (16 total: 6 factories, 4 hubs, 6 depots)
+- `locations` - Factories, hubs, and depots with generated names across both regions (15 total: 6 factories, 3 hubs, 6 depots)
 - `productionLines` - Production lines across factories with specific product capabilities (determined by factory type)
 - `routes` - 18 transportation routes connecting factories to hubs to depots
 - `salesHistory` - TDP-level sales data (depot-product granularity) with 3,888 records per game (3 years × 12 months × 3 TDPs × 6 products × 6 depots)
@@ -144,20 +144,23 @@ Preferred communication style: Simple, everyday language.
 
 **Supply Chain Seeding**:
 - Automatic generation of comprehensive supply chain network when games are created
-- Network topology: 6 factories (3 per region, category-specific) → 4 hubs (2 per region) → 6 depots (3 per region)
-- Includes: 2 regions, 2 categories, 6 products, 16 locations, 21 production lines, 18 routes
+- Network topology: 6 factories (2 PC + 1 N per region) → 3 hubs (1 Novaria, 2 Lalaland) → 6 depots (3 per region)
+- Includes: 2 regions, 2 categories, 6 products, 15 locations, 21 production lines
 - Generates 3 years of historical sales data with realistic seasonality and growth patterns (3,888 records)
 - Updates game configurationStatus from 'draft' to 'configured' upon successful seeding
 
 **Network Diagram Visualization** (`client/src/components/NetworkDiagram.tsx`):
 - 2×2 grid layout organized by category (Personal Care, Nutrition) and region (Novaria, Lalaland)
 - Each cell displays the complete supply chain flow: factories → hubs → depots
+- Network topology per region:
+  - Novaria (developed): 2 Personal Care factories + 1 Nutrition factory → 1 shared hub → 3 depots
+  - Lalaland (emerging): 2 Personal Care factories + 1 Nutrition factory → 2 shared hubs → 3 depots
 - Vertical category labels with proper CSS `writingMode: 'vertical-rl'` styling
 - Color-coded location types: factories (golden), hubs (brown), depots (blue-gray)
 - Factories display associated product names
 - Directional arrows show material flow through the network
 - Legend explaining location types and their operational functions
-- Hubs and depots correctly appear in both category rows as they serve all products
+- Hubs and depots appear in both category rows as they serve all products
 
 ### Authentication and Authorization
 

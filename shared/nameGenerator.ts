@@ -213,22 +213,21 @@ export function generateNamesForGame(gameId: string): GeneratedNames {
   ];
   
   // Generate 6 factories (3 Personal Care, 3 Nutrition)
-  // Distribute across regions
+  // Distribute across regions matching network diagram
   const factories = [
-    // Region 0: 2 Personal Care, 1 Nutrition
+    // Region 0 (Novaria): 2 Personal Care, 1 Nutrition
     { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 0, productsCategory: 'Personal Care' as const },
     { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 0, productsCategory: 'Personal Care' as const },
     { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 0, productsCategory: 'Nutrition' as const },
-    // Region 1: 1 Personal Care, 2 Nutrition
+    // Region 1 (Lalaland): 2 Personal Care, 1 Nutrition
     { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 1, productsCategory: 'Personal Care' as const },
-    { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 1, productsCategory: 'Nutrition' as const },
+    { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 1, productsCategory: 'Personal Care' as const },
     { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 1, productsCategory: 'Nutrition' as const }
   ];
   
-  // Generate 4 hubs (distributed across regions)
+  // Generate 3 hubs: 1 in Novaria (shared), 2 in Lalaland (shared)
   const hubs = [
     { name: generateLocationName(rng, 'hub', usedNames), regionIndex: 0 },
-    { name: generateLocationName(rng, 'hub', usedNames), regionIndex: 1 },
     { name: generateLocationName(rng, 'hub', usedNames), regionIndex: 1 },
     { name: generateLocationName(rng, 'hub', usedNames), regionIndex: 1 }
   ];
