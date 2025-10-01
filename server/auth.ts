@@ -1,6 +1,6 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
-import { Express } from "express";
+import { Express, Request, Response, NextFunction } from "express";
 import session from "express-session";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
@@ -74,7 +74,7 @@ export function setupAuth(app: Express) {
 
   // Login endpoint
   app.post("/api/login", (req, res, next) => {
-    passport.authenticate("local", (err: any, user: SelectUser | false, info: any) => {
+    passport.authenticate("local", (err: unknown, user: SelectUser | false, info: { message?: string }) => {
       if (err) return next(err);
       if (!user) {
         return res.status(401).json({ error: info?.message || "Invalid credentials" });
@@ -106,7 +106,7 @@ export function setupAuth(app: Express) {
 }
 
 // Middleware to require authentication
-export function requireAuth(req: any, res: any, next: any) {
+export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
     return res.status(401).json({ error: "Authentication required" });
   }
@@ -114,11 +114,11 @@ export function requireAuth(req: any, res: any, next: any) {
 }
 
 // Middleware to require admin role
-export function requireAdmin(req: any, res: any, next: any) {
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
     return res.status(401).json({ error: "Authentication required" });
   }
-  if (req.user.role !== 'admin') {
+  if (req.user!.role !== 'admin') {
     return res.status(403).json({ error: "Admin access required" });
   }
   next();

@@ -1,12 +1,13 @@
 import { WebSocket } from "ws";
+import type { Game, Team } from "@shared/schema";
 
 // WebSocket message types
 export type WSMessage = 
   | { type: 'join_game', gameId: string, playerId: string }
   | { type: 'leave_game', gameId: string, playerId: string }
-  | { type: 'game_updated', gameId: string, game: any }
+  | { type: 'game_updated', gameId: string, game: Game }
   | { type: 'game_deleted', gameId: string }
-  | { type: 'team_updated', gameId: string, team: any }
+  | { type: 'team_updated', gameId: string, team: Team }
   | { type: 'decision_submitted', gameId: string, teamId: string, decisionType: string }
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }
