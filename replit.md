@@ -69,15 +69,22 @@ Preferred communication style: Simple, everyday language.
 - `/ws` - WebSocket endpoint for real-time game updates
 
 **Business Logic**:
-- **Round Progression System** (`roundProgression.ts`): Orchestrates round advancement with idempotency checks to prevent duplicate processing
-- **Enhanced AI Engine** (`aiEngine.ts`): Generates intelligent decisions for AI teams using real game data:
-  - **Data-Driven Analysis**: Loads actual supply chain configuration (regions, products, locations, routes, sales history) from database
-  - **Sales History Analysis**: Analyzes 3 years of historical TDP-level sales data to detect trends and seasonality
-  - **Intelligent Forecasting**: Generates depot-product forecasts based on historical patterns, growth trends, and seasonal factors
-  - **Dynamic Pricing**: Sets competitive prices adjusted for regional market dynamics (developed vs emerging markets)
-  - **Optimized Distribution**: Calculates truck allocations across actual supply chain routes using demand aggregation
-  - **Safety Guards**: Multiple NaN checks and fallbacks ensure valid decisions even with minimal historical data
-  - **Adaptive Strategy**: Applies ±10% randomness to avoid predictable patterns and simulate realistic decision variance
+- **Round Progression System** (`roundProgression.ts`): Orchestrates round advancement with idempotency checks to prevent duplicate processing, automatically invokes Gemini-enhanced AI for AI teams
+- **Gemini-Enhanced AI Engine**: Hybrid algorithmic + AI approach for strategic decision-making:
+  - **Base Layer** (`aiEngine.ts`): Generates foundational decisions using data-driven algorithms
+    - **Data-Driven Analysis**: Loads actual supply chain configuration (regions, products, locations, routes, sales history) from database
+    - **Sales History Analysis**: Analyzes 3 years of historical TDP-level sales data to detect trends and seasonality
+    - **Intelligent Forecasting**: Generates depot-product forecasts based on historical patterns, growth trends, and seasonal factors
+    - **Dynamic Pricing**: Sets competitive prices adjusted for regional market dynamics (developed vs emerging markets)
+    - **Optimized Distribution**: Calculates truck allocations across actual supply chain routes using demand aggregation
+  - **AI Enhancement Layer** (`geminiService.ts`): Strategic refinement using Gemini 2.5 Flash
+    - **Context-Aware Prompts**: Provides comprehensive game context (regions, products, historical sales, market dynamics)
+    - **Strategic Reasoning**: AI reviews algorithmic decisions and applies strategic adjustments based on market conditions
+    - **Bounded Adjustments**: Strict ±15% multiplier limits enforced via Zod validation and clamping functions
+    - **Safety Features**: 5-second timeout, JSON parsing with code fence removal, non-negative output validation, case-insensitive name matching
+    - **Graceful Fallback**: Returns algorithmic decisions if Gemini fails or times out
+    - **Production-Ready**: Development-only logging, no secrets exposure, comprehensive error handling
+  - **Safety Guards**: Multiple NaN checks, value clamps, and fallbacks ensure valid decisions at all times
 - **Simulation Engine** (`simulation.ts`): Calculates round results based on team decisions using economic models:
   - Dynamically extracts region-product combinations from pricing decisions (no hardcoded values)
   - Demand generation with variance and randomness
@@ -227,6 +234,12 @@ Preferred communication style: Simple, everyday language.
 - Connection via `DATABASE_URL` environment variable
 - Serverless driver for edge compatibility
 - Configured through drizzle.config.ts
+
+**AI Services**: Google Gemini AI
+- Model: gemini-2.5-flash for fast strategic decision enhancement
+- API via `@google/genai` package
+- Requires `GEMINI_API_KEY` environment variable
+- Used exclusively for AI team decision enhancement (not game simulation)
 
 **Replit Integration**: 
 - `@replit/vite-plugin-runtime-error-modal`
