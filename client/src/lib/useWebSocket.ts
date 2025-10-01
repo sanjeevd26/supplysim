@@ -32,6 +32,9 @@ export function useWebSocket() {
   const reconnectTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastGameId = useRef<string | null>(null);
   const lastPlayerId = useRef<string | null>(null);
+  
+  // Message queue cap to prevent unbounded growth during long disconnections
+  const MAX_QUEUE_SIZE = 200;
 
   const connect = useCallback(() => {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -108,8 +111,14 @@ export function useWebSocket() {
     if (ws.current?.readyState === WebSocket.OPEN) {
       ws.current.send(JSON.stringify(message));
     } else {
-      // Queue message if not connected
-      messageQueue.current.push(message);
+      // Queue message if not connected (with cap to prevent unbounded growth)
+      if (messageQueue.current.length < MAX_QUEUE_SIZE) {
+        messageQueue.current.push(message);
+      } else {
+        wsLog(`Message queue full (${MAX_QUEUE_SIZE}), dropping oldest message`);
+        messageQueue.current.shift();
+        messageQueue.current.push(message);
+      }
     }
   }, []);
 

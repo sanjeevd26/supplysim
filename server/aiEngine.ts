@@ -301,15 +301,21 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
   // Load all game context
   const context = await loadAIContext(gameId, teamId, round);
 
-  console.log(`[AI Engine] Generating decisions for Team ${teamId} Round ${round}`);
-  console.log(`[AI Engine] Context: ${context.regions.length} regions, ${context.products.length} products, ${context.locations.length} locations, ${context.routes.length} routes, ${context.salesHistory.length} sales records`);
+  // Debug logging (only in development)
+  const isDev = process.env.NODE_ENV !== 'production';
+  if (isDev) {
+    console.log(`[AI Engine] Generating decisions for Team ${teamId} Round ${round}`);
+    console.log(`[AI Engine] Context: ${context.regions.length} regions, ${context.products.length} products, ${context.locations.length} locations, ${context.routes.length} routes, ${context.salesHistory.length} sales records`);
+  }
 
   // Generate all decisions using real game data
   const forecasts = generateForecasts(context);
   const pricing = generatePricing(context);
   const distributionDecisions = generateDistribution(context, forecasts);
 
-  console.log(`[AI Engine] Generated: ${forecasts.length} forecasts, ${pricing.length} pricing decisions, ${distributionDecisions.length} distribution decisions`);
+  if (isDev) {
+    console.log(`[AI Engine] Generated: ${forecasts.length} forecasts, ${pricing.length} pricing decisions, ${distributionDecisions.length} distribution decisions`);
+  }
 
   // Save all decisions to database
   await Promise.all([
@@ -318,7 +324,9 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
     ...distributionDecisions.map(d => storage.upsertDistribution(d)),
   ]);
 
-  console.log(`[AI Engine] Decisions saved successfully`);
+  if (isDev) {
+    console.log(`[AI Engine] Decisions saved successfully`);
+  }
 }
 
 /**
