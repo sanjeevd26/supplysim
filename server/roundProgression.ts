@@ -1,7 +1,7 @@
 import { storage } from "./storage";
 import { simulateRound, createRoundResult } from "./simulation";
 import { broadcastToGame } from "./ws";
-import { generateAIDecisions } from "./aiEngine";
+import { generateAIDecisionsWithGemini } from "./aiEngine";
 import type { Team } from "@shared/schema";
 
 export async function advanceRound(gameId: string): Promise<void> {
@@ -38,20 +38,24 @@ export async function advanceRound(gameId: string): Promise<void> {
   // Check if game is complete
   if (currentRound >= game.totalRounds) {
     const updatedGame = await storage.updateGame(gameId, { status: 'completed' });
-    broadcastToGame(gameId, {
-      type: 'game_updated',
-      gameId,
-      game: updatedGame,
-    });
+    if (updatedGame) {
+      broadcastToGame(gameId, {
+        type: 'game_updated',
+        gameId,
+        game: updatedGame,
+      });
+    }
   } else {
     // Advance to next round
     const nextRound = currentRound + 1;
     const updatedGame = await storage.updateGame(gameId, { currentRound: nextRound });
-    broadcastToGame(gameId, {
-      type: 'game_updated',
-      gameId,
-      game: updatedGame,
-    });
+    if (updatedGame) {
+      broadcastToGame(gameId, {
+        type: 'game_updated',
+        gameId,
+        game: updatedGame,
+      });
+    }
   }
 }
 
@@ -61,9 +65,9 @@ async function processTeamRound(gameId: string, team: Team, round: number): Prom
   const pricing = await storage.getPricingByTeamAndRound(team.id, round);
   const distribution = await storage.getDistributionByTeamAndRound(team.id, round);
 
-  // If team is AI and has no decisions, generate them using enhanced AI engine
+  // If team is AI and has no decisions, generate them using Gemini-enhanced AI engine
   if (team.isAI && (forecasts.length === 0 || pricing.length === 0 || distribution.length === 0)) {
-    await generateAIDecisions(gameId, team.id, round);
+    await generateAIDecisionsWithGemini(gameId, team.id, round);
     // Re-fetch decisions after generating
     const newForecasts = await storage.getForecastsByTeamAndRound(team.id, round);
     const newPricing = await storage.getPricingByTeamAndRound(team.id, round);

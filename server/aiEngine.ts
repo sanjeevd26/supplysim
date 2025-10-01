@@ -330,20 +330,82 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
 }
 
 /**
- * Generate decisions with optional LLM enhancement
+ * Generate decisions with Gemini AI enhancement
  * 
- * This function can optionally use an LLM service (OpenAI, Gemini, etc.)
- * to provide strategic reasoning on top of the algorithmic decisions
- * 
- * @param llmService - Optional LLM service instance (currently unused, reserved for future enhancement)
+ * This function uses Gemini AI to provide strategic reasoning on top of algorithmic decisions
  */
-export async function generateAIDecisionsWithLLM(
+export async function generateAIDecisionsWithGemini(
   gameId: string, 
   teamId: string, 
-  round: number,
-  _llmService?: unknown // Prefixed with _ to indicate unused, unknown type for future flexibility
+  round: number
 ): Promise<void> {
-  // For now, use the algorithmic approach
-  // LLM integration can be added later as an enhancement
-  return generateAIDecisions(gameId, teamId, round);
+  // Load all game context
+  const context = await loadAIContext(gameId, teamId, round);
+
+  // Debug logging (only in development)
+  const isDev = process.env.NODE_ENV !== 'production';
+  if (isDev) {
+    console.log(`[AI Engine + Gemini] Generating enhanced decisions for Team ${teamId} Round ${round}`);
+  }
+
+  // Generate algorithmic decisions first
+  const forecasts = generateForecasts(context);
+  const pricing = generatePricing(context);
+  const distributionDecisions = generateDistribution(context, forecasts);
+
+  // Try to enhance with Gemini AI
+  try {
+    const { enhanceDecisionsWithGemini } = await import('./geminiService');
+    
+    const enhanced = await enhanceDecisionsWithGemini(
+      context,
+      {
+        forecasts,
+        pricing,
+        distribution: distributionDecisions
+      }
+    );
+
+    if (isDev) {
+      console.log(`[AI Engine + Gemini] AI Reasoning: ${enhanced.reasoning}`);
+      console.log(`[AI Engine + Gemini] Enhanced: ${enhanced.forecasts.length} forecasts, ${enhanced.pricing.length} pricing decisions, ${enhanced.distribution.length} distribution decisions`);
+    }
+
+    // Save enhanced decisions to database
+    await Promise.all([
+      ...enhanced.forecasts.map(f => storage.upsertForecast({
+        gameId,
+        teamId,
+        round,
+        ...f
+      })),
+      ...enhanced.pricing.map(p => storage.upsertPricing({
+        gameId,
+        teamId,
+        round,
+        ...p
+      })),
+      ...enhanced.distribution.map(d => storage.upsertDistribution({
+        gameId,
+        teamId,
+        round,
+        ...d
+      })),
+    ]);
+
+    if (isDev) {
+      console.log(`[AI Engine + Gemini] Enhanced decisions saved successfully`);
+    }
+  } catch (error) {
+    // Fallback to algorithmic decisions if Gemini fails
+    if (isDev) {
+      console.log(`[AI Engine + Gemini] Gemini unavailable, using algorithmic decisions`);
+    }
+    
+    await Promise.all([
+      ...forecasts.map(f => storage.upsertForecast(f)),
+      ...pricing.map(p => storage.upsertPricing(p)),
+      ...distributionDecisions.map(d => storage.upsertDistribution(d)),
+    ]);
+  }
 }
