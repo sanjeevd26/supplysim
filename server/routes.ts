@@ -220,6 +220,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const updated = await storage.updateGame(req.params.gameId, validated);
       
+      if (!updated) {
+        return res.status(404).json({ message: 'Failed to update game' });
+      }
+      
       // Broadcast game update to all participants
       broadcastToGame(req.params.gameId, {
         type: 'game_updated',
@@ -277,6 +281,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updated = await storage.updateGame(req.params.gameId, { 
         status: 'in-progress' 
       });
+
+      if (!updated) {
+        return res.status(404).json({ message: 'Failed to start game' });
+      }
 
       // Broadcast game update to all participants
       broadcastToGame(req.params.gameId, {
@@ -371,12 +379,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const participant = await storage.createParticipant(validated);
 
-      // Broadcast participant joined
-      const participants = await storage.getParticipantsByGame(req.params.gameId);
+      // Broadcast game update with participant info
       broadcastToGame(req.params.gameId, {
         type: 'game_updated',
         gameId: req.params.gameId,
-        game: { ...game, participants },
+        game: game,
       });
 
       res.json(participant);
