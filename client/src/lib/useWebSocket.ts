@@ -1,10 +1,11 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
+import type { Game, Team } from '@shared/schema';
 
 type WSMessage = 
   | { type: 'join_game', gameId: string, playerId: string }
   | { type: 'leave_game', gameId: string, playerId: string }
-  | { type: 'game_updated', gameId: string, game: any }
-  | { type: 'team_updated', gameId: string, team: any }
+  | { type: 'game_updated', gameId: string, game: Game }
+  | { type: 'team_updated', gameId: string, team: Team }
   | { type: 'decision_submitted', gameId: string, teamId: string, decisionType: string }
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }

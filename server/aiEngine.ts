@@ -326,12 +326,14 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
  * 
  * This function can optionally use an LLM service (OpenAI, Gemini, etc.)
  * to provide strategic reasoning on top of the algorithmic decisions
+ * 
+ * @param llmService - Optional LLM service instance (currently unused, reserved for future enhancement)
  */
 export async function generateAIDecisionsWithLLM(
   gameId: string, 
   teamId: string, 
   round: number,
-  llmService?: any // Optional LLM service instance
+  _llmService?: unknown // Prefixed with _ to indicate unused, unknown type for future flexibility
 ): Promise<void> {
   // For now, use the algorithmic approach
   // LLM integration can be added later as an enhancement
