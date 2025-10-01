@@ -13,6 +13,15 @@ type WSMessage =
 
 type MessageHandler = (message: WSMessage) => void;
 
+// Debug logging (only in development)
+const DEBUG = import.meta.env.DEV;
+const wsLog = (...args: unknown[]) => {
+  if (DEBUG) console.log('[WebSocket]', ...args);
+};
+const wsError = (...args: unknown[]) => {
+  if (DEBUG) console.error('[WebSocket]', ...args);
+};
+
 export function useWebSocket() {
   const ws = useRef<WebSocket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -33,7 +42,7 @@ export function useWebSocket() {
       setIsConnected(true);
       const isReconnect = reconnectAttempt.current > 0;
       reconnectAttempt.current = 0;
-      console.log('WebSocket connected');
+      wsLog('Connected');
 
       // Send queued messages
       while (messageQueue.current.length > 0) {
@@ -58,26 +67,26 @@ export function useWebSocket() {
         const message: WSMessage = JSON.parse(event.data);
         handlers.current.forEach(handler => handler(message));
       } catch (error) {
-        console.error('Failed to parse WebSocket message:', error);
+        wsError('Failed to parse message:', error);
       }
     };
 
     socket.onclose = () => {
       setIsConnected(false);
-      console.log('WebSocket disconnected');
+      wsLog('Disconnected');
 
       // Attempt reconnection with exponential backoff
       const delay = Math.min(1000 * Math.pow(2, reconnectAttempt.current), 30000);
       reconnectAttempt.current++;
       
       reconnectTimeout.current = setTimeout(() => {
-        console.log(`Reconnecting... (attempt ${reconnectAttempt.current})`);
+        wsLog(`Reconnecting (attempt ${reconnectAttempt.current})...`);
         connect();
       }, delay);
     };
 
     socket.onerror = (error) => {
-      console.error('WebSocket error:', error);
+      wsError('Connection error:', error);
     };
 
     ws.current = socket;
