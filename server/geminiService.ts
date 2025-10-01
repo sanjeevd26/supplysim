@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
 import type { Region, Product, Location, Route, SalesHistory, Category } from "@shared/schema";
 
 // Blueprint integration: javascript_gemini
@@ -46,6 +47,50 @@ interface EnhancedDecisions {
   pricing: AlgorithmicDecisions['pricing'];
   distribution: AlgorithmicDecisions['distribution'];
   reasoning: string;
+}
+
+// Zod schema for Gemini adjustments response validation
+const adjustmentsSchema = z.object({
+  forecastAdjustments: z.array(z.object({
+    region: z.string(),
+    depot: z.string(),
+    product: z.string(),
+    tdp1Multiplier: z.number().min(0.85).max(1.15).optional().default(1.0),
+    tdp2Multiplier: z.number().min(0.85).max(1.15).optional().default(1.0),
+    tdp3Multiplier: z.number().min(0.85).max(1.15).optional().default(1.0),
+  })).optional().default([]),
+  pricingAdjustments: z.array(z.object({
+    region: z.string(),
+    product: z.string(),
+    priceMultiplier: z.number().min(0.85).max(1.15).optional().default(1.0),
+    promotionBudgetMultiplier: z.number().min(0.85).max(1.15).optional().default(1.0),
+  })).optional().default([]),
+  distributionAdjustments: z.array(z.object({
+    fromLocation: z.string(),
+    toLocation: z.string(),
+    truck30Multiplier: z.number().min(0.85).max(1.15).optional().default(1.0),
+    truck60Multiplier: z.number().min(0.85).max(1.15).optional().default(1.0),
+  })).optional().default([]),
+  reasoning: z.string().optional().default("Strategic adjustments applied"),
+});
+
+type GeminiAdjustments = z.infer<typeof adjustmentsSchema>;
+
+// Helper to clamp values within safe ranges
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+// Helper to parse JSON with code fence removal
+function parseGeminiJSON(text: string): unknown {
+  // Remove markdown code fences if present
+  let cleaned = text.trim();
+  if (cleaned.startsWith('```json')) {
+    cleaned = cleaned.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+  } else if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```\s*/, '').replace(/\s*```$/, '');
+  }
+  return JSON.parse(cleaned);
 }
 
 /**
@@ -104,7 +149,12 @@ Respond in this JSON format:
   "reasoning": "Brief strategic rationale (2-3 sentences)"
 }`;
 
-    const response = await ai.models.generateContent({
+    // Add timeout wrapper (5 seconds)
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Gemini request timeout')), 5000)
+    );
+
+    const geminiCall = ai.models.generateContent({
       model: "gemini-2.5-flash",
       config: {
         systemInstruction: systemPrompt,
@@ -114,17 +164,23 @@ Respond in this JSON format:
       contents: userPrompt,
     });
 
+    const response = await Promise.race([geminiCall, timeout]) as Awaited<typeof geminiCall>;
+
     const rawJson = response.text;
     
-    if (isDev) {
-      console.log('[Gemini Service] Received strategic adjustments');
-    }
-
     if (!rawJson) {
       throw new Error("Empty response from Gemini");
     }
 
-    const adjustments = JSON.parse(rawJson);
+    // Parse JSON with code fence removal
+    const parsed = parseGeminiJSON(rawJson);
+    
+    // Validate with Zod schema (enforces ±15% bounds)
+    const adjustments = adjustmentsSchema.parse(parsed);
+    
+    if (isDev) {
+      console.log('[Gemini Service] Received and validated strategic adjustments');
+    }
     
     // Apply adjustments to algorithmic decisions
     const enhancedDecisions = applyAdjustments(algorithmicDecisions, adjustments);
@@ -200,67 +256,100 @@ ${decisions.pricing.slice(0, 3).map(p =>
 }
 
 /**
- * Apply Gemini adjustments to algorithmic decisions
+ * Apply Gemini adjustments to algorithmic decisions with safety clamps
  */
 function applyAdjustments(
   decisions: AlgorithmicDecisions,
-  adjustments: any
+  adjustments: GeminiAdjustments
 ): AlgorithmicDecisions {
   const enhanced = { ...decisions };
+  const isDev = process.env.NODE_ENV !== 'production';
 
   // Apply forecast adjustments
-  if (adjustments.forecastAdjustments) {
-    enhanced.forecasts = decisions.forecasts.map(f => {
-      const adj = adjustments.forecastAdjustments.find(
-        (a: any) => a.region === f.region && a.depot === f.depot && a.product === f.product
-      );
-      
-      if (adj) {
-        return {
-          ...f,
-          tdp1: Math.round(f.tdp1 * (adj.tdp1Multiplier || 1.0)),
-          tdp2: Math.round(f.tdp2 * (adj.tdp2Multiplier || 1.0)),
-          tdp3: Math.round(f.tdp3 * (adj.tdp3Multiplier || 1.0)),
-        };
+  enhanced.forecasts = decisions.forecasts.map(f => {
+    const adj = adjustments.forecastAdjustments.find(
+      (a) => {
+        // Case-insensitive name matching
+        const regionMatch = a.region.toLowerCase() === f.region.toLowerCase();
+        const depotMatch = a.depot.toLowerCase() === f.depot.toLowerCase();
+        const productMatch = a.product.toLowerCase() === f.product.toLowerCase();
+        return regionMatch && depotMatch && productMatch;
       }
-      return f;
-    });
-  }
+    );
+    
+    if (adj) {
+      return {
+        ...f,
+        // Clamp multipliers to [0.85, 1.15] and ensure non-negative results
+        tdp1: Math.max(0, Math.round(f.tdp1 * clamp(adj.tdp1Multiplier, 0.85, 1.15))),
+        tdp2: Math.max(0, Math.round(f.tdp2 * clamp(adj.tdp2Multiplier, 0.85, 1.15))),
+        tdp3: Math.max(0, Math.round(f.tdp3 * clamp(adj.tdp3Multiplier, 0.85, 1.15))),
+      };
+    }
+    return f;
+  });
 
   // Apply pricing adjustments
-  if (adjustments.pricingAdjustments) {
-    enhanced.pricing = decisions.pricing.map(p => {
-      const adj = adjustments.pricingAdjustments.find(
-        (a: any) => a.region === p.region && a.product === p.product
-      );
-      
-      if (adj) {
-        return {
-          ...p,
-          price: parseFloat((p.price * (adj.priceMultiplier || 1.0)).toFixed(2)),
-          promotionBudget: Math.round(p.promotionBudget * (adj.promotionBudgetMultiplier || 1.0)),
-        };
+  enhanced.pricing = decisions.pricing.map(p => {
+    const adj = adjustments.pricingAdjustments.find(
+      (a) => {
+        const regionMatch = a.region.toLowerCase() === p.region.toLowerCase();
+        const productMatch = a.product.toLowerCase() === p.product.toLowerCase();
+        return regionMatch && productMatch;
       }
-      return p;
-    });
-  }
+    );
+    
+    if (adj) {
+      const adjustedPrice = p.price * clamp(adj.priceMultiplier, 0.85, 1.15);
+      const adjustedPromo = p.promotionBudget * clamp(adj.promotionBudgetMultiplier, 0.85, 1.15);
+      
+      return {
+        ...p,
+        // Ensure price is at least $0.01 and properly rounded
+        price: Math.max(0.01, parseFloat(adjustedPrice.toFixed(2))),
+        // Ensure promotion budget is non-negative
+        promotionBudget: Math.max(0, Math.round(adjustedPromo)),
+      };
+    }
+    return p;
+  });
 
   // Apply distribution adjustments
-  if (adjustments.distributionAdjustments) {
-    enhanced.distribution = decisions.distribution.map(d => {
-      const adj = adjustments.distributionAdjustments.find(
-        (a: any) => a.fromLocation === d.fromLocation && a.toLocation === d.toLocation
-      );
-      
-      if (adj) {
-        return {
-          ...d,
-          truck30Count: Math.max(0, Math.round(d.truck30Count * (adj.truck30Multiplier || 1.0))),
-          truck60Count: Math.max(0, Math.round(d.truck60Count * (adj.truck60Multiplier || 1.0))),
-        };
+  enhanced.distribution = decisions.distribution.map(d => {
+    const adj = adjustments.distributionAdjustments.find(
+      (a) => {
+        const fromMatch = a.fromLocation.toLowerCase() === d.fromLocation.toLowerCase();
+        const toMatch = a.toLocation.toLowerCase() === d.toLocation.toLowerCase();
+        return fromMatch && toMatch;
       }
-      return d;
-    });
+    );
+    
+    if (adj) {
+      return {
+        ...d,
+        truck30Count: Math.max(0, Math.round(d.truck30Count * clamp(adj.truck30Multiplier, 0.85, 1.15))),
+        truck60Count: Math.max(0, Math.round(d.truck60Count * clamp(adj.truck60Multiplier, 0.85, 1.15))),
+      };
+    }
+    return d;
+  });
+
+  if (isDev) {
+    const forecastChanges = enhanced.forecasts.filter((f, i) => 
+      f.tdp1 !== decisions.forecasts[i].tdp1 || 
+      f.tdp2 !== decisions.forecasts[i].tdp2 || 
+      f.tdp3 !== decisions.forecasts[i].tdp3
+    ).length;
+    const pricingChanges = enhanced.pricing.filter((p, i) => 
+      p.price !== decisions.pricing[i].price || 
+      p.promotionBudget !== decisions.pricing[i].promotionBudget
+    ).length;
+    const distChanges = enhanced.distribution.filter((d, i) => 
+      d.truck30Count !== decisions.distribution[i].truck30Count || 
+      d.truck60Count !== decisions.distribution[i].truck60Count
+    ).length;
+    
+    console.log(`[Gemini Service] Applied ${forecastChanges} forecast, ${pricingChanges} pricing, ${distChanges} distribution adjustments`);
   }
 
   return enhanced;
