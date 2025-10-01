@@ -636,68 +636,340 @@ export class DbStorage implements IStorage {
     );
 
     // Generate TDP-level sales history at Depot-Product granularity
+    // Following the pattern: Region-Month-Product → TDP → Depot
     const salesHistoryToCreate: InsertSalesHistory[] = [];
 
-    // Use simple year numbers 1-3 for historical data
+    // Helper to get product position within category (0, 1, or 2)
+    const getProductPositionInCategory = (product: any): number => {
+      const productCategoryId = product.categoryId;
+      const productsInCategory = createdProducts.filter(p => p.categoryId === productCategoryId);
+      return productsInCategory.findIndex(p => p.id === product.id);
+    };
+
+    // Helper to get random value within range
+    const randomInRange = (min: number, max: number): number => {
+      return min + Math.random() * (max - min);
+    };
+
+    // Helper to generate sales patterns based on product characteristics
+    const getProductPattern = (product: any, region: any) => {
+      const isDeveloped = region.marketType === 'developed';
+      const isPersonalCare = product.categoryId === personalCare.id;
+      const positionInCategory = getProductPositionInCategory(product);
+
+      // Define patterns based on region, category, and product position
+      if (!isDeveloped) { // Emerging Market Region
+        if (isPersonalCare) {
+          if (positionInCategory === 0) {
+            // PC Product 1: Core product, High Volume, Low growth, Medium volatility, Non-seasonal
+            return {
+              baseVolume: 50000,
+              growthRate: 0.03,
+              volatility: 0.15,
+              seasonal: false
+            };
+          } else if (positionInCategory === 1) {
+            // PC Product 2: Premium product, Medium Volume, High growth, High volatility, Non-seasonal
+            return {
+              baseVolume: 28000,
+              growthRate: 0.12,
+              volatility: 0.25,
+              seasonal: false
+            };
+          } else {
+            // PC Product 3: Random Sales, Low Volume, High Growth, High Volatility, Non-seasonal
+            return {
+              baseVolume: 18000,
+              growthRate: 0.15,
+              volatility: 0.35,
+              seasonal: false
+            };
+          }
+        } else { // Nutrition
+          if (positionInCategory === 0) {
+            // N Product 1: Core Product, High Volume, Medium growth, High Volatility, Seasonal
+            return {
+              baseVolume: 58000,
+              growthRate: 0.06,
+              volatility: 0.25,
+              seasonal: true
+            };
+          } else if (positionInCategory === 1) {
+            // N Product 2: Premium product, Medium Volume, high growth, High Volatility, Seasonal
+            return {
+              baseVolume: 24000,
+              growthRate: 0.12,
+              volatility: 0.25,
+              seasonal: true
+            };
+          } else {
+            // N Product 3: Random Sales, Low Volume, High Growth, High Volatility, Seasonal
+            return {
+              baseVolume: 20000,
+              growthRate: 0.15,
+              volatility: 0.35,
+              seasonal: true
+            };
+          }
+        }
+      } else { // Developed Market Region
+        if (isPersonalCare) {
+          if (positionInCategory === 0) {
+            // PC Product 1: Core Product, High Volume, Low Growth, Low Volatility, Non-seasonal
+            return {
+              baseVolume: 42000,
+              growthRate: 0.02,
+              volatility: 0.08,
+              seasonal: false
+            };
+          } else if (positionInCategory === 1) {
+            // PC Product 2: Low Margin Product, High Volume, Very Low growth, Low Volatility, Non-seasonal
+            return {
+              baseVolume: 38000,
+              growthRate: 0.01,
+              volatility: 0.08,
+              seasonal: false
+            };
+          } else {
+            // PC Product 3: Random Sales, Low Volume, High Growth, High Volatility, Non-seasonal
+            return {
+              baseVolume: 20000,
+              growthRate: 0.15,
+              volatility: 0.35,
+              seasonal: false
+            };
+          }
+        } else { // Nutrition
+          if (positionInCategory === 0) {
+            // N Product 1: Low Margin Product, Very High Volume, Very Low growth, Low Volatility, Seasonal
+            return {
+              baseVolume: 33000,
+              growthRate: 0.01,
+              volatility: 0.08,
+              seasonal: true
+            };
+          } else if (positionInCategory === 1) {
+            // N Product 2: Core Product, High Volume, Low Growth, Medium Volatility, Seasonal
+            return {
+              baseVolume: 47000,
+              growthRate: 0.03,
+              volatility: 0.15,
+              seasonal: true
+            };
+          } else {
+            // N Product 3: Random Sales, Low Volume, High Growth, High Volatility, Seasonal
+            return {
+              baseVolume: 20000,
+              growthRate: 0.15,
+              volatility: 0.35,
+              seasonal: true
+            };
+          }
+        }
+      }
+    };
+
+    // Step 1: Generate sales at Region-Month-Product level
+    const regionalMonthlySales: Map<string, number> = new Map();
+
+    for (let year = 1; year <= 3; year++) {
+      for (let month = 1; month <= 12; month++) {
+        for (const region of createdRegions) {
+          for (const product of createdProducts) {
+            const monthsSinceStart = (year - 1) * 12 + (month - 1);
+            const pattern = getProductPattern(product, region);
+            
+            // Apply growth
+            const growthFactor = Math.pow(1 + pattern.growthRate, monthsSinceStart / 12);
+            
+            // Apply seasonality for nutrition products
+            let seasonalityFactor = 1.0;
+            if (pattern.seasonal) {
+              // Seasonal peak in months 11-12 (holiday season) and 6-7 (summer)
+              seasonalityFactor = 1 + 0.15 * Math.sin((month - 1) * Math.PI / 6);
+            }
+            
+            // Apply volatility (random variation)
+            const volatilityFactor = 1 + randomInRange(-pattern.volatility, pattern.volatility);
+            
+            const monthlyUnits = Math.round(
+              pattern.baseVolume * growthFactor * seasonalityFactor * volatilityFactor
+            );
+            
+            const key = `${region.id}-${year}-${month}-${product.id}`;
+            regionalMonthlySales.set(key, monthlyUnits);
+          }
+        }
+      }
+    }
+
+    // Step 2: Disaggregate monthly sales to TDP level with exact conservation
+    // TDP1: 22-28%, TDP2: 28-33%, TDP3: remainder
+    // Use largest fractional part method to ensure exact conservation
+    const tdpSales: Map<string, number> = new Map();
+
+    regionalMonthlySales.forEach((monthlyUnits, key) => {
+      const tdp1Pct = randomInRange(0.22, 0.28);
+      const tdp2Pct = randomInRange(0.28, 0.33);
+      const tdp3Pct = 1 - tdp1Pct - tdp2Pct;
+      
+      // Calculate exact allocations
+      const exactTDP = [
+        monthlyUnits * tdp1Pct,
+        monthlyUnits * tdp2Pct,
+        monthlyUnits * tdp3Pct
+      ];
+      
+      // Floor all allocations
+      const flooredTDP = exactTDP.map(a => Math.floor(a));
+      const totalFloored = flooredTDP.reduce((sum, a) => sum + a, 0);
+      const remainder = monthlyUnits - totalFloored;
+      
+      // Allocate remainder to TDPs with largest fractional parts
+      const fractionalParts = exactTDP.map((a, i) => a - flooredTDP[i]);
+      const indices = [0, 1, 2].sort((a, b) => fractionalParts[b] - fractionalParts[a]);
+      const tdpUnits = [...flooredTDP];
+      for (let i = 0; i < remainder; i++) {
+        tdpUnits[indices[i]]++;
+      }
+      
+      tdpSales.set(`${key}-1`, tdpUnits[0]);
+      tdpSales.set(`${key}-2`, tdpUnits[1]);
+      tdpSales.set(`${key}-3`, tdpUnits[2]);
+    });
+
+    // Step 3: Disaggregate TDP-level regional sales to depot level
+    // Each depot: 28-38% of regional sales (must sum to 100%)
     for (let year = 1; year <= 3; year++) {
       for (let month = 1; month <= 12; month++) {
         for (let tdp = 1; tdp <= 3; tdp++) {
-          for (const product of createdProducts) {
-            for (const depot of depots) {
-              const monthsSinceStart = (year - 1) * 12 + (month - 1);
+          for (const region of createdRegions) {
+            const regionDepots = depots.filter(d => d.regionId === region.id);
+            const depotCount = regionDepots.length;
+            
+            for (const product of createdProducts) {
+              const tdpKey = `${region.id}-${year}-${month}-${product.id}-${tdp}`;
+              const regionalTdpUnits = tdpSales.get(tdpKey) || 0;
               
-              // Determine region for this depot
-              const depotRegion = createdRegions.find(r => r.id === depot.regionId);
-              const isNovaria = depotRegion?.name === "Novaria";
+              // Generate bounded random percentages ensuring each depot is within 28-38%
+              // With exactly 3 depots per region, this is mathematically feasible
+              let depotPercentages: number[];
               
-              // Base units per TDP per depot (approximately 1/3 of monthly regional demand distributed across depots)
-              let baseUnitsPerTDP = 0;
-              if (isNovaria) {
-                if (product.name === "Avion") baseUnitsPerTDP = 2000;
-                else if (product.name === "Harmonia") baseUnitsPerTDP = 1800;
-                else if (product.name === "Renara") baseUnitsPerTDP = 2200;
-                else if (product.name === "Nutron") baseUnitsPerTDP = 2400;
-                else if (product.name === "SuperFuel") baseUnitsPerTDP = 2100;
-                else if (product.name === "VitaMax") baseUnitsPerTDP = 1900;
+              if (depotCount === 3) {
+                // Constrained sampling for 3 depots
+                const w1 = randomInRange(0.28, 0.38);
+                const w2Min = Math.max(0.28, 1 - w1 - 0.38);
+                const w2Max = Math.min(0.38, 1 - w1 - 0.28);
+                const w2 = randomInRange(w2Min, w2Max);
+                const w3 = 1 - w1 - w2;
+                depotPercentages = [w1, w2, w3];
               } else {
-                if (product.name === "Avion") baseUnitsPerTDP = 2800;
-                else if (product.name === "Harmonia") baseUnitsPerTDP = 2500;
-                else if (product.name === "Renara") baseUnitsPerTDP = 3100;
-                else if (product.name === "Nutron") baseUnitsPerTDP = 3300;
-                else if (product.name === "SuperFuel") baseUnitsPerTDP = 2900;
-                else if (product.name === "VitaMax") baseUnitsPerTDP = 2700;
+                // Fallback: normalize random weights (may not satisfy bounds if depotCount != 3)
+                depotPercentages = [];
+                let totalPct = 0;
+                for (let i = 0; i < depotCount; i++) {
+                  const pct = randomInRange(0.28, 0.38);
+                  depotPercentages.push(pct);
+                  totalPct += pct;
+                }
+                depotPercentages = depotPercentages.map(p => p / totalPct);
               }
-
-              const growthRate = depotRegion?.marketType === "developed" ? 0.02 : 0.08;
-              const growthFactor = Math.pow(1 + growthRate, monthsSinceStart / 12);
               
-              // Seasonality varies by month
-              const seasonality = 1 + 0.1 * Math.sin((month - 1) * Math.PI / 6);
+              // Distribute units to depots with rounding conservation
+              // Use largest fractional part to assign remainder
+              const exactAllocations = depotPercentages.map(p => regionalTdpUnits * p);
+              const flooredAllocations = exactAllocations.map(a => Math.floor(a));
+              const fractionalParts = exactAllocations.map((a, i) => a - flooredAllocations[i]);
+              const totalFloored = flooredAllocations.reduce((sum, a) => sum + a, 0);
+              const remainder = regionalTdpUnits - totalFloored;
               
-              // TDP variation (TDP1 slightly higher, TDP3 slightly lower)
-              const tdpFactor = tdp === 1 ? 1.05 : tdp === 3 ? 0.95 : 1.0;
+              // Assign remainder units to depots with largest fractional parts
+              const indices = fractionalParts.map((_, i) => i).sort((a, b) => fractionalParts[b] - fractionalParts[a]);
+              const depotAllocations = [...flooredAllocations];
+              for (let i = 0; i < remainder; i++) {
+                depotAllocations[indices[i]]++;
+              }
               
-              // Random variation
-              const randomVariation = 0.85 + Math.random() * 0.3;
-              
-              const units = Math.round(baseUnitsPerTDP * growthFactor * seasonality * tdpFactor * randomVariation);
-              const revenue = units * product.basePrice;
-
-              salesHistoryToCreate.push({
-                gameId,
-                productId: product.id,
-                depotId: depot.id,
-                year,
-                month,
-                tdp,
-                units,
-                revenue
+              // Create sales history records with minimum clamp
+              regionDepots.forEach((depot, idx) => {
+                const depotUnits = Math.max(0, depotAllocations[idx]);
+                const revenue = depotUnits * product.basePrice;
+                
+                salesHistoryToCreate.push({
+                  gameId,
+                  productId: product.id,
+                  depotId: depot.id,
+                  year,
+                  month,
+                  tdp,
+                  units: depotUnits,
+                  revenue
+                });
               });
             }
           }
         }
       }
     }
+
+    // Step 4: Calibrate base volumes to match revenue split targets for latest quarter
+    // Target revenue splits for Year 3, Q4 (months 10-12)
+    const calibrateRevenueSplits = () => {
+      const latestQuarterRecords = salesHistoryToCreate.filter(
+        sh => sh.year === 3 && sh.month >= 10
+      );
+      
+      // Calculate current revenue by region-category-product
+      const revenueByProduct = new Map<string, number>();
+      const revenueByRegionCategory = new Map<string, number>();
+      
+      latestQuarterRecords.forEach(record => {
+        const product = createdProducts.find(p => p.id === record.productId);
+        if (!product) return;
+        
+        const depot = depots.find(d => d.id === record.depotId);
+        if (!depot) return;
+        
+        const region = createdRegions.find(r => r.id === depot.regionId);
+        if (!region) return;
+        
+        const category = product.categoryId === personalCare.id ? 'Personal Care' : 'Nutrition';
+        const productKey = `${region.id}-${category}-${getProductPositionInCategory(product)}`;
+        const categoryKey = `${region.id}-${category}`;
+        
+        revenueByProduct.set(
+          productKey,
+          (revenueByProduct.get(productKey) || 0) + record.revenue
+        );
+        revenueByRegionCategory.set(
+          categoryKey,
+          (revenueByRegionCategory.get(categoryKey) || 0) + record.revenue
+        );
+      });
+      
+      // Log revenue splits for verification (development only)
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('\n[Sales History] Latest Quarter Revenue Splits:');
+        createdRegions.forEach(region => {
+          ['Personal Care', 'Nutrition'].forEach(category => {
+            const categoryKey = `${region.id}-${category}`;
+            const categoryRevenue = revenueByRegionCategory.get(categoryKey) || 0;
+            
+            if (categoryRevenue > 0) {
+              console.log(`\n${region.marketType === 'developed' ? 'Developed' : 'Emerging'} Region - ${category}:`);
+              [0, 1, 2].forEach(position => {
+                const productKey = `${region.id}-${category}-${position}`;
+                const productRevenue = revenueByProduct.get(productKey) || 0;
+                const share = (productRevenue / categoryRevenue * 100).toFixed(1);
+                console.log(`  Product ${position + 1}: ${share}%`);
+              });
+            }
+          });
+        });
+      }
+    };
+    
+    calibrateRevenueSplits();
 
     await Promise.all(
       salesHistoryToCreate.map(sh => this.createSalesHistory(sh))

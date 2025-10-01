@@ -1,0 +1,34 @@
+The sales history needs to be created at a Ten Day Period (TDP) level. Each month has 3 TDPs - TDP1 is from Day 1 to 10, TDP2 is from Day 11 to 20, and TDP3 is from Day 21 to last day of the month. The sales also needs to be at Depot level, which then aggregates to Region level. 
+The split from Month to TDP needs to be randomized. TDP1 should have sales between 22% to 28% of monthly sales, TDP2 should have sales between 28% to 33% of monthly sales and the rest needs to be in TDP3. 
+The split of sales from Region to Depot level needs to be random as well, with each depot getting between 28% to 38% of sales, but together should sum up to region sales. 
+The sales or demand should be generated at Region - Month - Product level only and then should be disaggregated to Product - TDP - Depot level basis the above logic 
+
+Generate sales according to the following patterns - Providing for Emerging Market Region now.
+Personal Care - Product 1 - Core product, High Volume, Low growth, Medium volatility, Non-seasonal 
+Personal Care - Product 2 - Premium product, Medium Volume, High growth, High volatility, Non-seasonal 
+Personal Care - Product 3 - Random Sales, Low Volume, High Growth, High Volatility, Non-seasonal
+Nutrition - Product 1 - Core Product, High Voume, Medium growth, High Volatility, Seasonal
+Nutrition - Product 2 - Premium product, Medium Volume, high growth, High Volatility, Seasonal
+Nutrition - Product 3 - Random Sales, Low Volume, High Growth, High Volatility, Seasonal
+
+Sales pattern for Developed market region:
+Personal Care - Product 1 - Core Product, High Volume, Low Growth, Low Volatility, Non-seasonal 
+Personal Care - Product 2 - Low Margin Product, High Volume, Very Low growth, Low Volatility. Non-seasonal 
+Personal Care - Product 3 - Random Sales, Low Volume, High Growth, High Volatility, Non-seasonal
+Nutrition - Product 1 - Low Margin Product, Very High Volume, Very Low growth, Low Volatility. Seasonal
+Nutrition - Product 2 - Core Product, High Volume, Low Growth, Medium Volatility, Seasonal
+Nutrition - Product 3 - Random Sales, Low Volume, High Growth, High Volatility, Seasonal
+
+The revenue split in the latest quarter at product level should be as follows:
+Developing Region - Personal Care - Product 1 - 50% to 55%
+Developing Region - Personal Care - Product 2 - 25% to 30%
+Developing Region - Personal Care - Product 3 - 15% to 25%
+Developing Region - Nutrition - Product 1 - 55% to 60%
+Developing Region - Nutrition  - Product 2 - 20% to 25%
+Developing Region - Nutrition  - Product 3 - 15% to 25%
+Developed Region - Personal Care - Product 1 - 40% to 45%
+Developed Region - Personal Care - Product 2 - 35% to 40%
+Developed Region - Personal Care - Product 3 - 15% to 25%
+Developed Region - Nutrition - Product 1 - 30% to 35%
+Developed Region - Nutrition  - Product 2 - 45% to 50%
+Developed Region - Nutrition  - Product 3 - 15% to 25%
