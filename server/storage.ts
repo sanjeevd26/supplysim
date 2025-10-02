@@ -339,6 +339,16 @@ export class MemStorage implements IStorage {
       throw new Error('Team does not belong to the specified game');
     }
 
+    // Check if team already has a participant (for non-AI teams only)
+    if (!team.isAI) {
+      const existingParticipant = Array.from(this.participants.values()).find(
+        p => p.teamId === insertParticipant.teamId
+      );
+      if (existingParticipant) {
+        throw new Error('Team already has a participant');
+      }
+    }
+
     const id = randomUUID();
     const participant: Participant = {
       id,

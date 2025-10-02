@@ -405,6 +405,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Auto-join a game (finds available team and creates participant atomically)
+  app.post('/api/games/:gameId/auto-join', requireAuth, async (req, res) => {
+    try {
+      const gameId = req.params.gameId;
+      const userId = req.user!.id;
+      const playerName = req.body.playerName || req.user!.username;
+
+      // Admins don't get participant records - they can view without joining
+      if (req.user!.role === 'admin') {
+        return res.status(403).json({ message: 'Admins cannot join games as participants' });
+      }
+
+      // Validate game exists
+      const game = await storage.getGame(gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      // Check if user already has a participant record for this game
+      const participants = await storage.getParticipantsByGame(gameId);
+      const existingParticipant = participants.find(p => p.userId === userId);
+      if (existingParticipant) {
+        return res.json(existingParticipant);
+      }
+
+      // Get all teams for this game
+      const teams = await storage.getTeamsByGame(gameId);
+      
+      // Find teams that already have participants
+      const occupiedTeamIds = new Set(participants.map(p => p.teamId));
+      
+      // Try to join teams until successful (handles race conditions)
+      let participant;
+      let attempts = 0;
+      const maxAttempts = teams.length + 1; // Try all teams plus one new team creation
+      
+      while (!participant && attempts < maxAttempts) {
+        attempts++;
+        
+        // Find an available human team (without participants)
+        let teamToJoin = teams.find(t => !t.isAI && !occupiedTeamIds.has(t.id));
+        
+        if (!teamToJoin) {
+          // No available human teams, try to create a new team
+          const humanTeamCount = teams.filter(t => !t.isAI).length;
+          if (humanTeamCount < game.totalTeams) {
+            try {
+              // Create a new team
+              teamToJoin = await storage.createTeam({
+                gameId,
+                teamName: `Team ${humanTeamCount + 1}`,
+                isAI: false,
+              });
+              teams.push(teamToJoin); // Add to local list for future attempts
+            } catch (error) {
+              // Team creation might fail if max reached concurrently, try AI team
+              teamToJoin = teams.find(t => t.isAI);
+            }
+          } else {
+            // Max teams reached, join an AI team
+            teamToJoin = teams.find(t => t.isAI);
+          }
+          
+          if (!teamToJoin) {
+            return res.status(400).json({ message: 'No available teams to join' });
+          }
+        }
+
+        // Try to create participant record
+        try {
+          participant = await storage.createParticipant({
+            gameId,
+            teamId: teamToJoin.id,
+            playerName,
+            userId,
+            ready: false,
+          });
+        } catch (error: any) {
+          // If team already has participant, mark it as occupied and try next team
+          if (error.message === 'Team already has a participant') {
+            occupiedTeamIds.add(teamToJoin.id);
+            continue;
+          }
+          // Other errors should bubble up
+          throw error;
+        }
+      }
+
+      if (!participant) {
+        return res.status(400).json({ message: 'Unable to join game - all teams are full' });
+      }
+
+      // Broadcast game update
+      broadcastToGame(gameId, {
+        type: 'game_updated',
+        gameId,
+        game,
+      });
+
+      res.json(participant);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
   // Update participant ready status
   app.patch('/api/participants/:participantId/ready', async (req, res) => {
     try {

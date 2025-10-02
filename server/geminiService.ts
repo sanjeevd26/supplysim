@@ -749,16 +749,15 @@ OUTPUT FORMAT (JSON):
 
 Calculate inventory ensuring strategic scarcity while maintaining realistic distribution.`;
 
-  const model = ai.getGenerativeModel({
-    model: "gemini-2.0-flash-exp",
-    generationConfig: {
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    config: {
       responseMimeType: "application/json",
     },
+    contents: prompt,
   });
 
-  const result = await model.generateContent(prompt);
-  const response = result.response;
-  const text = response.text();
+  const text = response.text || "{}";
   
   const parsed = JSON.parse(text);
   

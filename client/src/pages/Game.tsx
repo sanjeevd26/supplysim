@@ -53,64 +53,30 @@ export default function Game() {
   const actualTeamId = myParticipant?.teamId || myTeamId;
   const myTeam = teams.find(t => t.id === actualTeamId);
 
-  const createParticipantMutation = useMutation({
-    mutationFn: async ({ teamId, playerName }: { teamId: string; playerName: string }) => {
-      const res = await apiRequest('POST', `/api/games/${gameId}/participants`, {
-        teamId,
-        playerName,
-        userId: user?.id,
-      });
-      return await res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'participants'] });
-    },
-  });
-
-  const createTeamMutation = useMutation({
+  const autoJoinMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', `/api/games/${gameId}/teams`, {
-        teamName: `Player ${Date.now()}`,
-        isAI: false,
+      const res = await apiRequest('POST', `/api/games/${gameId}/auto-join`, {
+        playerName: user?.username,
       });
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || 'Failed to create team');
+        throw new Error(error.message || 'Failed to join game');
       }
-      return await res.json() as Team;
+      return await res.json();
     },
-    onSuccess: (team) => {
-      setMyTeamId(team.id);
+    onSuccess: (participant) => {
+      setMyTeamId(participant.teamId);
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'participants'] });
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
-      // After creating a team, create a participant for this user
-      if (user) {
-        createParticipantMutation.mutate({
-          teamId: team.id,
-          playerName: user.username,
-        });
-      }
       setJoinAttempted(true);
     },
     onError: (error: Error) => {
-      console.error('Failed to create team:', error.message);
-      // If team creation fails (e.g., max teams), try to join an available team
-      const occupiedTeamIds = new Set(participants.map(p => p.teamId));
-      const humanTeam = teams.find(t => !t.isAI && !occupiedTeamIds.has(t.id));
-      const aiTeam = teams.find(t => t.isAI); // Fallback to first AI team if no human teams
-      
-      const teamToJoin = humanTeam || aiTeam;
-      if (teamToJoin && user) {
-        createParticipantMutation.mutate({
-          teamId: teamToJoin.id,
-          playerName: user.username,
-        });
-      } else {
-        toast({ 
-          title: 'Cannot join game', 
-          description: error.message,
-          variant: 'destructive',
-        });
-      }
+      console.error('Failed to join game:', error.message);
+      toast({ 
+        title: 'Cannot join game', 
+        description: error.message,
+        variant: 'destructive',
+      });
       setJoinAttempted(true);
     },
   });
@@ -189,25 +155,13 @@ export default function Game() {
       if (myTeamId !== myParticipant.teamId) {
         setMyTeamId(myParticipant.teamId);
       }
-    } else if (user.role !== 'admin' && !joinAttempted && !createParticipantMutation.isPending && !createTeamMutation.isPending) {
+    } else if (user.role !== 'admin' && !joinAttempted && !autoJoinMutation.isPending) {
       // Non-admin users without a participant - auto-join game (once)
-      // Find a human team without any participants
-      const occupiedTeamIds = new Set(participants.map(p => p.teamId));
-      const availableTeam = teams.find(t => !t.isAI && !occupiedTeamIds.has(t.id));
-      
-      if (availableTeam) {
-        // Join an existing available team
-        setJoinAttempted(true);
-        createParticipantMutation.mutate({
-          teamId: availableTeam.id,
-          playerName: user.username,
-        });
-      } else {
-        // No available teams - create a new team for this player
-        createTeamMutation.mutate();
-      }
+      // The backend handles finding/creating teams atomically
+      setJoinAttempted(true);
+      autoJoinMutation.mutate();
     }
-  }, [gameId, user, teams, participants, myParticipant, myTeamId, joinAttempted, createParticipantMutation, createTeamMutation]);
+  }, [gameId, user, teams, participants, myParticipant, myTeamId, joinAttempted, autoJoinMutation]);
 
   if (!gameId) {
     return (
