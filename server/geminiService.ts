@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-import type { Region, Product, Location, Route, SalesHistory, Category } from "@shared/schema";
+import type { Region, Product, Location, Route, SalesHistory, Category, ProductionLine } from "@shared/schema";
 
 // Blueprint integration: javascript_gemini
 // Using Gemini 2.5 Flash for fast strategic decision-making
@@ -353,4 +353,215 @@ function applyAdjustments(
   }
 
   return enhanced;
+}
+
+/**
+ * Phase 1.3: AI Calculates Demand-Driven Production Capacities
+ * 
+ * Analyzes 3-year sales history and sets realistic production capacities:
+ * - Total supply is 5-10% lower than historical demand (creates scarcity)
+ * - Multi-product lines are less efficient than dedicated lines
+ * - Capacities vary by region (developed vs emerging markets)
+ */
+
+interface ProductionLineConfig {
+  factoryName: string;
+  lineName: string;
+  productIds: string[];
+  productNames: string[];
+  isDeveloped: boolean;
+  isFlexible: boolean; // multi-product line
+}
+
+interface CapacityRecommendation {
+  factoryName: string;
+  lineName: string;
+  productNames: string[];
+  capacityPerTDP: number;
+  reasoning: string;
+}
+
+const capacitySchema = z.object({
+  capacities: z.array(z.object({
+    factoryName: z.string(),
+    lineName: z.string(),
+    capacityPerTDP: z.number().min(1000).max(50000),
+  })),
+  reasoning: z.string().optional().default("Demand-driven capacities calculated"),
+});
+
+export async function calculateProductionCapacities(
+  salesHistory: SalesHistory[],
+  productionLineConfigs: ProductionLineConfig[],
+  products: Product[]
+): Promise<Map<string, number>> {
+  try {
+    // Step 1: Calculate total historical demand per product
+    const productDemand = new Map<string, number>();
+    
+    for (const product of products) {
+      const totalUnits = salesHistory
+        .filter(h => h.productId === product.id)
+        .reduce((sum, h) => sum + h.units, 0);
+      productDemand.set(product.id, totalUnits);
+    }
+
+    // Step 2: Calculate target total capacity (5-10% below demand)
+    const totalHistoricalDemand = Array.from(productDemand.values()).reduce((sum, d) => sum + d, 0);
+    const scarcityFactor = 0.93; // 7% below demand on average (middle of 5-10% range)
+    const targetTotalCapacity = totalHistoricalDemand * scarcityFactor;
+
+    // Step 3: Prepare context for AI
+    const contextSummary = buildCapacityContext(
+      salesHistory,
+      productionLineConfigs,
+      products,
+      productDemand,
+      targetTotalCapacity
+    );
+
+    const systemPrompt = `You are a production planning expert for a supply chain simulation game.
+Your task is to set realistic production capacities for each production line based on historical demand.
+
+Key Requirements:
+1. Total production capacity across ALL lines must be 5-10% BELOW total historical demand (create scarcity)
+2. Multi-product lines should be LESS efficient than dedicated lines (10-15% lower capacity)
+3. Developed market lines should be slightly less efficient than emerging market lines
+4. Balance capacity across products based on their historical demand share
+5. Capacity values should be realistic (5,000-12,000 units per TDP per line)
+
+Output JSON with exact capacityPerTDP for each line.`;
+
+    const userPrompt = `${contextSummary}
+
+Calculate optimal production capacities that create supply scarcity and reward strategic planning.
+
+Respond in this JSON format:
+{
+  "capacities": [
+    {"factoryName": "Factory1", "lineName": "PL1", "capacityPerTDP": 8500},
+    {"factoryName": "Factory1", "lineName": "PL2", "capacityPerTDP": 7200}
+  ],
+  "reasoning": "Brief explanation of capacity allocation strategy"
+}`;
+
+    // Add timeout (10 seconds for capacity calculation)
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Capacity calculation timeout')), 10000)
+    );
+
+    const geminiCall = ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      config: {
+        systemInstruction: systemPrompt,
+        responseMimeType: "application/json",
+        temperature: 0.5, // Lower temperature for more consistent numerical outputs
+      },
+      contents: userPrompt,
+    });
+
+    const response = await Promise.race([geminiCall, timeout]) as Awaited<typeof geminiCall>;
+    const rawJson = response.text;
+
+    if (!rawJson) {
+      console.warn('[Capacity AI] Empty response, using fallback');
+      return calculateFallbackCapacities(productionLineConfigs, productDemand, scarcityFactor);
+    }
+
+    const parsed = parseGeminiJSON(rawJson);
+    const result = capacitySchema.parse(parsed);
+
+    console.log(`[Capacity AI] ${result.reasoning}`);
+
+    // Convert to Map
+    const capacityMap = new Map<string, number>();
+    for (const cap of result.capacities) {
+      const key = `${cap.factoryName}-${cap.lineName}`;
+      capacityMap.set(key, cap.capacityPerTDP);
+    }
+
+    return capacityMap;
+
+  } catch (error) {
+    console.error('[Capacity AI] Error calculating capacities:', error);
+    // Recalculate productDemand for fallback
+    const productDemand = new Map<string, number>();
+    for (const product of products) {
+      const totalUnits = salesHistory
+        .filter(h => h.productId === product.id)
+        .reduce((sum, h) => sum + h.units, 0);
+      productDemand.set(product.id, totalUnits);
+    }
+    const scarcityFactor = 0.93;
+    return calculateFallbackCapacities(productionLineConfigs, productDemand, scarcityFactor);
+  }
+}
+
+/**
+ * Build context summary for capacity calculation
+ */
+function buildCapacityContext(
+  salesHistory: SalesHistory[],
+  lineConfigs: ProductionLineConfig[],
+  products: Product[],
+  productDemand: Map<string, number>,
+  targetTotalCapacity: number
+): string {
+  const demandSummary = products.map(p => {
+    const demand = productDemand.get(p.id) || 0;
+    const avgMonthly = demand / 36; // 3 years of history
+    return `  ${p.name}: ${demand.toLocaleString()} total units (${avgMonthly.toFixed(0)}/month avg)`;
+  }).join('\n');
+
+  const lineSummary = lineConfigs.map(lc => {
+    const flexLabel = lc.isFlexible ? ' [FLEXIBLE]' : ' [DEDICATED]';
+    const marketLabel = lc.isDeveloped ? ' [Developed]' : ' [Emerging]';
+    return `  ${lc.factoryName} - ${lc.lineName}: ${lc.productNames.join(' + ')}${flexLabel}${marketLabel}`;
+  }).join('\n');
+
+  return `
+Historical Demand Analysis (3 years):
+${demandSummary}
+
+Total Historical Demand: ${Array.from(productDemand.values()).reduce((sum, d) => sum + d, 0).toLocaleString()} units
+Target Total Capacity: ${targetTotalCapacity.toLocaleString()} units (7% scarcity)
+
+Production Lines to Configure:
+${lineSummary}
+
+IMPORTANT:
+- Sum of all line capacities * 3 TDPs * 12 rounds should be ~${targetTotalCapacity.toLocaleString()} units
+- Flexible lines should have 10-15% lower capacity than dedicated lines
+- Each line capacity should be 5,000-12,000 units/TDP
+`.trim();
+}
+
+/**
+ * Fallback capacity calculation (deterministic)
+ */
+function calculateFallbackCapacities(
+  lineConfigs: ProductionLineConfig[],
+  productDemand: Map<string, number>,
+  scarcityFactor: number
+): Map<string, number> {
+  const capacityMap = new Map<string, number>();
+  
+  for (const config of lineConfigs) {
+    // Base capacity depends on market type
+    let baseCapacity = config.isDeveloped ? 7500 : 8500;
+    
+    // Reduce capacity for flexible (multi-product) lines
+    if (config.isFlexible) {
+      baseCapacity *= 0.88; // 12% reduction for flexibility
+    }
+    
+    // Apply scarcity factor
+    baseCapacity *= scarcityFactor;
+    
+    const key = `${config.factoryName}-${config.lineName}`;
+    capacityMap.set(key, Math.round(baseCapacity));
+  }
+  
+  console.log('[Capacity Fallback] Using deterministic capacity calculation');
+  return capacityMap;
 }
