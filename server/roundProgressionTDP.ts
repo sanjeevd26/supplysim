@@ -527,6 +527,17 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     };
 
     await storage.createRoundResult(roundResult);
+    
+    // Update team KPIs
+    await storage.updateTeam(team.id, {
+      score: (team.score || 0) + score,
+      revenue: (team.revenue || 0) + revenue,
+      serviceLevel,
+      forecastAccuracy,
+      inventoryCost: (team.inventoryCost || 0) + inventoryCost,
+      grossMargin,
+    });
+    
     console.log(`[Round ${currentRound}] Team ${team.teamName}: Revenue $${revenue.toFixed(2)}, Service ${serviceLevel.toFixed(1)}%, Forecast Accuracy ${forecastAccuracy.toFixed(1)}%, Gross Profit $${grossProfit.toFixed(2)}`);
   }
 

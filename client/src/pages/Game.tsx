@@ -139,13 +139,13 @@ export default function Game() {
 
       <main className="container mx-auto px-4 py-6 max-w-4xl">
         {myTeam && (
-          <div className="grid grid-cols-2 gap-4 mb-6">
+          <div className="grid grid-cols-3 gap-4 mb-6">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold">${((myTeam.revenue || 0) / 1000000).toFixed(1)}M</p>
+                <p className="text-2xl font-bold" data-testid="text-kpi-revenue">${((myTeam.revenue || 0) / 1000000).toFixed(1)}M</p>
               </CardContent>
             </Card>
             <Card>
@@ -153,7 +153,15 @@ export default function Game() {
                 <CardTitle className="text-sm font-medium text-muted-foreground">Service Level</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold">{(myTeam.serviceLevel || 0).toFixed(1)}%</p>
+                <p className="text-2xl font-bold" data-testid="text-kpi-service-level">{(myTeam.serviceLevel || 0).toFixed(1)}%</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Forecast Accuracy</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold" data-testid="text-kpi-forecast-accuracy">{(myTeam.forecastAccuracy || 0).toFixed(1)}%</p>
               </CardContent>
             </Card>
           </div>
