@@ -5,7 +5,9 @@ import type {
   Distribution, 
   RoundResult, 
   InsertRoundResult,
-  SalesHistory 
+  SalesHistory,
+  Region,
+  Product 
 } from "@shared/schema";
 
 // Simulation constants
@@ -21,6 +23,31 @@ const TRUCK_60_CAPACITY = 60;
 const TRUCK_30_COST = 500;
 const TRUCK_60_COST = 800;
 const TARGET_SERVICE_LEVEL = 95; // Target 95% service level
+
+// Volatility ranges by product type and region
+// Products are indexed 0-5: [PC1, PC2, PC3, N1, N2, N3]
+const VOLATILITY_MAP: { [key: string]: { min: number; max: number } } = {
+  // Developed market (Novaria - Region 0)
+  'developed-0': { min: 0.10, max: 0.20 }, // PC Product 1: Low volatility
+  'developed-1': { min: 0.10, max: 0.20 }, // PC Product 2: Low volatility
+  'developed-2': { min: 0.30, max: 0.40 }, // PC Product 3: High volatility
+  'developed-3': { min: 0.10, max: 0.20 }, // N Product 1: Low volatility
+  'developed-4': { min: 0.20, max: 0.30 }, // N Product 2: Medium volatility
+  'developed-5': { min: 0.30, max: 0.40 }, // N Product 3: High volatility
+  // Emerging market (Lalaland - Region 1)
+  'emerging-0': { min: 0.20, max: 0.30 }, // PC Product 1: Medium volatility
+  'emerging-1': { min: 0.30, max: 0.40 }, // PC Product 2: High volatility
+  'emerging-2': { min: 0.30, max: 0.40 }, // PC Product 3: High volatility
+  'emerging-3': { min: 0.30, max: 0.40 }, // N Product 1: High volatility
+  'emerging-4': { min: 0.30, max: 0.40 }, // N Product 2: High volatility
+  'emerging-5': { min: 0.30, max: 0.40 }, // N Product 3: High volatility
+};
+
+// Get volatility range for a product based on market type and product index
+function getVolatilityRange(marketType: 'developed' | 'emerging', productIndex: number): { min: number; max: number } {
+  const key = `${marketType}-${productIndex}`;
+  return VOLATILITY_MAP[key] || { min: 0.20, max: 0.30 }; // Default medium volatility
+}
 
 interface DemandResult {
   region: string;
@@ -52,6 +79,8 @@ function generateActualDemand(
   round: number,
   salesHistory: SalesHistory[],
   teamCount: number,
+  marketType: 'developed' | 'emerging',
+  productIndex: number,
   pricing?: Pricing
 ): number {
   // Calculate which historical month to use based on current round
@@ -77,6 +106,14 @@ function generateActualDemand(
   // historical_sales × num_teams × (1 + random(5-10%))
   const marketGapMultiplier = 1 + (0.05 + Math.random() * 0.05); // Random 5-10% increase
   let demand = historicalRecord.units * teamCount * marketGapMultiplier;
+
+  // Apply volatility/forecast error based on product and region
+  const volatilityRange = getVolatilityRange(marketType, productIndex);
+  // Pick a random volatility value within the range
+  const volatility = volatilityRange.min + Math.random() * (volatilityRange.max - volatilityRange.min);
+  // Apply as random variance: demand × (1 ± volatility)
+  const volatilityMultiplier = 1 + (Math.random() * 2 - 1) * volatility; // Random between (1-volatility) and (1+volatility)
+  demand *= volatilityMultiplier;
 
   // Apply price elasticity effect if pricing is provided
   if (pricing) {
@@ -118,9 +155,20 @@ export function calculateDemand(
   pricing: Pricing[],
   salesHistory: SalesHistory[],
   teamCount: number,
-  depotProductMap: Map<string, { depotId: string; productId: string }>
+  depotProductMap: Map<string, { depotId: string; productId: string }>,
+  regions: Region[],
+  products: Product[]
 ): DemandResult[] {
   const regionProductDemand = new Map<string, { demand: number; forecast: number }>();
+
+  // Create mappings for depot -> region marketType and product -> index
+  const depotToMarketType = new Map<string, 'developed' | 'emerging'>();
+  const productToIndex = new Map<string, number>();
+  
+  // Build product index map (products are ordered: PC1, PC2, PC3, N1, N2, N3)
+  products.forEach((product, index) => {
+    productToIndex.set(product.id, index);
+  });
 
   // Process each forecast entry (which has depot-product-region info)
   for (const forecastEntry of forecasts) {
@@ -130,6 +178,18 @@ export function calculateDemand(
     
     if (!ids) continue; // Skip if we can't find IDs
 
+    // Get market type for this depot's region (cache it for efficiency)
+    let marketType: 'developed' | 'emerging' = depotToMarketType.get(ids.depotId) || 'emerging';
+    if (!depotToMarketType.has(ids.depotId)) {
+      // Find the region for this forecast
+      const region = regions.find(r => r.name === forecastEntry.region);
+      marketType = (region?.marketType as 'developed' | 'emerging') || 'emerging';
+      depotToMarketType.set(ids.depotId, marketType);
+    }
+
+    // Get product index
+    const productIndex = productToIndex.get(ids.productId) ?? 0;
+
     // Get pricing for this region/product
     const price = pricing.find(
       p => p.region === forecastEntry.region && p.product === forecastEntry.product
@@ -137,13 +197,13 @@ export function calculateDemand(
 
     // Generate demand for each TDP
     const demandTDP1 = generateActualDemand(
-      ids.depotId, ids.productId, 1, round, salesHistory, teamCount, price
+      ids.depotId, ids.productId, 1, round, salesHistory, teamCount, marketType, productIndex, price
     );
     const demandTDP2 = generateActualDemand(
-      ids.depotId, ids.productId, 2, round, salesHistory, teamCount, price
+      ids.depotId, ids.productId, 2, round, salesHistory, teamCount, marketType, productIndex, price
     );
     const demandTDP3 = generateActualDemand(
-      ids.depotId, ids.productId, 3, round, salesHistory, teamCount, price
+      ids.depotId, ids.productId, 3, round, salesHistory, teamCount, marketType, productIndex, price
     );
 
     const totalDemand = demandTDP1 + demandTDP2 + demandTDP3;
@@ -211,10 +271,12 @@ export function simulateRound(
   distribution: Distribution[],
   salesHistory: SalesHistory[],
   teamCount: number,
-  depotProductMap: Map<string, { depotId: string; productId: string }>
+  depotProductMap: Map<string, { depotId: string; productId: string }>,
+  regions: Region[],
+  products: Product[]
 ): SimulationResult {
   // Calculate demand
-  const demandResults = calculateDemand(round, forecasts, pricing, salesHistory, teamCount, depotProductMap);
+  const demandResults = calculateDemand(round, forecasts, pricing, salesHistory, teamCount, depotProductMap, regions, products);
   const totalDemand = demandResults.reduce((sum, d) => sum + d.actualDemand, 0);
 
   // Calculate transportation
