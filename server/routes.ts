@@ -25,6 +25,7 @@ import { z } from "zod";
 import { advanceRoundTDPbyTDP } from "./roundProgressionTDP";
 import { broadcastToGame, gameConnections, type WSMessage } from "./ws";
 import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
+import { randomBytes } from 'crypto';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
@@ -144,12 +145,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         status: validated.status || 'waiting',
       });
 
-      // Create human teams with auto-generated passwords
-      const { hashPassword } = await import('./auth');
+      // Create human teams with cryptographically secure random passwords
+      const teamCredentials: Array<{ teamName: string; password: string }> = [];
+      
       for (const teamConfig of validated.humanTeamConfigs) {
-        // Generate a simple password (team name + last 4 digits of game id)
-        const defaultPassword = `${teamConfig.teamName.replace(/\s+/g, '')}${game.id.slice(-4)}`;
-        const hashedPassword = await hashPassword(defaultPassword);
+        // Generate a cryptographically secure random password (16 characters, alphanumeric)
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+        const bytes = randomBytes(16);
+        const randomPassword = Array.from(
+          bytes,
+          (byte) => chars[byte % chars.length]
+        ).join('');
+        const hashedPassword = await hashPassword(randomPassword);
         
         await storage.createTeam({
           gameId: game.id,
@@ -157,6 +164,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           email: teamConfig.email,
           password: hashedPassword,
           isAI: false,
+        });
+        
+        // Store credentials to return to admin
+        teamCredentials.push({
+          teamName: teamConfig.teamName,
+          password: randomPassword
         });
       }
 
@@ -176,7 +189,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Fetch the updated game with configurationStatus = 'configured'
         const updatedGame = await storage.getGame(game.id);
         if (updatedGame) {
-          res.json(updatedGame);
+          // Include team credentials in response for admin to distribute
+          res.json({ 
+            ...updatedGame, 
+            teamCredentials: teamCredentials.length > 0 ? teamCredentials : undefined 
+          });
           // Broadcast game update to all connected clients
           broadcastToGame(updatedGame.id, { 
             type: 'game_updated', 

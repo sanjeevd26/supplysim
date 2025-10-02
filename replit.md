@@ -82,14 +82,16 @@ Preferred communication style: Simple, everyday language.
 
 2. **Team Authentication** (Multiplayer Shared Credentials):
    - Team-based login via POST /api/team-login (gameId, teamName, password)
+   - Team logout via POST /api/team-logout (clears team session data)
    - Supports concurrent sessions - multiple players can login with same team credentials simultaneously
-   - Auto-generated team passwords during game creation (format: teamName + last 4 digits of game ID)
+   - Strong random password generation (16-character alphanumeric) during game creation
    - Team password management via POST /api/change-team-password
    - Enables true multiplayer collaboration where team members can work from different machines
+   - Team credentials returned to admin upon game creation for secure distribution to team members
 
 **Default Credentials**: 
 - Admin user seeded on startup (`d.sanjeev@gmail.com`, username `admin`, password `admin123`)
-- Team passwords auto-generated during game setup (displayed to admin for distribution to team members)
+- Team passwords: Strong random 16-character alphanumeric strings generated during game setup
 
 ## External Dependencies
 

@@ -204,6 +204,16 @@ export function setupAuth(app: Express) {
     }
   });
 
+  // Team logout endpoint - clears team session data
+  app.post("/api/team-logout", (req, res) => {
+    if (req.session.teamAuth) {
+      delete req.session.teamId;
+      delete req.session.gameId;
+      delete req.session.teamAuth;
+    }
+    res.json({ message: "Logged out successfully" });
+  });
+
   // Change user password
   app.post("/api/change-password", requireAuth, async (req, res) => {
     try {
