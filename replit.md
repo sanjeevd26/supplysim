@@ -21,6 +21,11 @@ Preferred communication style: Simple, everyday language.
 - **Loading Guards**: Strict loading gates ensure UI only renders when team ownership is confirmed via participant records
 - **Error Handling**: Graceful handling of max teams scenario with toast notifications
 
+### Public Registration & Admin Controls (October 2024)
+- **Public Registration**: Added POST /api/register endpoint for player self-registration with automatic password hashing (scrypt), duplicate username/email validation, and auto-login after successful registration
+- **Admin Game Controls**: Added "Process Round" button on game page for admins, allowing round progression directly from the game view without returning to lobby
+- **Improved Error Handling**: Enhanced mutation error handling with proper response.ok checks to surface server errors in UI toasts
+
 ## System Architecture
 
 ### Frontend
@@ -67,7 +72,10 @@ Preferred communication style: Simple, everyday language.
 **Security**: scrypt password hashing, httpOnly/secure cookies, server-side session storage.
 **User Roles**: Admin (full access) and Player (limited to assigned games/teams).
 **Access Control**: Protected API routes and frontend components using middleware and role checking; data filtering ensures players only see relevant game data.
-**User Management**: Admin-only user creation with validation; no self-registration.
+**User Management**: 
+- Admin user creation via POST /api/users (requires admin authentication)
+- Public player self-registration via POST /api/register (no authentication required)
+- Auto-login after successful registration
 **Default Credentials**: Admin user seeded on startup (`d.sanjeev@gmail.com`, username `admin`, password `admin123`).
 
 ## External Dependencies
