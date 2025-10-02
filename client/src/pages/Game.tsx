@@ -139,55 +139,91 @@ export default function Game() {
 
       <main className="container mx-auto px-4 py-6 max-w-6xl">
         {myTeam && (
-          <div className="grid grid-cols-6 gap-4 mb-6">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold" data-testid="text-kpi-revenue">${((myTeam.revenue || 0) / 1000000).toFixed(1)}M</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Service Level</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold" data-testid="text-kpi-service-level">{(myTeam.serviceLevel || 0).toFixed(1)}%</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Forecast Accuracy</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold" data-testid="text-kpi-forecast-accuracy">{(myTeam.forecastAccuracy || 0).toFixed(1)}%</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold" data-testid="text-kpi-gross-margin">{(myTeam.grossMargin || 0).toFixed(1)}%</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Days on Hand</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold" data-testid="text-kpi-days-on-hand">{(myTeam.daysOnHand || 0).toFixed(1)}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Market Share</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold" data-testid="text-kpi-market-share">{(myTeam.marketShare || 0).toFixed(1)}%</p>
-              </CardContent>
-            </Card>
+          <div className="space-y-4 mb-6">
+            <div className="grid grid-cols-5 gap-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-revenue">${((myTeam.revenue || 0) / 1000000).toFixed(1)}M</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Service Level</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-service-level">{(myTeam.serviceLevel || 0).toFixed(1)}%</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Forecast Accuracy</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-forecast-accuracy">{(myTeam.forecastAccuracy || 0).toFixed(1)}%</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-gross-margin">{(myTeam.grossMargin || 0).toFixed(1)}%</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Days on Hand</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-days-on-hand">{(myTeam.daysOnHand || 0).toFixed(1)}</p>
+                </CardContent>
+              </Card>
+            </div>
+            <div className="grid grid-cols-5 gap-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Market Share</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-market-share">{(myTeam.marketShare || 0).toFixed(1)}%</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Capacity Utilization</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-capacity-utilization">{(myTeam.capacityUtilization || 0).toFixed(1)}%</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Cost-to-Serve</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-cost-to-serve">${(myTeam.costToServe || 0).toFixed(2)}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Price Realization</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-price-realization">{(myTeam.priceRealization || 0).toFixed(1)}%</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Spot Reliance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold" data-testid="text-kpi-spot-reliance">{(myTeam.spotReliance || 0).toFixed(1)}%</p>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
 

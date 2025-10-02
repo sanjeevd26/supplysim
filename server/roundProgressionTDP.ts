@@ -683,6 +683,39 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const marketShare = totalRevenue > 0 ? (revenue / totalRevenue) * 100 : 0;
     console.log(`[Round ${currentRound}] Team ${team.teamName} Market Share: ${marketShare.toFixed(1)}% ($${revenue.toFixed(2)} / $${totalRevenue.toFixed(2)})`);
     
+    // ===== CALCULATE 4 NEW KPIs =====
+    
+    // 1. Capacity Utilization: Total produced units / Total planned units × 100%
+    // Measures how much of the team's requested production was actually fulfilled
+    const totalProducedUnits = teamProductionResults.reduce((sum, r) => sum + r.producedQuantity, 0);
+    const totalPlannedUnits = teamProductionResults.reduce((sum, r) => sum + r.plannedQuantity, 0);
+    const capacityUtilization = totalPlannedUnits > 0 ? (totalProducedUnits / totalPlannedUnits) * 100 : 0;
+    console.log(`[Round ${currentRound}] Team ${team.teamName} Capacity Utilization: ${capacityUtilization.toFixed(1)}% (${totalProducedUnits} produced / ${totalPlannedUnits} planned)`);
+    
+    // 2. Cost-to-Serve per Unit: COGS / Units fulfilled
+    const costToServe = fulfilledDemand > 0 ? cogs / fulfilledDemand : 0;
+    console.log(`[Round ${currentRound}] Team ${team.teamName} Cost-to-Serve: $${costToServe.toFixed(2)} per unit ($${cogs.toFixed(2)} / ${fulfilledDemand} units)`);
+    
+    // 3. Price Realization Index: (Team avg price / Market avg price) × 100
+    // Calculate team's average selling price
+    const teamAvgPrice = fulfilledDemand > 0 ? revenue / fulfilledDemand : 0;
+    
+    // Calculate market average price (need to aggregate across all teams)
+    const marketTotalRevenue = Array.from(teamRevenues.values()).reduce((sum, rev) => sum + rev, 0);
+    const marketTotalUnits = allSalesResults.reduce((sum, r) => sum + r.fulfilledUnits, 0);
+    const marketAvgPrice = marketTotalUnits > 0 ? marketTotalRevenue / marketTotalUnits : 0;
+    
+    const priceRealization = marketAvgPrice > 0 ? (teamAvgPrice / marketAvgPrice) * 100 : 100;
+    console.log(`[Round ${currentRound}] Team ${team.teamName} Price Realization: ${priceRealization.toFixed(1)}% ($${teamAvgPrice.toFixed(2)} vs market $${marketAvgPrice.toFixed(2)})`);
+    
+    // 4. Spot Capacity Reliance: Spot shipping costs / Total shipping costs × 100%
+    const totalSpotCost = teamDistributionResults.reduce((sum, r) => {
+      return sum + (r.spotTrucking30Cost || 0) + (r.spotTrucking60Cost || 0);
+    }, 0);
+    const totalShippingCost = teamDistributionResults.reduce((sum, r) => sum + r.totalTruckingCost, 0);
+    const spotReliance = totalShippingCost > 0 ? (totalSpotCost / totalShippingCost) * 100 : 0;
+    console.log(`[Round ${currentRound}] Team ${team.teamName} Spot Reliance: ${spotReliance.toFixed(1)}% ($${totalSpotCost.toFixed(2)} / $${totalShippingCost.toFixed(2)})`);
+    
     const roundResult = {
       gameId,
       teamId: team.id,
@@ -697,6 +730,10 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       grossMargin,
       daysOnHand,
       marketShare,
+      capacityUtilization,
+      costToServe,
+      priceRealization,
+      spotReliance,
       score
     };
 
@@ -712,6 +749,10 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       grossMargin,
       daysOnHand,
       marketShare,
+      capacityUtilization,
+      costToServe,
+      priceRealization,
+      spotReliance,
     });
     
     console.log(`[Round ${currentRound}] Team ${team.teamName}: Revenue $${revenue.toFixed(2)}, Service ${serviceLevel.toFixed(1)}%, Forecast Accuracy ${forecastAccuracy.toFixed(1)}%, Gross Profit $${grossProfit.toFixed(2)}`);
