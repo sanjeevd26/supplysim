@@ -49,8 +49,13 @@ interface DistributionDecision {
   gameId: string;
   teamId: string;
   round: number;
+  tdp: number;
   fromLocation: string;
   toLocation: string;
+  fromLocationId: string;
+  toLocationId: string;
+  productId: string;
+  quantityRequested: number;
   truck30Count: number;
   truck60Count: number;
 }
@@ -233,62 +238,94 @@ function generatePricing(context: AIContext): PricingDecision[] {
  * Generate distribution decisions (truck allocation per route)
  * 
  * Strategy:
- * - Calculate required capacity based on demand forecasts
+ * - Calculate required capacity based on demand forecasts per TDP
  * - Allocate trucks optimally (mix of 30 and 60-pallet trucks)
  * - Consider route lead times
  * - Balance inventory across network
+ * - Create decisions per TDP, per product, per route
  */
 function generateDistribution(context: AIContext, forecasts: ForecastDecision[]): DistributionDecision[] {
   const distribution: DistributionDecision[] = [];
 
-  // Calculate total demand by depot name
-  const demandByDepotName = new Map<string, number>();
+  // Calculate demand by depot, product, and TDP
+  const demandByDepotProductTDP = new Map<string, { depot: string, productName: string, tdp: number, demand: number }[]>();
+  
   for (const forecast of forecasts) {
-    const existing = demandByDepotName.get(forecast.depot) || 0;
-    demandByDepotName.set(forecast.depot, existing + forecast.tdp1 + forecast.tdp2 + forecast.tdp3);
+    const key = `${forecast.depot}-${forecast.product}`;
+    if (!demandByDepotProductTDP.has(key)) {
+      demandByDepotProductTDP.set(key, []);
+    }
+    demandByDepotProductTDP.get(key)!.push(
+      { depot: forecast.depot, productName: forecast.product, tdp: 1, demand: forecast.tdp1 },
+      { depot: forecast.depot, productName: forecast.product, tdp: 2, demand: forecast.tdp2 },
+      { depot: forecast.depot, productName: forecast.product, tdp: 3, demand: forecast.tdp3 }
+    );
   }
 
-  // For each route, calculate optimal truck allocation
+  // For each route and product combination, create distribution decisions for each TDP
   for (const route of context.routes) {
     const fromLocation = context.locations.find(l => l.id === route.fromLocationId);
     const toLocation = context.locations.find(l => l.id === route.toLocationId);
     
     if (!fromLocation || !toLocation) continue;
 
-    let requiredCapacity = 0;
+    // Get products that flow through this route
+    const routeProducts = context.products.filter(p => {
+      // For now, assume all products flow through all routes
+      // This could be optimized based on product categories and regions
+      return true;
+    });
 
-    // If route leads to a depot, use forecasted demand
-    if (toLocation.type === 'depot') {
-      requiredCapacity = demandByDepotName.get(toLocation.name) || 0;
-    } 
-    // If route leads to a hub, aggregate demand from downstream depots
-    else if (toLocation.type === 'hub') {
-      const downstreamRoutes = context.routes.filter(r => r.fromLocationId === toLocation.id);
-      for (const downRoute of downstreamRoutes) {
-        const depot = context.locations.find(l => l.id === downRoute.toLocationId);
-        if (depot && depot.type === 'depot') {
-          requiredCapacity += demandByDepotName.get(depot.name) || 0;
+    for (const product of routeProducts) {
+      // Create distribution decision for each TDP
+      for (let tdp = 1; tdp <= 3; tdp++) {
+        let requiredCapacity = 0;
+
+        // If route leads to a depot, use forecasted demand for that depot-product-TDP
+        if (toLocation.type === 'depot') {
+          const key = `${toLocation.name}-${product.name}`;
+          const demands = demandByDepotProductTDP.get(key) || [];
+          const tdpDemand = demands.find(d => d.tdp === tdp);
+          requiredCapacity = tdpDemand ? tdpDemand.demand : 0;
+        } 
+        // If route leads to a hub, aggregate demand from downstream depots
+        else if (toLocation.type === 'hub') {
+          const downstreamRoutes = context.routes.filter(r => r.fromLocationId === toLocation.id);
+          for (const downRoute of downstreamRoutes) {
+            const depot = context.locations.find(l => l.id === downRoute.toLocationId);
+            if (depot && depot.type === 'depot') {
+              const key = `${depot.name}-${product.name}`;
+              const demands = demandByDepotProductTDP.get(key) || [];
+              const tdpDemand = demands.find(d => d.tdp === tdp);
+              requiredCapacity += tdpDemand ? tdpDemand.demand : 0;
+            }
+          }
         }
+
+        // Add safety buffer (15%)
+        requiredCapacity = Math.round(requiredCapacity * 1.15);
+
+        // Optimize truck mix (prefer 60-pallet trucks for efficiency)
+        const truck60Count = Math.floor(requiredCapacity / 60);
+        const remainingCapacity = requiredCapacity - (truck60Count * 60);
+        const truck30Count = Math.ceil(remainingCapacity / 30);
+
+        distribution.push({
+          gameId: context.gameId,
+          teamId: context.teamId,
+          round: context.round,
+          tdp: tdp,
+          fromLocation: fromLocation.name,
+          toLocation: toLocation.name,
+          fromLocationId: fromLocation.id,
+          toLocationId: toLocation.id,
+          productId: product.id,
+          quantityRequested: requiredCapacity,
+          truck30Count: Math.max(0, truck30Count),
+          truck60Count: Math.max(0, truck60Count),
+        });
       }
     }
-
-    // Add safety buffer (15%)
-    requiredCapacity = Math.round(requiredCapacity * 1.15);
-
-    // Optimize truck mix (prefer 60-pallet trucks for efficiency)
-    const truck60Count = Math.floor(requiredCapacity / 60);
-    const remainingCapacity = requiredCapacity - (truck60Count * 60);
-    const truck30Count = Math.ceil(remainingCapacity / 30);
-
-    distribution.push({
-      gameId: context.gameId,
-      teamId: context.teamId,
-      round: context.round,
-      fromLocation: fromLocation.name,
-      toLocation: toLocation.name,
-      truck30Count: Math.max(0, truck30Count),
-      truck60Count: Math.max(0, truck60Count),
-    });
   }
 
   return distribution;

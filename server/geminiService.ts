@@ -35,8 +35,13 @@ interface AlgorithmicDecisions {
     promotionBudget: number;
   }>;
   distribution: Array<{
+    tdp: number;
     fromLocation: string;
     toLocation: string;
+    fromLocationId: string;
+    toLocationId: string;
+    productId: string;
+    quantityRequested: number;
     truck30Count: number;
     truck60Count: number;
   }>;
