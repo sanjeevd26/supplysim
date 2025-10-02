@@ -1,0 +1,40 @@
+can you please check if the following components are included in Demand Engine (Sales History Generation and Market Demand Simulation)
+
+Phase 1: Generating the Foundation (Done Once During Game Setup)
+The goal of this phase is to create a plausible, 3-year historical sales dataset for a single company (Brightside Corp.). This is the static data players receive in their briefing to analyze market patterns, seasonality, and growth before the game begins.
+Step 1.1: The Blueprint (Instructions to the AI)
+The process begins by sending a highly detailed prompt to the Gemini model (generateHistoricalSalesData). This prompt acts as a blueprint, instructing the AI to generate a high-level (monthly, regional) dataset that adheres to the very specific business rules and patterns you provided, including market-specific growth rates, product-specific volatility profiles (Low/Medium/High), and nuanced seasonality with staggered peaks.
+Step 1.2: AI Generates High-Level Monthly Data
+The AI processes these instructions and returns a JSON array of 432 sales records (36 months × 2 regions × 6 products). At this stage, the data is still high-level.
+Step 1.3: Data Integrity Validation
+The application immediately performs a critical check. If the AI's response does not contain exactly 432 records, the entire response is discarded, and the system falls back to a locally stored function (getFallbackHistoricalSales) that generates the data programmatically using the exact same rules. This guarantees the foundation is always complete and reliable.
+Step 1.4: Programmatic Disaggregation
+The validated monthly data is then processed on the client-side (disaggregateSalesData) to break it down into the granular detail players need for planning. This happens in two steps, using an integer-preserving method to prevent rounding errors:
+Month-to-TDP Split: Each month's total sales are split into three Ten Day Periods (TDPs), randomized according to your rules (TDP1 gets 22-28%, TDP2 gets 28-33%, TDP3 gets the remainder).
+TDP-to-Depot Split: The sales for each TDP are then distributed across the 3 depots within that region, again using a randomized but constrained method so the totals always match.
+Final Output of Phase 1: A complete and accurate set of 3,888 records representing a plausible 3-year sales history for one company, ready for player analysis.
+Phase 2: Simulating the Future (Done at the Start of Each Round)
+The goal of this phase is to forecast the unpredictable Total Market Demand for the upcoming month that all competing teams will fight for. This logic is embedded within the instructions for the runGameRound function.
+Step 2.1: Establish the Total Market's History (The AI's First Conceptual Step)
+The AI is instructed not to forecast based on the single-company history. Instead, its first step is to conceptually create a more realistic "Total Market History". It does this by taking the 3-year history and scaling it up:
+Scale by Team Count: It multiplies every historical sales figure by the total number of teams in the game (e.g., 6 teams).
+Simulate Unserviced Demand: It then adds a random 5-10% uplift to every data point. This crucial step simulates the real-world phenomenon where a company's sales are always less than the true market demand.
+Step 2.2: Forecast the "Perfect" Total Market Demand
+With this richer, scaled-up "Total Market History" as its new baseline, the AI acts as a sophisticated forecasting engine. It analyzes the entire 36 months of this scaled data—including growth trends, seasonality, and recent performance—to generate a "perfect," internal forecast for what the total market demand should be in the upcoming month.
+Step 2.3: Introduce Realistic Unpredictability
+The simulation now becomes truly dynamic. The AI takes the "perfect" forecast and deliberately makes it imperfect using the two-part error model you specified:
+General Forecast Error: It applies a market-wide base error, a random value between +/- 20% and 30%.
+Product-Specific Volatility: It layers an additional random adjustment on top of the base error for each individual product, dictated by that product's specific volatility profile (Low, Medium, or High).
+Output of Phase 2: The final Total Market Demand for each product in each region for the upcoming round. This is the unpredictable "pie" that must now be divided among the teams.
+Phase 3: Splitting the Pie (The Final Step in Each Round)
+The goal of this final phase is to distribute the Total Market Demand from Phase 2 among all teams based on their strategic decisions for price and promotion.
+Step 3.1: Promotions - Market Expansion Effect
+The AI first sums the promotion spending of ALL teams for a product category. High collective spending can grow the entire market. The AI applies a modest, non-linear market expansion factor (e.g., 1% to 8% max) to the Total Market Demand. This new, larger demand is what teams will compete for.
+Step 3.2: Calculate Individual Decision Factors
+Promotion Factor: A team's effectiveness is based on 'Promotional Intensity' (Promotion Spend / Previous Round Revenue), not just absolute spend. Teams with higher intensity than the market average gain a positive factor to steal market share.
+Price Factor: The AI calculates the average price for each product. A team's price is compared against this average and historical prices. A lower price results in a positive 'price factor', increasing potential demand.
+Step 3.3: Final Allocation Using Weighted Logic
+For each team, the AI calculates a final combined factor. This is a WEIGHTED combination of their promotion and price factors, tailored to the market type:
+Developed Market (60:40): (price_factor * 0.6) + (promotion_factor * 0.4)
+Emerging Market (70:30): (price_factor * 0.7) + (promotion_factor * 0.3)
+Final Output of Phase 3: The demand "pie" is distributed according to these final weighted scores. This gives each team their final potential demand for the round. This is the maximum they can sell, and it's then resolved against their available inventory to determine their actual sales, revenue, and service level.
