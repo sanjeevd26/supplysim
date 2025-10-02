@@ -137,9 +137,9 @@ export default function Game() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 max-w-4xl">
+      <main className="container mx-auto px-4 py-6 max-w-6xl">
         {myTeam && (
-          <div className="grid grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-4 gap-4 mb-6">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
@@ -162,6 +162,14 @@ export default function Game() {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold" data-testid="text-kpi-forecast-accuracy">{(myTeam.forecastAccuracy || 0).toFixed(1)}%</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold" data-testid="text-kpi-gross-margin">{(myTeam.grossMargin || 0).toFixed(1)}%</p>
               </CardContent>
             </Card>
           </div>

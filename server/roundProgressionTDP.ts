@@ -551,12 +551,20 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       }
     }
     
-    // Calculate financial metrics
-    const cogs = productionCost; // Cost of Goods Sold
+    // Calculate COGS (Cost of Goods Sold) based on units actually sold
+    // COGS = Cost of sold units + Distribution cost + Inventory holding cost
+    const soldUnitsCost = teamSalesResults.reduce((sum, r) => {
+      const unitCost = productCostMap.get(r.productId) || 0;
+      return sum + r.fulfilledUnits * unitCost;
+    }, 0);
+    
+    const cogs = soldUnitsCost + transportCost + inventoryCost;
     const distributionCost = transportCost;
-    const grossProfit = revenue - cogs - distributionCost - inventoryCost;
+    const grossProfit = revenue - cogs;
     const grossMargin = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
     const score = Math.round(revenue * (serviceLevel / 100)); // Simple scoring
+    
+    console.log(`[Round ${currentRound}] Team ${team.teamName} COGS: SoldUnits=$${soldUnitsCost.toFixed(2)}, Distribution=$${transportCost.toFixed(2)}, Inventory=$${inventoryCost.toFixed(2)}, Total=$${cogs.toFixed(2)}`);
     
     const roundResult = {
       gameId,
