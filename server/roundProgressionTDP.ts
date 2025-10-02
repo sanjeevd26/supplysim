@@ -38,6 +38,11 @@ import {
   type SalesResult
 } from "./demandEngine";
 import {
+  executeDistribution,
+  createInTransitInventory,
+  type DistributionResult
+} from "./distributionEngine";
+import {
   allocateProduction,
   createFactoryInventoryRecords,
   type ProductionResult
@@ -75,6 +80,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const productionLines = await storage.getProductionLinesByGame(gameId);
   const regions = await storage.getRegionsByGame(gameId);
   const salesHistory = await storage.getSalesHistoryByGame(gameId);
+  const routes = await storage.getRoutesByGame(gameId);
 
   // Generate AI decisions (once for all TDPs)
   for (const team of teams) {
@@ -105,8 +111,8 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const depotIds = new Set(locations.filter(l => l.type === 'depot').map(l => l.id));
 
   // Track aggregated results for round summary
-  const allSalesResults: SalesResult[] = [];
   const allProductionResults: ProductionResult[] = [];
+  const allDistributionResults: DistributionResult[] = [];
 
   // ========== TDP-BY-TDP SEQUENTIAL PROCESSING ==========
   for (let tdp = 1; tdp <= 3; tdp++) {
@@ -123,7 +129,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     // Current flow: MarketDemand[] → allocateCompetitiveDemand → TeamAllocation[] → DemandInput[]
     // Required: Refactor to support TDP-level demand generation and allocation
     //
-    // For now, demand phase is skipped. The production and distribution phases work correctly.
+    // For now, demand phase is skipped to allow production and distribution to be validated.
     
     console.log(`[TDP ${tdp}] Demand phase TODO: Refactor competitive demand for TDP-level processing`);
 
@@ -171,45 +177,132 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
 
     // ===== PHASE 3: DISTRIBUTION =====
     console.log(`[TDP ${tdp}] Phase 3: Distribution`);
-    console.log(`[TDP ${tdp}] TODO: Integrate distribution engine with shipment tracking`);
     
-    // TODO: Load distribution decisions for THIS TDP
-    // TODO: Execute distribution engine
-    // TODO: Create shipment records (arrive NEXT TDP)
-    // TODO: Update location inventories
+    // Load distribution decisions for all teams
+    const allDistributionDecisions = [];
+    for (const team of teams) {
+      const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound);
+      allDistributionDecisions.push(...distribution);
+    }
+
+    // Load ALL location inventory for THIS TDP (factories, hubs, depots - all can be sources)
+    const allLocationInventory = await storage.getLocationInventoryByGameRoundTDP(gameId, currentRound, tdp);
+    
+    // Execute distribution engine
+    const distributionResults = executeDistribution(
+      allDistributionDecisions,
+      allLocationInventory,
+      routes,
+      products,
+      currentRound,
+      tdp,
+      teamNames
+    );
+
+    allDistributionResults.push(...distributionResults);
+
+    console.log(`[TDP ${tdp}] Distribution: ${distributionResults.length} shipments processed`);
+
+    // Create in-transit inventory for NEXT TDP (1 TDP lead time)
+    const inTransitInventory = createInTransitInventory(
+      distributionResults,
+      gameId,
+      currentRound,
+      tdp
+    );
+
+    // Persist in-transit inventory
+    for (const record of inTransitInventory) {
+      await storage.createLocationInventory(record);
+    }
+
+    console.log(`[TDP ${tdp}] Created ${inTransitInventory.length} in-transit inventory records for next TDP`);
+
+    // Build cumulative deduction map by team/location/product (use | delimiter to avoid UUID hyphen collision)
+    const deductionMap = new Map<string, number>(); // key: "teamId|locationId|productId", value: total deduction
+    
+    for (const result of distributionResults) {
+      if (result.quantityShipped > 0) {
+        const key = `${result.teamId}|${result.fromLocationId}|${result.productId}`;
+        const currentDeduction = deductionMap.get(key) || 0;
+        deductionMap.set(key, currentDeduction + result.quantityShipped);
+      }
+    }
+
+    // Apply cumulative deductions to source inventory (FIFO across multiple records)
+    let updatedRecordCount = 0;
+    for (const [key, totalDeduction] of deductionMap.entries()) {
+      const [teamId, locationId, productId] = key.split('|');
+      
+      // Get ALL inventory records for this team/location/product (may be multiple)
+      const matchingRecords = allLocationInventory.filter(
+        r => r.teamId === teamId && 
+             r.locationId === locationId && 
+             r.productId === productId
+      );
+      
+      // Deduct from records in FIFO order until totalDeduction is satisfied
+      let remainingDeduction = totalDeduction;
+      for (const record of matchingRecords) {
+        if (remainingDeduction <= 0) break;
+        
+        const deductFromThisRecord = Math.min(remainingDeduction, record.quantity);
+        const newQuantity = record.quantity - deductFromThisRecord;
+        
+        await storage.updateLocationInventory(record.id, { quantity: newQuantity });
+        remainingDeduction -= deductFromThisRecord;
+        updatedRecordCount++;
+      }
+    }
+
+    console.log(`[TDP ${tdp}] Updated ${updatedRecordCount} source inventory records`);
 
     console.log(`[TDP ${tdp}] Complete\n`);
   }
 
-  // ========== CREATE ROUND RESULTS (SIMPLIFIED) ==========
-  console.log('\n--- Creating Round Results (Simplified) ---\n');
-
-  // TODO: Aggregate sales, production, and distribution results
-  // TODO: Calculate comprehensive KPIs
-  // TODO: Create detailed round results
+  // ========== CREATE ROUND RESULTS (AGGREGATED FROM TDPs) ==========
+  console.log('\n--- Creating Round Results (Aggregated from TDPs) ---\n');
 
   for (const team of teams) {
-    // Simplified round result for now
+    // Filter results for this team
+    const teamProductionResults = allProductionResults.filter(r => r.teamId === team.id);
+    const teamDistributionResults = allDistributionResults.filter(r => r.teamId === team.id);
+    
+    // Aggregate production costs
+    const productionCost = teamProductionResults.reduce((sum, r) => {
+      // Production cost includes base production cost plus efficiency losses
+      return sum + r.baseProductionCost + r.efficiencyLossCost + r.changeoverCost;
+    }, 0);
+    
+    // Aggregate transport costs
+    const transportCost = teamDistributionResults.reduce((sum, r) => {
+      return sum + r.totalTruckingCost;
+    }, 0);
+    
+    // TODO: Sales revenue requires demand phase integration
+    // TODO: Service level requires demand phase integration
+    // TODO: Inventory costs require end-of-round inventory calculation
+    
     const roundResult = {
       gameId,
       teamId: team.id,
       round: currentRound,
-      revenue: 0, // TODO: Calculate from sales
-      serviceLevel: 0, // TODO: Calculate from fulfilled demand
-      unmetDemand: 0, // TODO: Calculate from lost sales
-      totalDemand: 0, // TODO: Calculate from generated demand
-      score: 0, // TODO: Calculate from revenue and service level
-      productionCost: 0, // TODO: Calculate
-      transportCost: 0, // TODO: Calculate
-      inventoryCost: 0, // TODO: Calculate
-      grossMargin: 0, // TODO: Calculate
-      demandResults: [],
-      productionResults: [],
-      distributionResults: []
+      revenue: 0, // TODO: From demand engine once integrated
+      serviceLevel: 0, // TODO: From demand engine once integrated
+      unmetDemand: 0, // TODO: From demand engine once integrated
+      totalDemand: 0, // TODO: From demand engine once integrated
+      score: 0, // TODO: Calculate from revenue and costs
+      productionCost,
+      transportCost,
+      inventoryCost: 0, // TODO: Calculate from end-of-round inventory
+      grossMargin: 0 - productionCost - transportCost, // Negative until revenue integrated
+      demandResults: [], // TODO: From demand engine once integrated
+      productionResults: teamProductionResults,
+      distributionResults: teamDistributionResults
     };
 
-    // await storage.createRoundResult(roundResult);
-    console.log(`[Round ${currentRound}] Team ${team.teamName}: Round result placeholder created`);
+    await storage.createRoundResult(roundResult);
+    console.log(`[Round ${currentRound}] Team ${team.teamName}: Production cost $${productionCost.toFixed(2)}, Transport cost $${transportCost.toFixed(2)}`);
   }
 
   // Broadcast round completed
