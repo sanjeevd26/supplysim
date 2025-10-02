@@ -86,6 +86,7 @@ export const teams = pgTable("teams", {
   email: text("email"), // for human teams
   isAI: boolean("is_ai").notNull().default(false),
   score: integer("score").notNull().default(0),
+  cumulativeScore: real("cumulative_score").notNull().default(0),
   revenue: real("revenue").notNull().default(0),
   serviceLevel: real("service_level").notNull().default(94),
   forecastAccuracy: real("forecast_accuracy").notNull().default(100),
@@ -304,6 +305,7 @@ export const roundResults = pgTable("round_results", {
   priceRealization: real("price_realization").notNull().default(100),
   spotReliance: real("spot_reliance").notNull().default(0),
   score: integer("score").notNull(),
+  zScore: real("z_score").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
