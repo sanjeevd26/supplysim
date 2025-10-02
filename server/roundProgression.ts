@@ -74,15 +74,24 @@ async function processTeamRound(gameId: string, team: Team, round: number): Prom
   const locations = await storage.getLocationsByGame(gameId);
   const products = await storage.getProductsByGame(gameId);
   const regions = await storage.getRegionsByGame(gameId);
-  const depotProductMap = new Map<string, { depotId: string; productId: string }>();
+  
+  // Build region ID to marketType mapping
+  const regionMarketTypeMap = new Map<string, 'developed' | 'emerging'>();
+  for (const region of regions) {
+    regionMarketTypeMap.set(region.id, region.marketType as 'developed' | 'emerging');
+  }
+  
+  const depotProductMap = new Map<string, { depotId: string; productId: string; marketType: 'developed' | 'emerging' }>();
   
   for (const location of locations) {
     if (location.type === 'depot') {
+      const marketType = regionMarketTypeMap.get(location.regionId) || 'emerging';
       for (const product of products) {
         const key = `${location.name}|${product.name}`;
         depotProductMap.set(key, {
           depotId: location.id,
           productId: product.id,
+          marketType,
         });
       }
     }

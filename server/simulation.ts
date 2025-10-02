@@ -155,17 +155,14 @@ export function calculateDemand(
   pricing: Pricing[],
   salesHistory: SalesHistory[],
   teamCount: number,
-  depotProductMap: Map<string, { depotId: string; productId: string }>,
+  depotProductMap: Map<string, { depotId: string; productId: string; marketType: 'developed' | 'emerging' }>,
   regions: Region[],
   products: Product[]
 ): DemandResult[] {
   const regionProductDemand = new Map<string, { demand: number; forecast: number }>();
 
-  // Create mappings for depot -> region marketType and product -> index
-  const depotToMarketType = new Map<string, 'developed' | 'emerging'>();
-  const productToIndex = new Map<string, number>();
-  
   // Build product index map (products are ordered: PC1, PC2, PC3, N1, N2, N3)
+  const productToIndex = new Map<string, number>();
   products.forEach((product, index) => {
     productToIndex.set(product.id, index);
   });
@@ -178,14 +175,8 @@ export function calculateDemand(
     
     if (!ids) continue; // Skip if we can't find IDs
 
-    // Get market type for this depot's region (cache it for efficiency)
-    let marketType: 'developed' | 'emerging' = depotToMarketType.get(ids.depotId) || 'emerging';
-    if (!depotToMarketType.has(ids.depotId)) {
-      // Find the region for this forecast
-      const region = regions.find(r => r.name === forecastEntry.region);
-      marketType = (region?.marketType as 'developed' | 'emerging') || 'emerging';
-      depotToMarketType.set(ids.depotId, marketType);
-    }
+    // Get market type from the cached depot mapping
+    const marketType = ids.marketType;
 
     // Get product index
     const productIndex = productToIndex.get(ids.productId) ?? 0;
@@ -271,7 +262,7 @@ export function simulateRound(
   distribution: Distribution[],
   salesHistory: SalesHistory[],
   teamCount: number,
-  depotProductMap: Map<string, { depotId: string; productId: string }>,
+  depotProductMap: Map<string, { depotId: string; productId: string; marketType: 'developed' | 'emerging' }>,
   regions: Region[],
   products: Product[]
 ): SimulationResult {

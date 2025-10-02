@@ -28,7 +28,7 @@ Preferred communication style: Simple, everyday language.
 **Business Logic**:
 - **Round Progression System**: Orchestrates round advancement, handles idempotency, and invokes AI for AI teams.
 - **Gemini-Enhanced AI Engine**: Hybrid algorithmic + AI approach for strategic decision-making. A base layer generates foundational decisions (forecasting, pricing, distribution) using historical sales data and algorithms. An AI enhancement layer (using Gemini 2.5 Flash) refines these decisions with strategic reasoning based on game context, enforcing bounded adjustments (±15% multiplier) and graceful fallbacks.
-- **Simulation Engine**: Calculates round results based on team decisions and economic models, using history-based demand generation (actual sales data with team multipliers and random variations), price elasticity, promotion effectiveness, and cost/revenue computations.
+- **Simulation Engine**: Calculates round results based on team decisions and economic models, using history-based demand generation (actual sales data with team multipliers and random variations), product-specific volatility patterns, price elasticity, promotion effectiveness, and cost/revenue computations. Demand generation applies volatility as random variance around base demand: demand × (1 ± volatility), where volatility is picked randomly within product/region-specific ranges.
 **WebSocket Architecture**: Connection pooling, broadcast messaging, auto-reconnection, and specific message types for game updates.
 **Deterministic Name Generation**: Unique, realistic names for game entities (regions, locations, products) are generated deterministically using a seeded PRNG, ensuring reproducibility and context-aware naming.
 
