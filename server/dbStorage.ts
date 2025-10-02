@@ -546,27 +546,94 @@ export class DbStorage implements IStorage {
       generatedNames.products.find((gp, idx) => createdProducts[idx].id === p.id)?.category === 'Nutrition'
     );
 
+    // Track which Personal Care factory we're at for each region
+    const personalCareFactoryCountByRegion: { [key: number]: number } = { 0: 0, 1: 0 };
+    
     // Create production lines based on factory type
     factories.forEach((factory, idx) => {
       const factoryInfo = generatedNames.factories[idx];
       const isDeveloped = factoryInfo.regionIndex === 0;
+      const regionIndex = factoryInfo.regionIndex;
       
       if (factoryInfo.productsCategory === 'Personal Care') {
-        // Personal Care factory - produce 2-3 personal care products
-        productionLinesToCreate.push({
-          gameId,
-          factoryId: factory.id,
-          name: "PL1",
-          capacityPerTDP: isDeveloped ? 8000 : 9000,
-          productIds: personalCareProducts.slice(0, 2).map(p => p.id),
-        });
-        if (personalCareProducts.length > 2) {
+        personalCareFactoryCountByRegion[regionIndex]++;
+        const factoryNumber = personalCareFactoryCountByRegion[regionIndex];
+        
+        // Personal Care products: P1, P2, P3
+        const p1 = personalCareProducts[0];
+        const p2 = personalCareProducts[1];
+        const p3 = personalCareProducts[2];
+        
+        // Ensure we have all 3 Personal Care products before creating lines
+        if (!p1 || !p2 || !p3) {
+          console.error('Missing Personal Care products for factory production lines');
+          return;
+        }
+        
+        if (factoryNumber === 1) {
+          // Factory 1: 3 production lines
+          // Line 1: Product 1 only
+          productionLinesToCreate.push({
+            gameId,
+            factoryId: factory.id,
+            name: "PL1",
+            capacityPerTDP: isDeveloped ? 8000 : 9000,
+            productIds: [p1.id],
+          });
+          
+          // Line 2: Product 1 and Product 2
           productionLinesToCreate.push({
             gameId,
             factoryId: factory.id,
             name: "PL2",
             capacityPerTDP: isDeveloped ? 7500 : 8500,
-            productIds: [personalCareProducts[2].id, nutritionProducts[0]?.id].filter(Boolean),
+            productIds: [p1.id, p2.id],
+          });
+          
+          // Line 3: Product 2 only
+          productionLinesToCreate.push({
+            gameId,
+            factoryId: factory.id,
+            name: "PL3",
+            capacityPerTDP: isDeveloped ? 7500 : 8500,
+            productIds: [p2.id],
+          });
+        } else if (factoryNumber === 2) {
+          // Factory 2: 4 production lines
+          // Line 1: Product 1 only
+          productionLinesToCreate.push({
+            gameId,
+            factoryId: factory.id,
+            name: "PL1",
+            capacityPerTDP: isDeveloped ? 8000 : 9000,
+            productIds: [p1.id],
+          });
+          
+          // Line 2: Product 1 and Product 3
+          productionLinesToCreate.push({
+            gameId,
+            factoryId: factory.id,
+            name: "PL2",
+            capacityPerTDP: isDeveloped ? 7500 : 8500,
+            productIds: [p1.id, p3.id],
+          });
+          
+          // Line 3: Product 1 and Product 3
+          productionLinesToCreate.push({
+            gameId,
+            factoryId: factory.id,
+            name: "PL3",
+            capacityPerTDP: isDeveloped ? 7500 : 8500,
+            productIds: [p1.id, p3.id],
+          });
+          
+          // Line 4: Product 3 only
+          productionLinesToCreate.push({
+            gameId,
+            factoryId: factory.id,
+            name: "PL4",
+            capacityPerTDP: isDeveloped ? 7500 : 8500,
+            productIds: [p3.id],
           });
         }
       } else {
