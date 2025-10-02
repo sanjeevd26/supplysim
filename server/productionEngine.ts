@@ -8,13 +8,20 @@ import type {
 } from "@shared/schema";
 
 /**
- * Phase 2: Production Simulation Engine
+ * Phase 2: Production Simulation Engine - TDP-by-TDP Processing
  * 
  * Handles priority-based production allocation with:
  * - Capacity constraints per line
  * - Priority sorting (1 = highest)
  * - Efficiency losses: Unique 5-7% standard per run + 3% changeover for multi-product lines
  * - 1 TDP lead time for inventory availability
+ * 
+ * TDP-by-TDP Sequential Flow:
+ * - Production decisions filtered by specific round and TDP
+ * - Produced units become available in NEXT TDP (1 TDP lead time)
+ * - Example: Produced in Round 1 TDP 1 → Available in Round 1 TDP 2
+ * - Last TDP rolls over: Produced in Round 1 TDP 3 → Available in Round 2 TDP 1
+ * - Factory inventory is created with nextTDP/nextRound for proper availability tracking
  */
 
 interface ProductionPlan {
