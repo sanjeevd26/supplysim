@@ -195,6 +195,56 @@ export const insertDistributionSchema = createInsertSchema(distribution).omit({
 export type InsertDistribution = z.infer<typeof insertDistributionSchema>;
 export type Distribution = typeof distribution.$inferSelect;
 
+// Production decisions
+export const productionDecisions = pgTable("production_decisions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  productionLineId: varchar("production_line_id").notNull().references(() => productionLines.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  tdp: integer("tdp").notNull(), // 1, 2, or 3
+  quantity: integer("quantity").notNull(),
+  priority: integer("priority").notNull(), // 1, 2, 3... (lower = higher priority)
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertProductionDecisionSchema = createInsertSchema(productionDecisions).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  quantity: z.number().min(0, "Quantity cannot be negative"),
+  priority: z.number().min(1, "Priority must be at least 1"),
+  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+});
+
+export type InsertProductionDecision = z.infer<typeof insertProductionDecisionSchema>;
+export type ProductionDecision = typeof productionDecisions.$inferSelect;
+
+// Factory inventory (tracks production output with lead time)
+export const factoryInventory = pgTable("factory_inventory", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  factoryId: varchar("factory_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  tdp: integer("tdp").notNull(), // TDP when production completes
+  quantity: integer("quantity").notNull(), // Units available
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertFactoryInventorySchema = createInsertSchema(factoryInventory).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  quantity: z.number().min(0, "Quantity cannot be negative"),
+  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+});
+
+export type InsertFactoryInventory = z.infer<typeof insertFactoryInventorySchema>;
+export type FactoryInventory = typeof factoryInventory.$inferSelect;
+
 // Round results
 export const roundResults = pgTable("round_results", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
