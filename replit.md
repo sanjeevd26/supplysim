@@ -8,6 +8,19 @@ SupplySim is a real-time multiplayer business simulation game focused on supply 
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Updates (December 2024)
+
+### Participant-Based Team Resolution & Data Segregation
+- **Secure Team Assignment**: Implemented participant-based team resolution to prevent cross-player data leakage in multiplayer games
+- **Auto-Join System**: Players automatically join games when navigating to game page, with intelligent team assignment:
+  - Finds available human teams first
+  - Creates new team if slots available
+  - Falls back to AI team conversion when max teams reached
+  - Prevents duplicate join attempts with state flags
+- **Admin Bypass**: Admin users can view games without joining a team, allowing game management without participant records
+- **Loading Guards**: Strict loading gates ensure UI only renders when team ownership is confirmed via participant records
+- **Error Handling**: Graceful handling of max teams scenario with toast notifications
+
 ## System Architecture
 
 ### Frontend

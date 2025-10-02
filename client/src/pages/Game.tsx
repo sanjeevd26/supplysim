@@ -14,6 +14,7 @@ export default function Game() {
   const params = useParams();
   const gameId = params.gameId;
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
+  const [joinAttempted, setJoinAttempted] = useState(false);
   const { toast } = useToast();
   const ws = useWebSocket();
 
@@ -52,17 +53,65 @@ export default function Game() {
   const actualTeamId = myParticipant?.teamId || myTeamId;
   const myTeam = teams.find(t => t.id === actualTeamId);
 
+  const createParticipantMutation = useMutation({
+    mutationFn: async ({ teamId, playerName }: { teamId: string; playerName: string }) => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/participants`, {
+        teamId,
+        playerName,
+        userId: user?.id,
+      });
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'participants'] });
+    },
+  });
+
   const createTeamMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest('POST', `/api/games/${gameId}/teams`, {
         teamName: `Player ${Date.now()}`,
         isAI: false,
       });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create team');
+      }
       return await res.json() as Team;
     },
     onSuccess: (team) => {
       setMyTeamId(team.id);
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
+      // After creating a team, create a participant for this user
+      if (user) {
+        createParticipantMutation.mutate({
+          teamId: team.id,
+          playerName: user.username,
+        });
+      }
+      setJoinAttempted(true);
+    },
+    onError: (error: Error) => {
+      console.error('Failed to create team:', error.message);
+      // If team creation fails (e.g., max teams), try to join an available team
+      const occupiedTeamIds = new Set(participants.map(p => p.teamId));
+      const humanTeam = teams.find(t => !t.isAI && !occupiedTeamIds.has(t.id));
+      const aiTeam = teams.find(t => t.isAI); // Fallback to first AI team if no human teams
+      
+      const teamToJoin = humanTeam || aiTeam;
+      if (teamToJoin && user) {
+        createParticipantMutation.mutate({
+          teamId: teamToJoin.id,
+          playerName: user.username,
+        });
+      } else {
+        toast({ 
+          title: 'Cannot join game', 
+          description: error.message,
+          variant: 'destructive',
+        });
+      }
+      setJoinAttempted(true);
     },
   });
 
@@ -98,17 +147,32 @@ export default function Game() {
   }, [ws, gameId, toast]);
 
   useEffect(() => {
-    if (!gameId || !user) return;
+    if (!gameId || !user || teams.length === 0) return;
     
     if (myParticipant?.teamId) {
       // User has a participant record - always sync to that team
       if (myTeamId !== myParticipant.teamId) {
         setMyTeamId(myParticipant.teamId);
       }
+    } else if (user.role !== 'admin' && !joinAttempted && !createParticipantMutation.isPending && !createTeamMutation.isPending) {
+      // Non-admin users without a participant - auto-join game (once)
+      // Find a human team without any participants
+      const occupiedTeamIds = new Set(participants.map(p => p.teamId));
+      const availableTeam = teams.find(t => !t.isAI && !occupiedTeamIds.has(t.id));
+      
+      if (availableTeam) {
+        // Join an existing available team
+        setJoinAttempted(true);
+        createParticipantMutation.mutate({
+          teamId: availableTeam.id,
+          playerName: user.username,
+        });
+      } else {
+        // No available teams - create a new team for this player
+        createTeamMutation.mutate();
+      }
     }
-    // Note: No fallback logic - if user has no participant, actualTeamId stays null
-    // and the loading screen shows. This prevents cross-player data leakage.
-  }, [gameId, user, myParticipant, myTeamId]);
+  }, [gameId, user, teams, participants, myParticipant, myTeamId, joinAttempted, createParticipantMutation, createTeamMutation]);
 
   if (!gameId) {
     return (
@@ -118,7 +182,9 @@ export default function Game() {
     );
   }
 
-  if (gameLoading || !game || !actualTeamId) {
+  // Allow admins to view without a team, require team for players
+  const needsTeam = user?.role !== 'admin';
+  if (gameLoading || !game || (needsTeam && !actualTeamId)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p className="text-muted-foreground">Loading...</p>
