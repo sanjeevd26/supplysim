@@ -117,6 +117,7 @@ export interface IStorage {
   createLocationInventory(inventory: InsertLocationInventory): Promise<LocationInventory>;
   getLocationInventoryByTeamAndRound(teamId: string, round: number, tdp: number): Promise<LocationInventory[]>;
   getLocationInventoryByGame(gameId: string): Promise<LocationInventory[]>;
+  getLocationInventoryByGameRoundTDP(gameId: string, round: number, tdp: number): Promise<LocationInventory[]>;
   updateLocationInventory(id: string, updates: Partial<LocationInventory>): Promise<LocationInventory | undefined>;
 
   // Delete operations for supply chain entities

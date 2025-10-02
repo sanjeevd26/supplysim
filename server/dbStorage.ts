@@ -526,6 +526,16 @@ export class DbStorage implements IStorage {
     });
   }
 
+  async getLocationInventoryByGameRoundTDP(gameId: string, round: number, tdp: number): Promise<LocationInventory[]> {
+    return await db.query.locationInventory.findMany({
+      where: and(
+        eq(locationInventory.gameId, gameId),
+        eq(locationInventory.round, round),
+        eq(locationInventory.tdp, tdp)
+      ),
+    });
+  }
+
   async updateLocationInventory(id: string, updates: Partial<LocationInventory>): Promise<LocationInventory | undefined> {
     const [updated] = await db
       .update(locationInventory)
