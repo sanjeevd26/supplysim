@@ -34,7 +34,7 @@ interface ProductionPlan {
   priority: number;
 }
 
-interface ProductionResult {
+export interface ProductionResult {
   teamId: string;
   productionLineId: string;
   productId: string;
