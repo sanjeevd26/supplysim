@@ -446,6 +446,12 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   // ========== CREATE ROUND RESULTS (AGGREGATED FROM TDPs) ==========
   console.log('\n--- Creating Round Results (Aggregated from TDPs) ---\n');
 
+  // Create product cost lookup map
+  const productCostMap = new Map<string, number>();
+  for (const product of products) {
+    productCostMap.set(product.id, product.unitCost);
+  }
+
   for (const team of teams) {
     // Filter results for this team
     const teamSalesResults = allSalesResults.filter(r => r.teamId === team.id);
@@ -459,10 +465,10 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const lostSales = teamSalesResults.reduce((sum, r) => sum + r.lostSales, 0);
     const serviceLevel = totalDemand > 0 ? (fulfilledDemand / totalDemand) * 100 : 100;
     
-    // Calculate production costs (simplified for now)
-    // TODO: Get actual production costs from product data
+    // Calculate production costs using actual product unit costs
     const productionCost = teamProductionResults.reduce((sum, r) => {
-      return sum + r.producedQuantity * 10; // Placeholder: $10 per unit
+      const unitCost = productCostMap.get(r.productId) || 0;
+      return sum + r.producedQuantity * unitCost;
     }, 0);
     
     // Aggregate transport costs
@@ -470,8 +476,26 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       return sum + r.totalTruckingCost;
     }, 0);
     
-    // Calculate inventory cost (placeholder)
-    const inventoryCost = 0; // TODO: Calculate from end-of-round inventory
+    // Calculate inventory holding cost from end-of-round inventory (TDP 3)
+    // Get factory inventory at end of round (TDP 3)
+    const factoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, 3);
+    const factoryUnits = factoryInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
+    
+    // Get location inventory at end of round (TDP 3)
+    const locationInv = await storage.getLocationInventoryByTeamAndRound(team.id, currentRound, 3);
+    const locationUnits = locationInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
+    
+    // Get in-transit inventory (shipments sent in TDP 3, arriving in next round TDP 1)
+    const nextRound = currentRound + 1;
+    const inTransitInv = await storage.getLocationInventoryByTeamAndRound(team.id, nextRound, 1);
+    const inTransitUnits = inTransitInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
+    
+    // Total inventory units across all locations (on-hand + in-transit)
+    const totalInventoryUnits = factoryUnits + locationUnits + inTransitUnits;
+    const INVENTORY_HOLDING_COST_PER_UNIT = 2; // $2 per unit per period
+    const inventoryCost = totalInventoryUnits * INVENTORY_HOLDING_COST_PER_UNIT;
+    
+    console.log(`[Round ${currentRound}] Team ${team.teamName} inventory: Factory=${factoryUnits}, Location=${locationUnits}, InTransit=${inTransitUnits}, Total=${totalInventoryUnits}, Cost=$${inventoryCost.toFixed(2)}`);
     
     // Calculate forecast accuracy at TDP level, then roll up to round level
     const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
