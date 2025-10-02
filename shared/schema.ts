@@ -91,6 +91,7 @@ export const teams = pgTable("teams", {
   forecastAccuracy: real("forecast_accuracy").notNull().default(100),
   inventoryCost: real("inventory_cost").notNull().default(0),
   grossMargin: real("gross_margin").notNull().default(30),
+  daysOnHand: real("days_on_hand").notNull().default(0),
 });
 
 export const insertTeamSchema = createInsertSchema(teams).omit({
@@ -291,6 +292,7 @@ export const roundResults = pgTable("round_results", {
   distributionCost: real("distribution_cost").notNull(),
   grossProfit: real("gross_profit").notNull(),
   grossMargin: real("gross_margin").notNull(),
+  daysOnHand: real("days_on_hand").notNull().default(0),
   score: integer("score").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

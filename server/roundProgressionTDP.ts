@@ -116,9 +116,14 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const allDistributionResults: DistributionResult[] = [];
   const allSalesResults: SalesResult[] = [];
   
-  // Track inventory snapshots for holding cost calculation
-  // Map: teamId -> TDP -> { starting: number, ending: number }
-  const inventorySnapshots = new Map<string, Map<number, { starting: number, ending: number }>>();
+  // Track inventory snapshots for holding cost and DOH calculation
+  // Map: teamId -> TDP -> { starting: number, ending: number, startingByProduct: Map<productId, quantity>, endingByProduct: Map<productId, quantity> }
+  const inventorySnapshots = new Map<string, Map<number, { 
+    starting: number, 
+    ending: number,
+    startingByProduct: Map<string, number>,
+    endingByProduct: Map<string, number>
+  }>>();
   for (const team of teams) {
     inventorySnapshots.set(team.id, new Map());
   }
@@ -197,15 +202,29 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       const factoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, tdp);
       const locationInv = await storage.getLocationInventoryByTeamAndRound(team.id, currentRound, tdp);
       
+      // Calculate total units and product-level breakdown
       const factoryUnits = factoryInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
       const locationUnits = locationInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
       const startingInventory = factoryUnits + locationUnits;
       
+      // Build product-level map
+      const startingByProduct = new Map<string, number>();
+      for (const inv of [...factoryInv, ...locationInv]) {
+        const current = startingByProduct.get(inv.productId) || 0;
+        startingByProduct.set(inv.productId, current + inv.quantity);
+      }
+      
       const teamSnapshots = inventorySnapshots.get(team.id)!;
       if (!teamSnapshots.has(tdp)) {
-        teamSnapshots.set(tdp, { starting: startingInventory, ending: 0 });
+        teamSnapshots.set(tdp, { 
+          starting: startingInventory, 
+          ending: 0,
+          startingByProduct,
+          endingByProduct: new Map()
+        });
       } else {
         teamSnapshots.get(tdp)!.starting = startingInventory;
+        teamSnapshots.get(tdp)!.startingByProduct = startingByProduct;
       }
     }
     
@@ -471,12 +490,21 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       const factoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, tdp);
       const locationInv = await storage.getLocationInventoryByTeamAndRound(team.id, currentRound, tdp);
       
+      // Calculate total units and product-level breakdown
       const factoryUnits = factoryInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
       const locationUnits = locationInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
       const endingInventory = factoryUnits + locationUnits;
       
+      // Build product-level map
+      const endingByProduct = new Map<string, number>();
+      for (const inv of [...factoryInv, ...locationInv]) {
+        const current = endingByProduct.get(inv.productId) || 0;
+        endingByProduct.set(inv.productId, current + inv.quantity);
+      }
+      
       const teamSnapshots = inventorySnapshots.get(team.id)!;
       teamSnapshots.get(tdp)!.ending = endingInventory;
+      teamSnapshots.get(tdp)!.endingByProduct = endingByProduct;
       
       console.log(`[TDP ${tdp}] Team ${team.teamName} inventory: Start=${teamSnapshots.get(tdp)!.starting}, End=${endingInventory}`);
     }
@@ -536,6 +564,35 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const inventoryCost = monthlyAverageInventory * INVENTORY_HOLDING_COST_PER_UNIT;
     
     console.log(`[Round ${currentRound}] Team ${team.teamName} inventory holding cost: TDP Avgs=[${tdpAverages[0].toFixed(1)}, ${tdpAverages[1].toFixed(1)}, ${tdpAverages[2].toFixed(1)}], Monthly Avg=${monthlyAverageInventory.toFixed(1)}, Cost=$${inventoryCost.toFixed(2)}`);
+    
+    // Calculate Days on Hand (DOH) = Average Inventory Value / (COGS / 30 days)
+    // First, calculate average inventory VALUE (not just units)
+    const tdpInventoryValues: number[] = [];
+    
+    for (let tdp = 1; tdp <= 3; tdp++) {
+      const snapshot = teamSnapshots.get(tdp)!;
+      
+      // Calculate starting inventory value
+      let startingValue = 0;
+      for (const [productId, quantity] of Array.from(snapshot.startingByProduct.entries())) {
+        const unitCost = productCostMap.get(productId) || 0;
+        startingValue += quantity * unitCost;
+      }
+      
+      // Calculate ending inventory value
+      let endingValue = 0;
+      for (const [productId, quantity] of Array.from(snapshot.endingByProduct.entries())) {
+        const unitCost = productCostMap.get(productId) || 0;
+        endingValue += quantity * unitCost;
+      }
+      
+      // TDP average inventory value
+      const tdpAverageValue = (startingValue + endingValue) / 2;
+      tdpInventoryValues.push(tdpAverageValue);
+    }
+    
+    // Monthly average inventory value
+    const monthlyAverageInventoryValue = (tdpInventoryValues[0] + tdpInventoryValues[1] + tdpInventoryValues[2]) / 3;
     
     // Calculate forecast accuracy at TDP level, then roll up to round level
     const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
@@ -601,6 +658,16 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     
     console.log(`[Round ${currentRound}] Team ${team.teamName} COGS: Production=$${productionCost.toFixed(2)}, Distribution=$${transportCost.toFixed(2)}, Inventory=$${inventoryCost.toFixed(2)}, Total=$${cogs.toFixed(2)}`);
     
+    // Calculate Days on Hand (DOH)
+    // DOH = Average Inventory Value / (COGS / 30 days)
+    let daysOnHand = 0;
+    if (cogs > 0) {
+      const avgDailyCOGS = cogs / 30;
+      daysOnHand = monthlyAverageInventoryValue / avgDailyCOGS;
+    }
+    
+    console.log(`[Round ${currentRound}] Team ${team.teamName} DOH: Avg Inventory Value=$${monthlyAverageInventoryValue.toFixed(2)}, COGS=$${cogs.toFixed(2)}, Days=${daysOnHand.toFixed(1)}`);
+    
     const roundResult = {
       gameId,
       teamId: team.id,
@@ -613,6 +680,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       distributionCost,
       grossProfit,
       grossMargin,
+      daysOnHand,
       score
     };
 
@@ -626,6 +694,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       forecastAccuracy,
       inventoryCost: (team.inventoryCost || 0) + inventoryCost,
       grossMargin,
+      daysOnHand,
     });
     
     console.log(`[Round ${currentRound}] Team ${team.teamName}: Revenue $${revenue.toFixed(2)}, Service ${serviceLevel.toFixed(1)}%, Forecast Accuracy ${forecastAccuracy.toFixed(1)}%, Gross Profit $${grossProfit.toFixed(2)}`);
