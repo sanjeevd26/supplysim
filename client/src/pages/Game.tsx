@@ -140,6 +140,22 @@ export default function Game() {
       <main className="container mx-auto px-4 py-6 max-w-6xl">
         {myTeam && (
           <div className="space-y-4 mb-6">
+            <Card className="bg-primary/5 border-primary/20">
+              <CardContent className="py-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Team Ranking Score (Z-Score Composite)</p>
+                    <p className="text-4xl font-bold text-primary" data-testid="text-cumulative-score">
+                      {(myTeam.cumulativeScore || 0).toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="text-right text-sm text-muted-foreground">
+                    <p>Efficiency-Focused: Gross Margin (30%), Service Level (20%),</p>
+                    <p>Forecast Accuracy (15%), Revenue (15%), DOH (10%), Market Share (10%)</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
             <div className="grid grid-cols-5 gap-4">
               <Card>
                 <CardHeader className="pb-2">
