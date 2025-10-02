@@ -245,6 +245,30 @@ export const insertFactoryInventorySchema = createInsertSchema(factoryInventory)
 export type InsertFactoryInventory = z.infer<typeof insertFactoryInventorySchema>;
 export type FactoryInventory = typeof factoryInventory.$inferSelect;
 
+// Location Inventory (Hubs and Depots - tracks inventory after distribution)
+export const locationInventory = pgTable("location_inventory", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  locationId: varchar("location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  tdp: integer("tdp").notNull(), // 1, 2, or 3
+  quantity: integer("quantity").notNull(), // units available
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertLocationInventorySchema = createInsertSchema(locationInventory).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  tdp: z.number().min(1).max(3),
+  quantity: z.number().min(0),
+});
+
+export type InsertLocationInventory = z.infer<typeof insertLocationInventorySchema>;
+export type LocationInventory = typeof locationInventory.$inferSelect;
+
 // Round results
 export const roundResults = pgTable("round_results", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

@@ -13,7 +13,7 @@ import type {
  * Handles priority-based production allocation with:
  * - Capacity constraints per line
  * - Priority sorting (1 = highest)
- * - Efficiency losses (5-7% standard + 3% changeover)
+ * - Efficiency losses: Unique 5-7% standard per run + 3% changeover for multi-product lines
  * - 1 TDP lead time for inventory availability
  */
 
@@ -177,32 +177,38 @@ function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
     }
   }
   
-  // Step 2.3: Apply changeover penalty (only if multiple products on same line/TDP)
-  applyChangeoverPenalty(results, slot.productsProduced);
+  // Step 2.3: Apply efficiency losses (standard 5-7% + changeover 3%)
+  applyEfficiencyLosses(results, slot.productsProduced);
   
   return results;
 }
 
 /**
- * Step 2.3: Apply changeover penalty
+ * Step 2.3: Apply efficiency losses
  * 
- * Per specification: 3% efficiency loss applied to ALL products on a flexible line
- * if more than one unique product type is produced on it within the same TDP
+ * TWO types of losses per specification:
+ * 1. Unique random 5-7% efficiency loss on EVERY production run for each team
+ * 2. Additional 3% changeover loss if flexible line produces multiple products in same TDP
  */
-function applyChangeoverPenalty(
+function applyEfficiencyLosses(
   results: ProductionResult[],
   productsProduced: Set<string>
 ): void {
   const hasChangeover = productsProduced.size > 1;
   
-  if (!hasChangeover) return; // No changeover - no penalty
-  
-  // Apply 3% penalty to all fulfilled plans on this line
   for (const result of results) {
     if (result.producedQuantity === 0) continue; // Skip unfulfilled plans
     
-    const changeoverLoss = 0.03;
-    const finalQuantity = result.producedQuantity * (1 - changeoverLoss);
+    // 1. Apply unique random 5-7% efficiency loss to THIS specific production run
+    const standardLoss = 0.05 + Math.random() * 0.02; // Random 5-7%
+    let finalQuantity = result.producedQuantity * (1 - standardLoss);
+    
+    // 2. Apply additional 3% changeover penalty if multiple products on this line
+    if (hasChangeover) {
+      const changeoverLoss = 0.03;
+      finalQuantity *= (1 - changeoverLoss);
+    }
+    
     result.producedQuantity = Math.round(finalQuantity);
   }
 }
