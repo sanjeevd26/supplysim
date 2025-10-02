@@ -1,0 +1,44 @@
+The SupplySim AI Game Engine: A Complete Overview
+The engine is composed of three primary phases: Game Setup, Round Simulation, and Analytics. The AI Game Master (powered by the Gemini API) orchestrates the most complex parts of the simulation based on a detailed rulebook.
+Phase 1: Game Setup (Executed Once)
+This phase generates the static "world" in which the game takes place. All master data is created here.
+World Generation:
+Regions: The AI first generates two unique regions: one "Developed Market" and one "Emerging Market," complete with distinct economic profiles (GDP, population, etc.).
+Physical Network: Based on the region names, the AI creates a network of locations, including product names, factories, hubs, and depots. It also establishes the fixed distribution lanes (e.g., which factory supplies which hub).
+Historical Data Foundation:
+AI-Generated Sales History: The engine prompts the AI to create a plausible, 3-year monthly sales history for a single company (Brightside Corp.). This prompt contains detailed rules about market growth rates, product-specific volatility, and seasonality, ensuring a realistic baseline.
+Programmatic Disaggregation: The application's code takes the AI's high-level monthly data (432 records) and programmatically breaks it down into granular, day-to-day data (3,888 records by Ten Day Period and Depot). This provides the detailed history players need for analysis.
+Production Capacity Definition:
+Demand-Driven Sizing: The engine analyzes the final year of the historical sales data to determine peak monthly demand for each product.
+Capacity with Buffer: It then instructs the AI to set the production capacity for every line in the game. Crucially, the total capacity is set to be 20-25% higher than peak demand. This ensures the game's challenge comes from competing for finite capacity each round, not from an inherent global shortage.
+Line Specialization: The AI is guided to create a mix of efficient, single-product "dedicated" lines for high-volume items and multi-product "flexible" lines for others.
+Phase 2: Round Simulation (Executed Each Round)
+This is the core of the game, where player and AI decisions are resolved. The AI Game Master simulates the entire round sequentially, one Ten Day Period (TDP) at a time, ensuring a realistic flow of goods and information.
+The sequence inside each of the three TDPs is strictly as follows:
+Demand Engine (Sales Resolution):
+First, the AI calculates the total market demand for the round and allocates it among all competing teams based on their price and promotion strategies.
+For the current TDP, Actual Sales are calculated for each depot using the formula: Sales = MIN(Allocated Demand, Starting Inventory).
+The sold quantity is immediately deducted from the depot's inventory.
+Production Engine (Execution):
+All production plans scheduled for the current TDP are resolved based on priority.
+Capacity Check: Plans are checked against the line's maximum capacity. A plan that doesn't fit produces zero units (no partial fulfillment).
+Efficiency Losses: Two types of losses are applied to successfully produced quantities:
+A unique, random Efficiency Loss (5-7%) is applied to every individual production run for each team.
+An additional 3% Changeover Loss is applied if a flexible line produces more than one type of product in that TDP.
+Lead Time: Finished goods become available in the factory's inventory at the start of the next TDP.
+Distribution Engine (Execution):
+Stock transfer plans for the current TDP are resolved by priority.
+Checks & Balances:
+Inventory: A transfer fails if the source location lacks sufficient stock after that TDP's sales have been deducted.
+Trucking: If pre-booked truck capacity is insufficient, the system automatically "spot-books" the required trucks at double the standard cost.
+Distribution Loss: A unique, random In-Transit Loss (1-3%) is applied to every individual shipment for each team.
+Lead Time: The shipped goods (minus the loss) arrive and become available at the destination at the start of the next TDP.
+This sequential, TDP-by-TDP process creates a realistic lead time. Goods produced in TDP 1 are available to be shipped from the factory in TDP 2, arrive at a depot at the start of TDP 3, and can only then be sold to customers in TDP 3.
+Phase 3: Analytics (Executed at End of Round)
+After all three TDPs are simulated, the AI calculates the final results and KPIs for the round.
+Sales & Financials: It finalizes Revenue, COGS, Gross Profit, and various costs.
+Key Performance Indicators (KPIs):
+Service Level: Calculated as (Total Actual Sales / Total Allocated Demand). This measures how well a team met the demand it earned.
+Forecast Accuracy: Calculated using the Mean Absolute Percentage Error (MAPE) formula, comparing a team's forecast for the round against its actual sales.
+Scoring: A total score is calculated based on a weighted formula that rewards profitability and high service levels while penalizing the cost of excess inventory.
+Market News: The AI generates a narrative headline summarizing a key event from the round.
