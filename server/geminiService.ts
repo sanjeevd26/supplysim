@@ -616,3 +616,227 @@ function calculateFallbackCapacities(
   console.log('[Capacity Fallback] Using deterministic capacity calculation');
   return capacityMap;
 }
+
+/**
+ * Phase 1.4: AI Calculates Initial Inventory Distribution
+ * 
+ * Analyzes demand projections and sets initial inventory to create strategic scarcity:
+ * - Total inventory across network is 93-95% of projected demand for Round 1
+ * - Accounts for lead times (Factory → Hub → Depot)
+ * - Creates 5-7% service loss due to strategic under-stocking
+ * - Distributes realistically across locations
+ */
+export async function calculateInitialInventory(
+  gameId: string,
+  salesHistory: SalesHistory[],
+  locations: Location[],
+  products: Product[],
+  routes: Route[]
+): Promise<Map<string, Map<string, number>>> {
+  console.log('\n[Initial Inventory] Calculating AI-driven inventory distribution...');
+  
+  // Step 1: Analyze last 12 months to project Round 1 demand
+  const lastYearHistory = salesHistory.filter(sh => sh.year === 3 && sh.month >= 1);
+  
+  // Calculate average demand per TDP for each product
+  const productDemandPerTDP = new Map<string, number>();
+  for (const product of products) {
+    const productHistory = lastYearHistory.filter(sh => sh.productId === product.id);
+    const totalUnits = productHistory.reduce((sum, sh) => sum + sh.units, 0);
+    const avgPerTDP = totalUnits / 36; // 12 months × 3 TDPs
+    productDemandPerTDP.set(product.id, avgPerTDP);
+  }
+  
+  // Step 2: Set target inventory (93-95% of projected Round 1 demand for scarcity)
+  const scarcityFactor = 0.94; // 6% scarcity
+  
+  // Try AI-based calculation first
+  try {
+    const aiResult = await calculateInitialInventoryWithAI(
+      gameId,
+      locations,
+      products,
+      routes,
+      productDemandPerTDP,
+      scarcityFactor
+    );
+    return aiResult;
+  } catch (error) {
+    console.error('[Initial Inventory] AI calculation failed:', error);
+    console.log('[Initial Inventory] Falling back to deterministic calculation');
+    return calculateFallbackInitialInventory(
+      locations,
+      products,
+      routes,
+      productDemandPerTDP,
+      scarcityFactor
+    );
+  }
+}
+
+/**
+ * AI-powered initial inventory calculation using Gemini 2.5 Flash
+ */
+async function calculateInitialInventoryWithAI(
+  gameId: string,
+  locations: Location[],
+  products: Product[],
+  routes: Route[],
+  productDemandPerTDP: Map<string, number>,
+  scarcityFactor: number
+): Promise<Map<string, Map<string, number>>> {
+  
+  // Organize locations by type
+  const factories = locations.filter(l => l.type === 'factory');
+  const hubs = locations.filter(l => l.type === 'hub');
+  const depots = locations.filter(l => l.type === 'depot');
+  
+  // Calculate total projected demand for Round 1 (3 TDPs)
+  const projectedDemand = new Map<string, number>();
+  for (const [productId, avgPerTDP] of productDemandPerTDP.entries()) {
+    projectedDemand.set(productId, avgPerTDP * 3); // 3 TDPs
+  }
+  
+  // Build context for AI
+  const context = {
+    factories: factories.map(f => ({ id: f.id, name: f.name, regionId: f.regionId })),
+    hubs: hubs.map(h => ({ id: h.id, name: h.name, regionId: h.regionId })),
+    depots: depots.map(d => ({ id: d.id, name: d.name, regionId: d.regionId })),
+    products: products.map(p => ({
+      id: p.id,
+      name: p.name,
+      projectedDemand: projectedDemand.get(p.id) || 0
+    })),
+    scarcityFactor,
+  };
+  
+  const prompt = `You are the AI Game Master for SupplySim. Calculate INITIAL INVENTORY for Round 1, TDP 1.
+
+NETWORK STRUCTURE:
+- Factories: ${factories.length} (production sites)
+- Hubs: ${hubs.length} (distribution centers)
+- Depots: ${depots.length} (customer-facing locations)
+
+PRODUCTS AND PROJECTED DEMAND (Round 1, all 3 TDPs):
+${products.map(p => `- ${p.name}: ${Math.round(projectedDemand.get(p.id) || 0)} units`).join('\n')}
+
+STRATEGIC GOAL:
+Create intentional scarcity to ensure 5-7% service losses in Round 1
+
+CALCULATION RULES:
+1. Set TOTAL inventory across entire network to ${(scarcityFactor * 100).toFixed(0)}% of projected Round 1 demand
+2. Distribute inventory realistically across locations:
+   - Factories: 40% of total inventory (as finished goods ready to ship)
+   - Hubs: 35% of total inventory (in-transit from factories or warehousing)
+   - Depots: 25% of total inventory (available for immediate sale)
+3. Account for lead time constraints:
+   - Depot inventory is immediately sellable in TDP 1
+   - Hub inventory needs 1 TDP to reach depots (available TDP 2)
+   - Factory inventory needs 2 TDPs to reach depots (available TDP 3)
+4. Introduce slight variations (+/- 10%) between locations within each tier
+5. Ensure every location has inventory for products it can handle
+
+OUTPUT FORMAT (JSON):
+{
+  "inventoryByLocation": [
+    {
+      "locationId": "factory-1-id",
+      "productId": "product-1-id",
+      "quantity": 2400
+    }
+  ]
+}
+
+Calculate inventory ensuring strategic scarcity while maintaining realistic distribution.`;
+
+  const model = ai.getGenerativeModel({
+    model: "gemini-2.0-flash-exp",
+    generationConfig: {
+      responseMimeType: "application/json",
+    },
+  });
+
+  const result = await model.generateContent(prompt);
+  const response = result.response;
+  const text = response.text();
+  
+  const parsed = JSON.parse(text);
+  
+  // Convert to Map structure
+  const inventoryMap = new Map<string, Map<string, number>>();
+  for (const item of parsed.inventoryByLocation) {
+    if (!inventoryMap.has(item.locationId)) {
+      inventoryMap.set(item.locationId, new Map());
+    }
+    inventoryMap.get(item.locationId)!.set(item.productId, Math.round(item.quantity));
+  }
+  
+  console.log('[Initial Inventory] AI calculation successful');
+  return inventoryMap;
+}
+
+/**
+ * Fallback deterministic inventory calculation
+ */
+function calculateFallbackInitialInventory(
+  locations: Location[],
+  products: Product[],
+  routes: Route[],
+  productDemandPerTDP: Map<string, number>,
+  scarcityFactor: number
+): Map<string, Map<string, number>> {
+  
+  const inventoryMap = new Map<string, Map<string, number>>();
+  
+  // Organize locations by type
+  const factories = locations.filter(l => l.type === 'factory');
+  const hubs = locations.filter(l => l.type === 'hub');
+  const depots = locations.filter(l => l.type === 'depot');
+  
+  for (const product of products) {
+    const projectedDemand = (productDemandPerTDP.get(product.id) || 0) * 3; // 3 TDPs
+    const targetInventory = projectedDemand * scarcityFactor;
+    
+    // Distribute: 40% factories, 35% hubs, 25% depots
+    const factoryInventory = targetInventory * 0.40;
+    const hubInventory = targetInventory * 0.35;
+    const depotInventory = targetInventory * 0.25;
+    
+    // Distribute among factories
+    const perFactory = factoryInventory / Math.max(factories.length, 1);
+    for (const factory of factories) {
+      if (!inventoryMap.has(factory.id)) {
+        inventoryMap.set(factory.id, new Map());
+      }
+      // Add ±10% variation
+      const variation = 0.9 + Math.random() * 0.2;
+      const quantity = Math.round(perFactory * variation / 100) * 100; // Round to nearest 100
+      inventoryMap.get(factory.id)!.set(product.id, quantity);
+    }
+    
+    // Distribute among hubs
+    const perHub = hubInventory / Math.max(hubs.length, 1);
+    for (const hub of hubs) {
+      if (!inventoryMap.has(hub.id)) {
+        inventoryMap.set(hub.id, new Map());
+      }
+      const variation = 0.9 + Math.random() * 0.2;
+      const quantity = Math.round(perHub * variation / 100) * 100;
+      inventoryMap.get(hub.id)!.set(product.id, quantity);
+    }
+    
+    // Distribute among depots
+    const perDepot = depotInventory / Math.max(depots.length, 1);
+    for (const depot of depots) {
+      if (!inventoryMap.has(depot.id)) {
+        inventoryMap.set(depot.id, new Map());
+      }
+      const variation = 0.9 + Math.random() * 0.2;
+      const quantity = Math.round(perDepot * variation / 100) * 100;
+      inventoryMap.get(depot.id)!.set(product.id, quantity);
+    }
+  }
+  
+  console.log('[Initial Inventory] Fallback calculation complete');
+  return inventoryMap;
+}

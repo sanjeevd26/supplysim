@@ -28,6 +28,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { Pool } from "@neondatabase/serverless";
 import { generateNamesForGame } from "@shared/nameGenerator";
+import { calculateInitialInventory } from "./geminiService";
 
 const PgSession = connectPgSimple(session);
 
@@ -1140,5 +1141,44 @@ export class DbStorage implements IStorage {
     await Promise.all(
       salesHistoryToCreate.map(sh => this.createSalesHistory(sh))
     );
+
+    // Step 5: Generate initial inventory using AI
+    console.log('\n[Game Setup] Generating initial inventory with strategic scarcity...');
+    
+    const initialInventoryMap = await calculateInitialInventory(
+      gameId,
+      salesHistoryToCreate,
+      createdLocations,
+      createdProducts,
+      createdRoutes
+    );
+    
+    // Get all teams for this game to create inventory for each
+    const teams = await this.getTeamsByGame(gameId);
+    
+    // Create inventory records for each team
+    const inventoryRecords: InsertLocationInventory[] = [];
+    for (const team of teams) {
+      for (const [locationId, productMap] of initialInventoryMap.entries()) {
+        for (const [productId, quantity] of productMap.entries()) {
+          inventoryRecords.push({
+            teamId: team.id,
+            gameId,
+            locationId,
+            productId,
+            round: 1,
+            tdp: 1,
+            quantity
+          });
+        }
+      }
+    }
+    
+    // Persist all inventory records
+    await Promise.all(
+      inventoryRecords.map(inv => this.createLocationInventory(inv))
+    );
+    
+    console.log(`[Game Setup] Created ${inventoryRecords.length} initial inventory records (${inventoryRecords.length / teams.length} per team)`);
   }
 }
