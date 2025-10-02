@@ -47,7 +47,7 @@ export default function Lobby() {
   });
 
   const handleJoinGame = (gameId: string) => {
-    setLocation(`/game?gameId=${gameId}`);
+    setLocation(`/game/${gameId}`);
   };
 
   const handleEditGame = (gameId: string) => {

@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BarChart3 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
 import type { Game, Team } from "@shared/schema";
 
 export default function Game() {
-  const [location] = useLocation();
-  const params = new URLSearchParams(window.location.search);
-  const gameId = params.get('gameId');
+  const [, navigate] = useLocation();
+  const params = useParams();
+  const gameId = params.gameId;
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const { toast } = useToast();
   const ws = useWebSocket();
@@ -129,11 +129,23 @@ export default function Game() {
               </p>
             </div>
           </div>
-          {game.status === 'waiting' && (
-            <Button onClick={() => startGameMutation.mutate()} data-testid="button-start-game">
-              Start Game
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {game.currentRound > 1 && (
+              <Button 
+                variant="outline" 
+                onClick={() => navigate(`/game/${gameId}/results/${game.currentRound - 1}`)}
+                data-testid="button-view-results"
+              >
+                <BarChart3 className="h-4 w-4 mr-2" />
+                View Last Round Results
+              </Button>
+            )}
+            {game.status === 'waiting' && (
+              <Button onClick={() => startGameMutation.mutate()} data-testid="button-start-game">
+                Start Game
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 
