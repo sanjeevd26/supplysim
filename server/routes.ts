@@ -144,12 +144,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         status: validated.status || 'waiting',
       });
 
-      // Create human teams
+      // Create human teams with auto-generated passwords
+      const { hashPassword } = await import('./auth');
       for (const teamConfig of validated.humanTeamConfigs) {
+        // Generate a simple password (team name + last 4 digits of game id)
+        const defaultPassword = `${teamConfig.teamName.replace(/\s+/g, '')}${game.id.slice(-4)}`;
+        const hashedPassword = await hashPassword(defaultPassword);
+        
         await storage.createTeam({
           gameId: game.id,
           teamName: teamConfig.teamName,
           email: teamConfig.email,
+          password: hashedPassword,
           isAI: false,
         });
       }

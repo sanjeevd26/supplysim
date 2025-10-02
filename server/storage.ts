@@ -222,7 +222,7 @@ export class MemStorage implements IStorage {
     const game: Game = {
       id,
       name: insertGame.name,
-      adminEmail: insertGame.adminEmail,
+      adminEmail: insertGame.adminEmail ?? null,
       totalTeams: insertGame.totalTeams ?? 8,
       humanTeams: insertGame.humanTeams ?? 1,
       currentRound: insertGame.currentRound ?? 1,
@@ -294,12 +294,21 @@ export class MemStorage implements IStorage {
       gameId: insertTeam.gameId,
       teamName: insertTeam.teamName,
       email: insertTeam.email ?? null,
+      password: insertTeam.password ?? null,
       isAI: insertTeam.isAI ?? false,
       score: insertTeam.score ?? 0,
+      cumulativeScore: insertTeam.cumulativeScore ?? 0,
       revenue: insertTeam.revenue ?? 0,
       serviceLevel: insertTeam.serviceLevel ?? 94,
+      forecastAccuracy: insertTeam.forecastAccuracy ?? 100,
       inventoryCost: insertTeam.inventoryCost ?? 0,
       grossMargin: insertTeam.grossMargin ?? 30,
+      daysOnHand: insertTeam.daysOnHand ?? 0,
+      marketShare: insertTeam.marketShare ?? 0,
+      capacityUtilization: insertTeam.capacityUtilization ?? 0,
+      costToServe: insertTeam.costToServe ?? 0,
+      priceRealization: insertTeam.priceRealization ?? 100,
+      spotReliance: insertTeam.spotReliance ?? 0,
     };
     this.teams.set(id, team);
     return team;
