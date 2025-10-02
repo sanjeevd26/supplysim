@@ -1,0 +1,14 @@
+1. Capacity Determination (Game Setup Phase)
+This is the one-time process that sets the maximum production capacity for every line at the start of the game. It is handled by the generateProductionCapacities function, which instructs the AI with the following rules:
+Demand Baseline: It calculates the average demand for each product per Ten Day Period (TDP) using only the last 12 months of historical sales data.
+Supply Scarcity: It ensures the SUM of the maximum capacities for a single product, across ALL lines that can produce it, is 5% to 10% lower than the average demand. This creates the core supply-constrained challenge.
+Intelligent Allocation: The AI is guided to assign a larger share of a product's total capacity to dedicated lines and a smaller, more realistic share to flexible lines.
+Factory Uniqueness: It introduces slight variations in capacity between different factories to simulate that some are older or more efficient than others.
+Rounding: As a final step, every calculated capacity value is rounded up to the nearest 100 for cleaner, more manageable numbers.
+2. Production Simulation (During Each Round)
+This is the logic that resolves all the production plans from you and the AI opponents during each round. It's handled within the main runGameRound prompt with these steps:
+Plan Pooling: For each production line, the system gathers all the production plans submitted by all teams for that specific line and TDP.
+Prioritization: These plans are sorted strictly by the "Priority" number you and the AI assign.
+Capacity as a Percentage: A line's capacity is treated as 100%. Each plan consumes a percentage calculated as (Plan Quantity / Line's Max Capacity for that Product).
+Allocation: The system fulfills plans in priority order, adding up the consumed capacity percentage. A plan is only fulfilled if it does not cause the total to exceed 100%. Any plan that would cross the 100% threshold is not fulfilled at all (produces zero units).
+Changeover Penalty: A 3% efficiency loss is applied to the output of all products made on a flexible line if more than one unique product type is produced on it within the same TDP.

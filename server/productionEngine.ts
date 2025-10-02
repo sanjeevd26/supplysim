@@ -121,6 +121,12 @@ export function allocateProduction(
 
 /**
  * Step 2.2: Priority-based allocation for a single line-TDP slot
+ * 
+ * Uses PERCENTAGE-BASED allocation:
+ * - Capacity is treated as 100%
+ * - Each plan consumes (Plan Quantity / Line Capacity) * 100%
+ * - Plans are fulfilled ONLY if they don't exceed remaining capacity
+ * - Plans that would exceed 100% produce ZERO units
  */
 function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
   // Sort plans by priority (lower number = higher priority)
@@ -132,12 +138,33 @@ function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
     return a.teamName.localeCompare(b.teamName);
   });
   
-  let remainingCapacity = slot.capacityPerTDP;
+  let remainingCapacityPercent = 100.0; // Start with 100% capacity
   const results: ProductionResult[] = [];
   
   for (const plan of slot.plans) {
-    if (remainingCapacity <= 0) {
-      // No capacity left - unfulfilled
+    // Calculate what percentage this plan would consume
+    const percentNeeded = (plan.quantity / slot.capacityPerTDP) * 100;
+    
+    // Only fulfill if it doesn't exceed remaining capacity
+    const canFulfill = percentNeeded <= remainingCapacityPercent;
+    
+    if (canFulfill) {
+      // Track which products are produced on this line (for changeover detection)
+      slot.productsProduced.add(plan.productId);
+      
+      results.push({
+        teamId: plan.teamId,
+        productionLineId: plan.productionLineId,
+        productId: plan.productId,
+        plannedQuantity: plan.quantity,
+        producedQuantity: plan.quantity, // Full quantity (before efficiency losses)
+        priority: plan.priority,
+        fulfilled: true
+      });
+      
+      remainingCapacityPercent -= percentNeeded;
+    } else {
+      // Plan would exceed capacity - produces ZERO units
       results.push({
         teamId: plan.teamId,
         productionLineId: plan.productionLineId,
@@ -147,59 +174,35 @@ function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
         priority: plan.priority,
         fulfilled: false
       });
-      continue;
     }
-    
-    // Allocate up to remaining capacity (partial fulfillment allowed)
-    const allocatedQuantity = Math.min(plan.quantity, remainingCapacity);
-    const fulfilled = allocatedQuantity === plan.quantity;
-    
-    // Track which products are produced on this line (for changeover detection)
-    if (allocatedQuantity > 0) {
-      slot.productsProduced.add(plan.productId);
-    }
-    
-    results.push({
-      teamId: plan.teamId,
-      productionLineId: plan.productionLineId,
-      productId: plan.productId,
-      plannedQuantity: plan.quantity,
-      producedQuantity: allocatedQuantity, // Will apply efficiency losses next
-      priority: plan.priority,
-      fulfilled
-    });
-    
-    remainingCapacity -= allocatedQuantity;
   }
   
-  // Step 2.3: Apply efficiency losses
-  applyEfficiencyLosses(results, slot.productsProduced);
+  // Step 2.3: Apply changeover penalty (only if multiple products on same line/TDP)
+  applyChangeoverPenalty(results, slot.productsProduced);
   
   return results;
 }
 
 /**
- * Step 2.3: Apply standard efficiency loss (5-7%) + changeover loss (3%)
+ * Step 2.3: Apply changeover penalty
+ * 
+ * Per specification: 3% efficiency loss applied to ALL products on a flexible line
+ * if more than one unique product type is produced on it within the same TDP
  */
-function applyEfficiencyLosses(
+function applyChangeoverPenalty(
   results: ProductionResult[],
   productsProduced: Set<string>
 ): void {
   const hasChangeover = productsProduced.size > 1;
   
+  if (!hasChangeover) return; // No changeover - no penalty
+  
+  // Apply 3% penalty to all fulfilled plans on this line
   for (const result of results) {
     if (result.producedQuantity === 0) continue; // Skip unfulfilled plans
     
-    // Standard efficiency loss: 5-7% random
-    const standardLoss = 0.05 + Math.random() * 0.02; // 5-7%
-    let finalQuantity = result.producedQuantity * (1 - standardLoss);
-    
-    // Changeover loss: additional 3% if multiple products
-    if (hasChangeover) {
-      const changeoverLoss = 0.03;
-      finalQuantity *= (1 - changeoverLoss);
-    }
-    
+    const changeoverLoss = 0.03;
+    const finalQuantity = result.producedQuantity * (1 - changeoverLoss);
     result.producedQuantity = Math.round(finalQuantity);
   }
 }

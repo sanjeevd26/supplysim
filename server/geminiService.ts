@@ -396,41 +396,54 @@ export async function calculateProductionCapacities(
   products: Product[]
 ): Promise<Map<string, number>> {
   try {
-    // Step 1: Calculate total historical demand per product
-    const productDemand = new Map<string, number>();
+    // Step 1: Calculate average demand per product per TDP using ONLY last 12 months
+    const productDemandPerTDP = new Map<string, number>();
     
     for (const product of products) {
-      const totalUnits = salesHistory
-        .filter(h => h.productId === product.id)
-        .reduce((sum, h) => sum + h.units, 0);
-      productDemand.set(product.id, totalUnits);
+      // Filter to last 12 months (year 3, months 1-12, all TDPs)
+      const last12MonthsSales = salesHistory.filter(h => 
+        h.productId === product.id && h.year === 3
+      );
+      const totalUnits = last12MonthsSales.reduce((sum, h) => sum + h.units, 0);
+      const tdpCount = last12MonthsSales.length;
+      const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 0;
+      productDemandPerTDP.set(product.id, avgPerTDP);
     }
 
-    // Step 2: Calculate target total capacity (5-10% below demand)
-    const totalHistoricalDemand = Array.from(productDemand.values()).reduce((sum, d) => sum + d, 0);
-    const scarcityFactor = 0.93; // 7% below demand on average (middle of 5-10% range)
-    const targetTotalCapacity = totalHistoricalDemand * scarcityFactor;
+    // Step 2: Calculate target capacity (SUM across ALL lines for each product should be 5-10% below demand)
+    const scarcityFactor = 0.93; // 7% below demand (middle of 5-10% range)
 
-    // Step 3: Prepare context for AI
+    // Step 3: Group lines by product to calculate total capacity targets
+    const productToLines = new Map<string, ProductionLineConfig[]>();
+    for (const config of productionLineConfigs) {
+      for (const productId of config.productIds) {
+        if (!productToLines.has(productId)) {
+          productToLines.set(productId, []);
+        }
+        productToLines.get(productId)!.push(config);
+      }
+    }
+
+    // Step 4: Prepare context for AI
     const contextSummary = buildCapacityContext(
-      salesHistory,
       productionLineConfigs,
       products,
-      productDemand,
-      targetTotalCapacity
+      productDemandPerTDP,
+      productToLines,
+      scarcityFactor
     );
 
     const systemPrompt = `You are a production planning expert for a supply chain simulation game.
-Your task is to set realistic production capacities for each production line based on historical demand.
+Your task is to set realistic production capacities for each production line based on average demand per TDP from the last 12 months.
 
-Key Requirements:
-1. Total production capacity across ALL lines must be 5-10% BELOW total historical demand (create scarcity)
-2. Multi-product lines should be LESS efficient than dedicated lines (10-15% lower capacity)
-3. Developed market lines should be slightly less efficient than emerging market lines
-4. Balance capacity across products based on their historical demand share
-5. Capacity values should be realistic (5,000-12,000 units per TDP per line)
+CRITICAL Requirements:
+1. For each product, the SUM of capacities across ALL lines that can produce it must be 5-10% BELOW the average demand per TDP
+2. Assign larger capacity share to DEDICATED lines and smaller share to FLEXIBLE (multi-product) lines
+3. Introduce slight variations between factories to simulate different efficiency levels
+4. Round UP every capacity value to the nearest 100 for cleaner numbers
+5. Capacity values should be realistic (typically 5,000-12,000 units per TDP per line)
 
-Output JSON with exact capacityPerTDP for each line.`;
+Output JSON with exact capacityPerTDP for each line (already rounded to nearest 100).`;
 
     const userPrompt = `${contextSummary}
 
@@ -473,27 +486,31 @@ Respond in this JSON format:
 
     console.log(`[Capacity AI] ${result.reasoning}`);
 
-    // Convert to Map
+    // Convert to Map and ensure rounding to nearest 100
     const capacityMap = new Map<string, number>();
     for (const cap of result.capacities) {
       const key = `${cap.factoryName}-${cap.lineName}`;
-      capacityMap.set(key, cap.capacityPerTDP);
+      const rounded = Math.ceil(cap.capacityPerTDP / 100) * 100;
+      capacityMap.set(key, rounded);
     }
 
     return capacityMap;
 
   } catch (error) {
     console.error('[Capacity AI] Error calculating capacities:', error);
-    // Recalculate productDemand for fallback
-    const productDemand = new Map<string, number>();
+    // Recalculate demand for fallback (last 12 months only)
+    const productDemandPerTDP = new Map<string, number>();
     for (const product of products) {
-      const totalUnits = salesHistory
-        .filter(h => h.productId === product.id)
-        .reduce((sum, h) => sum + h.units, 0);
-      productDemand.set(product.id, totalUnits);
+      const last12MonthsSales = salesHistory.filter(h => 
+        h.productId === product.id && h.year === 3
+      );
+      const totalUnits = last12MonthsSales.reduce((sum, h) => sum + h.units, 0);
+      const tdpCount = last12MonthsSales.length;
+      const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 0;
+      productDemandPerTDP.set(product.id, avgPerTDP);
     }
     const scarcityFactor = 0.93;
-    return calculateFallbackCapacities(productionLineConfigs, productDemand, scarcityFactor);
+    return calculateFallbackCapacities(productionLineConfigs, productDemandPerTDP, scarcityFactor);
   }
 }
 
@@ -501,65 +518,99 @@ Respond in this JSON format:
  * Build context summary for capacity calculation
  */
 function buildCapacityContext(
-  salesHistory: SalesHistory[],
   lineConfigs: ProductionLineConfig[],
   products: Product[],
-  productDemand: Map<string, number>,
-  targetTotalCapacity: number
+  productDemandPerTDP: Map<string, number>,
+  productToLines: Map<string, ProductionLineConfig[]>,
+  scarcityFactor: number
 ): string {
   const demandSummary = products.map(p => {
-    const demand = productDemand.get(p.id) || 0;
-    const avgMonthly = demand / 36; // 3 years of history
-    return `  ${p.name}: ${demand.toLocaleString()} total units (${avgMonthly.toFixed(0)}/month avg)`;
+    const avgPerTDP = productDemandPerTDP.get(p.id) || 0;
+    const targetTotalCapacity = avgPerTDP * scarcityFactor;
+    const linesCount = productToLines.get(p.id)?.length || 0;
+    return `  ${p.name}: Avg ${avgPerTDP.toFixed(0)} units/TDP → Target SUM capacity: ${targetTotalCapacity.toFixed(0)} units/TDP (across ${linesCount} lines)`;
   }).join('\n');
 
   const lineSummary = lineConfigs.map(lc => {
-    const flexLabel = lc.isFlexible ? ' [FLEXIBLE]' : ' [DEDICATED]';
+    const flexLabel = lc.isFlexible ? ' [FLEXIBLE - allocate less capacity]' : ' [DEDICATED - allocate more capacity]';
     const marketLabel = lc.isDeveloped ? ' [Developed]' : ' [Emerging]';
     return `  ${lc.factoryName} - ${lc.lineName}: ${lc.productNames.join(' + ')}${flexLabel}${marketLabel}`;
   }).join('\n');
 
   return `
-Historical Demand Analysis (3 years):
+Average Demand per TDP (Last 12 months):
 ${demandSummary}
-
-Total Historical Demand: ${Array.from(productDemand.values()).reduce((sum, d) => sum + d, 0).toLocaleString()} units
-Target Total Capacity: ${targetTotalCapacity.toLocaleString()} units (7% scarcity)
 
 Production Lines to Configure:
 ${lineSummary}
 
-IMPORTANT:
-- Sum of all line capacities * 3 TDPs * 12 rounds should be ~${targetTotalCapacity.toLocaleString()} units
-- Flexible lines should have 10-15% lower capacity than dedicated lines
-- Each line capacity should be 5,000-12,000 units/TDP
+CRITICAL CONSTRAINTS:
+- For each product, the SUM of capacities across ALL lines that can produce it MUST be 5-10% below avg demand/TDP
+- Dedicated lines should get LARGER share of total capacity
+- Flexible lines should get SMALLER share of total capacity
+- Round UP each capacity to nearest 100
+- Introduce slight variation between factories (some more efficient than others)
 `.trim();
 }
 
 /**
  * Fallback capacity calculation (deterministic)
+ * Distributes capacity across lines for each product ensuring sum is 5-10% below demand
  */
 function calculateFallbackCapacities(
   lineConfigs: ProductionLineConfig[],
-  productDemand: Map<string, number>,
+  productDemandPerTDP: Map<string, number>,
   scarcityFactor: number
 ): Map<string, number> {
   const capacityMap = new Map<string, number>();
   
+  // Group lines by product
+  const productToLines = new Map<string, ProductionLineConfig[]>();
   for (const config of lineConfigs) {
-    // Base capacity depends on market type
-    let baseCapacity = config.isDeveloped ? 7500 : 8500;
+    for (const productId of config.productIds) {
+      if (!productToLines.has(productId)) {
+        productToLines.set(productId, []);
+      }
+      productToLines.get(productId)!.push(config);
+    }
+  }
+  
+  // Calculate capacity for each line
+  const processedLines = new Set<string>();
+  
+  for (const [productId, lines] of productToLines.entries()) {
+    const avgDemandPerTDP = productDemandPerTDP.get(productId) || 0;
+    const targetTotalCapacity = avgDemandPerTDP * scarcityFactor;
     
-    // Reduce capacity for flexible (multi-product) lines
-    if (config.isFlexible) {
-      baseCapacity *= 0.88; // 12% reduction for flexibility
+    // Count dedicated vs flexible lines
+    const dedicatedLines = lines.filter(l => !l.isFlexible);
+    const flexibleLines = lines.filter(l => l.isFlexible);
+    
+    // Allocate 70% to dedicated, 30% to flexible
+    const dedicatedShare = targetTotalCapacity * 0.7;
+    const flexibleShare = targetTotalCapacity * 0.3;
+    
+    // Distribute among dedicated lines
+    for (const line of dedicatedLines) {
+      const lineKey = `${line.factoryName}-${line.lineName}`;
+      if (processedLines.has(lineKey)) continue;
+      
+      const capacityPerLine = dedicatedShare / Math.max(dedicatedLines.length, 1);
+      const rounded = Math.ceil(capacityPerLine / 100) * 100; // Round UP to nearest 100
+      capacityMap.set(lineKey, rounded);
+      processedLines.add(lineKey);
     }
     
-    // Apply scarcity factor
-    baseCapacity *= scarcityFactor;
-    
-    const key = `${config.factoryName}-${config.lineName}`;
-    capacityMap.set(key, Math.round(baseCapacity));
+    // Distribute among flexible lines
+    for (const line of flexibleLines) {
+      const lineKey = `${line.factoryName}-${line.lineName}`;
+      if (processedLines.has(lineKey)) continue;
+      
+      const capacityPerLine = flexibleShare / Math.max(flexibleLines.length, 1);
+      const rounded = Math.ceil(capacityPerLine / 100) * 100; // Round UP to nearest 100
+      capacityMap.set(lineKey, rounded);
+      processedLines.add(lineKey);
+    }
   }
   
   console.log('[Capacity Fallback] Using deterministic capacity calculation');

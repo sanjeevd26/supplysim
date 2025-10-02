@@ -28,6 +28,8 @@ Preferred communication style: Simple, everyday language.
 **Business Logic**:
 - **Round Progression System**: Orchestrates round advancement, handles idempotency, and invokes AI for AI teams.
 - **Gemini-Enhanced AI Engine**: Hybrid algorithmic + AI approach for strategic decision-making. A base layer generates foundational decisions (forecasting, pricing, distribution) using historical sales data and algorithms. An AI enhancement layer (using Gemini 2.5 Flash) refines these decisions with strategic reasoning based on game context, enforcing bounded adjustments (±15% multiplier) and graceful fallbacks.
+- **AI-Powered Capacity Determination**: Uses Gemini 2.5 Flash to calculate demand-driven production capacities at game setup. Analyzes last 12 months of historical sales to set capacity targets 5-10% below average demand per TDP. Allocates larger capacity shares to dedicated production lines and smaller shares to flexible multi-product lines. All capacities rounded up to nearest 100 for clean numbers.
+- **Production Simulation Engine**: Percentage-based priority allocation system. Plans sorted by priority (lower = higher), capacity treated as 100%, each plan consumes (Quantity/Capacity)×100%. Plans fulfilled only if they don't exceed remaining capacity; plans exceeding threshold produce zero units. 3% changeover penalty applied when multiple unique products produced on same line/TDP.
 - **Simulation Engine**: Calculates round results based on team decisions and economic models, using history-based demand generation (actual sales data with team multipliers and random variations), product-specific volatility patterns, price elasticity, promotion effectiveness, and cost/revenue computations. Demand generation applies volatility as random variance around base demand: demand × (1 ± volatility), where volatility is picked randomly within product/region-specific ranges.
 **WebSocket Architecture**: Connection pooling, broadcast messaging, auto-reconnection, and specific message types for game updates.
 **Deterministic Name Generation**: Unique, realistic names for game entities (regions, locations, products) are generated deterministically using a seeded PRNG, ensuring reproducibility and context-aware naming.
@@ -35,9 +37,9 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage
 
 **Storage**: PostgreSQL (Neon serverless) with Drizzle ORM.
-**Schema Design**: Core tables for users, games, teams, participants, and decisions (forecasts, pricing, distribution). Extensive supply chain configuration tables (regions, categories, products, locations, production lines, routes) and detailed sales history (TDP-level).
+**Schema Design**: Core tables for users, games, teams, participants, and decisions (forecasts, pricing, distribution, production decisions). Extensive supply chain configuration tables (regions, categories, products, locations, production lines, routes) and detailed sales history (TDP-level). Production tracking tables (production_decisions, factory_inventory) for capacity-constrained manufacturing with 1 TDP lead time.
 **Key Design Patterns**: UUID primary keys, upsert operations for decisions, timestamp tracking, Zod validation, enum-based status.
-**Supply Chain Seeding**: Automatic generation of a comprehensive supply chain network (2 regions, 2 categories, 6 products, 15 locations, 21 production lines) with 3 years of realistic historical sales data upon game creation.
+**Supply Chain Seeding**: Automatic generation of a comprehensive supply chain network (2 regions, 2 categories, 6 products, 15 locations, 21 production lines) with 3 years of realistic historical sales data and AI-calculated production capacities upon game creation.
 **Network Diagram Visualization**: Frontend component for visualizing the supply chain network by category and region, showing factories, hubs, and depots with color-coded elements and directional flow.
 
 ### Authentication and Authorization
