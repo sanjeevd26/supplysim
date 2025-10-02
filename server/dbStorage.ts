@@ -14,9 +14,12 @@ import {
   type ProductionLine, type InsertProductionLine,
   type Route, type InsertRoute,
   type SalesHistory, type InsertSalesHistory,
+  type ProductionDecision, type InsertProductionDecision,
+  type FactoryInventory, type InsertFactoryInventory,
+  type LocationInventory, type InsertLocationInventory,
   users, games, teams, participants, forecasts, pricing, distribution,
   roundResults, regions, categories, products, locations, productionLines,
-  routes, salesHistory
+  routes, salesHistory, productionDecisions, factoryInventory, locationInventory
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -433,6 +436,102 @@ export class DbStorage implements IStorage {
   async deleteSalesHistory(id: string): Promise<boolean> {
     const result = await db.delete(salesHistory).where(eq(salesHistory.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Production Decisions
+  async upsertProductionDecision(decision: InsertProductionDecision): Promise<ProductionDecision> {
+    const existing = await db.query.productionDecisions.findFirst({
+      where: and(
+        eq(productionDecisions.teamId, decision.teamId),
+        eq(productionDecisions.round, decision.round),
+        eq(productionDecisions.tdp, decision.tdp),
+        eq(productionDecisions.productionLineId, decision.productionLineId),
+        eq(productionDecisions.productId, decision.productId)
+      ),
+    });
+
+    if (existing) {
+      const [updated] = await db
+        .update(productionDecisions)
+        .set(decision)
+        .where(eq(productionDecisions.id, existing.id))
+        .returning();
+      return updated;
+    }
+
+    const [created] = await db.insert(productionDecisions).values(decision).returning();
+    return created;
+  }
+
+  async getProductionDecisionsByTeamAndRound(teamId: string, round: number): Promise<ProductionDecision[]> {
+    return await db.query.productionDecisions.findMany({
+      where: and(
+        eq(productionDecisions.teamId, teamId),
+        eq(productionDecisions.round, round)
+      ),
+    });
+  }
+
+  async getProductionDecisionsByGameAndRound(gameId: string, round: number): Promise<ProductionDecision[]> {
+    return await db.query.productionDecisions.findMany({
+      where: and(
+        eq(productionDecisions.gameId, gameId),
+        eq(productionDecisions.round, round)
+      ),
+    });
+  }
+
+  // Factory Inventory
+  async createFactoryInventory(inventory: InsertFactoryInventory): Promise<FactoryInventory> {
+    const [created] = await db.insert(factoryInventory).values(inventory).returning();
+    return created;
+  }
+
+  async getFactoryInventoryByTeamAndRound(teamId: string, round: number, tdp: number): Promise<FactoryInventory[]> {
+    return await db.query.factoryInventory.findMany({
+      where: and(
+        eq(factoryInventory.teamId, teamId),
+        eq(factoryInventory.round, round),
+        eq(factoryInventory.tdp, tdp)
+      ),
+    });
+  }
+
+  async getFactoryInventoryByGame(gameId: string): Promise<FactoryInventory[]> {
+    return await db.query.factoryInventory.findMany({
+      where: eq(factoryInventory.gameId, gameId),
+    });
+  }
+
+  // Location Inventory
+  async createLocationInventory(inventory: InsertLocationInventory): Promise<LocationInventory> {
+    const [created] = await db.insert(locationInventory).values(inventory).returning();
+    return created;
+  }
+
+  async getLocationInventoryByTeamAndRound(teamId: string, round: number, tdp: number): Promise<LocationInventory[]> {
+    return await db.query.locationInventory.findMany({
+      where: and(
+        eq(locationInventory.teamId, teamId),
+        eq(locationInventory.round, round),
+        eq(locationInventory.tdp, tdp)
+      ),
+    });
+  }
+
+  async getLocationInventoryByGame(gameId: string): Promise<LocationInventory[]> {
+    return await db.query.locationInventory.findMany({
+      where: eq(locationInventory.gameId, gameId),
+    });
+  }
+
+  async updateLocationInventory(id: string, updates: Partial<LocationInventory>): Promise<LocationInventory | undefined> {
+    const [updated] = await db
+      .update(locationInventory)
+      .set(updates)
+      .where(eq(locationInventory.id, id))
+      .returning();
+    return updated;
   }
 
   async seedSupplyChainForGame(gameId: string): Promise<void> {

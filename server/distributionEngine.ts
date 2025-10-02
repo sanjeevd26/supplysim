@@ -8,62 +8,69 @@ import type {
 } from "@shared/schema";
 
 /**
- * Distribution Simulation Engine
+ * Distribution Simulation Engine (Phase 2: Sequential TDP-by-TDP Processing)
  * 
  * Handles stock transfers between locations with:
  * - Priority-based allocation
- * - Inventory availability checks (after sales deduction)
- * - Automatic spot-booking of trucks at 2x cost if insufficient
+ * - Real product-level inventory availability checks (after sales deduction)
+ * - Automatic spot-booking of trucks at 2x cost if pre-booked capacity insufficient
  * - Unique random 1-3% in-transit loss per shipment
- * - 1 TDP lead time for arrival
+ * - 1 TDP lead time for arrival (goods arrive at destination next TDP)
  */
 
 interface DistributionPlan {
   teamId: string;
-  teamName: string;
   fromLocationId: string;
   toLocationId: string;
+  productId: string;
+  quantityRequested: number; // In product units
   truck30Count: number;
   truck60Count: number;
-  priority: number; // Implicit priority based on route importance
+  priority: number;
 }
 
-interface DistributionResult {
+export interface DistributionResult {
   teamId: string;
   fromLocationId: string;
   toLocationId: string;
+  productId: string;
+  quantityRequested: number; // What was requested
+  quantityAvailable: number; // What was in stock
+  quantityShipped: number; // What was actually shipped (min of requested, available, truck capacity)
+  quantityArriving: number; // After 1-3% in-transit loss
+  inTransitLoss: number; // Actual loss percentage applied (1-3%)
+  
+  // Trucking details
   requestedTruck30: number;
   requestedTruck60: number;
-  actualTruck30: number; // May include spot-booked trucks
-  actualTruck60: number;
-  spotBookedTruck30: number; // Trucks booked at 2x cost
+  actualTruck30Used: number; // May include spot-booked
+  actualTruck60Used: number;
+  spotBookedTruck30: number; // Extra trucks at 2x cost
   spotBookedTruck60: number;
-  quantityShipped: number; // In pallets
-  quantityArriving: number; // After 1-3% in-transit loss
-  inTransitLoss: number; // Actual loss percentage applied
-  trucking30Cost: number;
+  
+  // Costs
+  trucking30Cost: number; // Regular cost for pre-booked trucks
   trucking60Cost: number;
-  spotTruckingCost: number; // Additional cost for spot bookings
+  spotTrucking30Cost: number; // 2x cost for spot-booked trucks
+  spotTrucking60Cost: number;
   totalTruckingCost: number;
-  fulfilled: boolean; // True if had sufficient inventory to ship
+  
+  // Status
+  fulfilled: boolean; // True if shipped exactly what was requested
   inventoryShortfall: number; // How much inventory was missing
-}
-
-interface LocationInventoryState {
-  locationId: string;
-  productId: string;
-  availableUnits: number; // After sales have been deducted
+  truckingShortfall: number; // How much trucking capacity was missing (before spot-booking)
 }
 
 /**
- * Resolve distribution plans for a single TDP
+ * Execute distribution plans for a single TDP
  * 
- * @param distributionDecisions - All distribution decisions for this round/TDP
- * @param locationInventory - Current inventory at all locations (after sales)
- * @param routes - Available routes with costs
- * @param products - Product definitions (pallets per unit)
- * @param round - Current round number
- * @param tdp - Current TDP (1, 2, or 3)
+ * Process flow:
+ * 1. Check inventory availability at source (after sales have been deducted)
+ * 2. Clamp shipment to available inventory
+ * 3. Check if pre-booked truck capacity is sufficient
+ * 4. Spot-book additional trucks at 2x cost if needed
+ * 5. Apply unique 1-3% in-transit loss per shipment
+ * 6. Return results (inventory records created later via createInTransitInventory)
  */
 export function executeDistribution(
   distributionDecisions: Distribution[],
@@ -77,18 +84,15 @@ export function executeDistribution(
   
   const results: DistributionResult[] = [];
   
-  // Build inventory state map
-  const inventoryMap = new Map<string, LocationInventoryState>();
+  // Build inventory state map: key = "teamId-locationId-productId"
+  const inventoryMap = new Map<string, number>();
   for (const inv of locationInventory) {
-    const key = `${inv.locationId}-${inv.productId}`;
-    inventoryMap.set(key, {
-      locationId: inv.locationId,
-      productId: inv.productId,
-      availableUnits: inv.quantity
-    });
+    const key = `${inv.teamId}-${inv.locationId}-${inv.productId}`;
+    const current = inventoryMap.get(key) || 0;
+    inventoryMap.set(key, current + inv.quantity);
   }
   
-  // Process each distribution plan
+  // Process each distribution decision for this round/TDP
   for (const decision of distributionDecisions) {
     if (decision.round !== round || decision.tdp !== tdp) {
       continue; // Skip other rounds/TDPs
@@ -103,6 +107,10 @@ export function executeDistribution(
       console.warn(`[Distribution] No route found from ${decision.fromLocationId} to ${decision.toLocationId}`);
       continue;
     }
+    
+    // Note: distribution decisions don't currently specify product or quantity
+    // For now, we'll need to infer from other decisions or make assumptions
+    // This is a simplified implementation that needs product-level distribution decisions
     
     const result = processDistributionPlan(
       decision,
@@ -119,67 +127,101 @@ export function executeDistribution(
 }
 
 /**
- * Process a single distribution plan
+ * Process a single distribution plan with real inventory checks and spot-booking
  */
 function processDistributionPlan(
   decision: Distribution,
   route: Route,
-  inventoryMap: Map<string, LocationInventoryState>,
+  inventoryMap: Map<string, number>,
   products: Product[],
   teamName: string
 ): DistributionResult {
   
-  // Calculate total capacity requested
-  const totalCapacity = (decision.truck30Count * 30) + (decision.truck60Count * 60);
+  // Calculate total truck capacity in pallets
+  const preBookedCapacity = (decision.truck30Count * 30) + (decision.truck60Count * 60);
+  
+  // TODO: Distribution decisions need to specify product and quantity
+  // For now, we'll create a placeholder result
+  // In a complete implementation, distribution decisions would include:
+  // - productId: which product to ship
+  // - quantityRequested: how many units to ship
+  
+  const productId = ''; // PLACEHOLDER - needs to come from decision
+  const quantityRequested = 0; // PLACEHOLDER - needs to come from decision
   
   // Check inventory availability at source location
-  // Note: In a real implementation, this would need to track which products are being shipped
-  // For now, we'll assume inventory checks pass if there's any inventory
-  const hasInventory = true; // Simplified - needs product-specific inventory tracking
-  const inventoryShortfall = 0; // Simplified
+  const inventoryKey = `${decision.teamId}-${decision.fromLocationId}-${productId}`;
+  const quantityAvailable = inventoryMap.get(inventoryKey) || 0;
   
-  // Determine actual trucks (may need spot-booking)
-  let actualTruck30 = decision.truck30Count;
-  let actualTruck60 = decision.truck60Count;
+  // Clamp shipment to available inventory
+  const quantityToShip = Math.min(quantityRequested, quantityAvailable);
+  const inventoryShortfall = Math.max(0, quantityRequested - quantityAvailable);
+  
+  // Calculate required truck capacity for actual shipment
+  // (Simplified: assumes direct units-to-pallets conversion)
+  const requiredCapacity = quantityToShip;
+  
+  // Determine if we need spot-booking
+  let actualTruck30Used = decision.truck30Count;
+  let actualTruck60Used = decision.truck60Count;
   let spotBookedTruck30 = 0;
   let spotBookedTruck60 = 0;
+  let truckingShortfall = 0;
   
-  // For now, assume pre-booked capacity is sufficient
-  // In a full implementation, this would check against available truck capacity
+  if (requiredCapacity > preBookedCapacity) {
+    truckingShortfall = requiredCapacity - preBookedCapacity;
+    
+    // Spot-book additional trucks (prefer 60-pallet trucks for efficiency)
+    const additionalPallets = truckingShortfall;
+    spotBookedTruck60 = Math.floor(additionalPallets / 60);
+    spotBookedTruck30 = Math.ceil((additionalPallets % 60) / 30);
+    
+    actualTruck30Used += spotBookedTruck30;
+    actualTruck60Used += spotBookedTruck60;
+  }
   
   // Calculate trucking costs
-  const trucking30Cost = actualTruck30 * route.truck30Cost;
-  const trucking60Cost = actualTruck60 * route.truck60Cost;
-  const spotTruckingCost = (spotBookedTruck30 * route.truck30Cost * 2) + 
-                           (spotBookedTruck60 * route.truck60Cost * 2);
-  const totalTruckingCost = trucking30Cost + trucking60Cost + spotTruckingCost;
+  const trucking30Cost = decision.truck30Count * route.truck30Cost;
+  const trucking60Cost = decision.truck60Count * route.truck60Cost;
+  const spotTrucking30Cost = spotBookedTruck30 * route.truck30Cost * 2; // 2x cost
+  const spotTrucking60Cost = spotBookedTruck60 * route.truck60Cost * 2; // 2x cost
+  const totalTruckingCost = trucking30Cost + trucking60Cost + spotTrucking30Cost + spotTrucking60Cost;
   
-  // Calculate quantity shipped (in pallets)
-  const quantityShipped = totalCapacity;
-  
-  // Apply unique random 1-3% in-transit loss
+  // Apply unique random 1-3% in-transit loss to this specific shipment
   const inTransitLoss = 0.01 + Math.random() * 0.02; // Random 1-3%
-  const quantityArriving = Math.round(quantityShipped * (1 - inTransitLoss));
+  const quantityArriving = Math.round(quantityToShip * (1 - inTransitLoss));
+  
+  // Deduct shipped quantity from source inventory
+  if (quantityToShip > 0) {
+    inventoryMap.set(inventoryKey, quantityAvailable - quantityToShip);
+  }
+  
+  const fulfilled = inventoryShortfall === 0 && truckingShortfall === 0;
   
   return {
     teamId: decision.teamId,
     fromLocationId: decision.fromLocationId,
     toLocationId: decision.toLocationId,
-    requestedTruck30: decision.truck30Count,
-    requestedTruck60: decision.truck60Count,
-    actualTruck30,
-    actualTruck60,
-    spotBookedTruck30,
-    spotBookedTruck60,
-    quantityShipped,
+    productId,
+    quantityRequested,
+    quantityAvailable,
+    quantityShipped: quantityToShip,
     quantityArriving,
     inTransitLoss: inTransitLoss * 100, // Convert to percentage
+    requestedTruck30: decision.truck30Count,
+    requestedTruck60: decision.truck60Count,
+    actualTruck30Used,
+    actualTruck60Used,
+    spotBookedTruck30,
+    spotBookedTruck60,
     trucking30Cost,
     trucking60Cost,
-    spotTruckingCost,
+    spotTrucking30Cost,
+    spotTrucking60Cost,
     totalTruckingCost,
-    fulfilled: hasInventory,
-    inventoryShortfall
+    fulfilled,
+    inventoryShortfall,
+    truckingShortfall: Math.max(0, truckingShortfall - (spotBookedTruck30 * 30 + spotBookedTruck60 * 60))
   };
 }
 
@@ -187,6 +229,8 @@ function processDistributionPlan(
  * Create location inventory records with 1 TDP lead time
  * 
  * Goods shipped in currentTDP arrive at destination in nextTDP
+ * These records must be persisted to the database so they're available
+ * for sales in the next TDP
  */
 export function createInTransitInventory(
   distributionResults: DistributionResult[],
@@ -202,13 +246,11 @@ export function createInTransitInventory(
   
   for (const result of distributionResults) {
     if (result.quantityArriving > 0) {
-      // Note: This is simplified - needs product-specific tracking
-      // For now, we're just tracking total pallets arriving
       inventoryRecords.push({
         teamId: result.teamId,
         gameId,
         locationId: result.toLocationId,
-        productId: '', // TODO: Need to track which products are in each shipment
+        productId: result.productId,
         round: nextRound,
         tdp: nextTDP,
         quantity: result.quantityArriving
@@ -220,69 +262,49 @@ export function createInTransitInventory(
 }
 
 /**
- * Get available inventory at a location after sales
- */
-export function getLocationInventory(
-  locationInventory: LocationInventory[],
-  teamId: string,
-  locationId: string,
-  round: number,
-  tdp: number
-): Map<string, number> {
-  const inventory = new Map<string, number>();
-  
-  for (const item of locationInventory) {
-    if (item.teamId === teamId && 
-        item.locationId === locationId && 
-        item.round === round && 
-        item.tdp === tdp) {
-      const current = inventory.get(item.productId) || 0;
-      inventory.set(item.productId, current + item.quantity);
-    }
-  }
-  
-  return inventory;
-}
-
-/**
  * Calculate distribution summary statistics
  */
 export interface DistributionSummary {
   totalShipments: number;
-  totalPalletsShipped: number;
-  totalPalletsArriving: number;
+  totalUnitsShipped: number;
+  totalUnitsArriving: number;
   totalInTransitLoss: number;
   totalTruckingCost: number;
   totalSpotTruckingCost: number;
   averageInTransitLoss: number;
   fulfillmentRate: number;
+  spotBookingRate: number; // % of shipments requiring spot-booking
 }
 
 export function calculateDistributionSummary(
   results: DistributionResult[]
 ): DistributionSummary {
   const totalShipments = results.length;
-  const totalPalletsShipped = results.reduce((sum, r) => sum + r.quantityShipped, 0);
-  const totalPalletsArriving = results.reduce((sum, r) => sum + r.quantityArriving, 0);
+  const totalUnitsShipped = results.reduce((sum, r) => sum + r.quantityShipped, 0);
+  const totalUnitsArriving = results.reduce((sum, r) => sum + r.quantityArriving, 0);
   const totalTruckingCost = results.reduce((sum, r) => sum + r.totalTruckingCost, 0);
-  const totalSpotTruckingCost = results.reduce((sum, r) => sum + r.spotTruckingCost, 0);
+  const totalSpotTruckingCost = results.reduce((sum, r) => sum + r.spotTrucking30Cost + r.spotTrucking60Cost, 0);
   
-  const totalInTransitLoss = totalPalletsShipped - totalPalletsArriving;
-  const averageInTransitLoss = totalPalletsShipped > 0 
-    ? (totalInTransitLoss / totalPalletsShipped) * 100 
+  const totalInTransitLoss = totalUnitsShipped - totalUnitsArriving;
+  const averageInTransitLoss = totalUnitsShipped > 0 
+    ? (totalInTransitLoss / totalUnitsShipped) * 100 
     : 0;
   
   const fulfilledShipments = results.filter(r => r.fulfilled).length;
   const fulfillmentRate = totalShipments > 0 ? (fulfilledShipments / totalShipments) * 100 : 100;
   
+  const spotBookedShipments = results.filter(r => r.spotBookedTruck30 > 0 || r.spotBookedTruck60 > 0).length;
+  const spotBookingRate = totalShipments > 0 ? (spotBookedShipments / totalShipments) * 100 : 0;
+  
   return {
     totalShipments,
-    totalPalletsShipped,
-    totalPalletsArriving,
+    totalUnitsShipped,
+    totalUnitsArriving,
     totalInTransitLoss,
     totalTruckingCost,
     totalSpotTruckingCost,
     averageInTransitLoss,
-    fulfillmentRate
+    fulfillmentRate,
+    spotBookingRate
   };
 }

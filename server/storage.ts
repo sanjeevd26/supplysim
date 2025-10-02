@@ -15,7 +15,8 @@ import {
   type Route, type InsertRoute,
   type SalesHistory, type InsertSalesHistory,
   type ProductionDecision, type InsertProductionDecision,
-  type FactoryInventory, type InsertFactoryInventory
+  type FactoryInventory, type InsertFactoryInventory,
+  type LocationInventory, type InsertLocationInventory
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import session from "express-session";
@@ -111,6 +112,12 @@ export interface IStorage {
   createFactoryInventory(inventory: InsertFactoryInventory): Promise<FactoryInventory>;
   getFactoryInventoryByTeamAndRound(teamId: string, round: number, tdp: number): Promise<FactoryInventory[]>;
   getFactoryInventoryByGame(gameId: string): Promise<FactoryInventory[]>;
+
+  // Location Inventory (Hubs and Depots)
+  createLocationInventory(inventory: InsertLocationInventory): Promise<LocationInventory>;
+  getLocationInventoryByTeamAndRound(teamId: string, round: number, tdp: number): Promise<LocationInventory[]>;
+  getLocationInventoryByGame(gameId: string): Promise<LocationInventory[]>;
+  updateLocationInventory(id: string, updates: Partial<LocationInventory>): Promise<LocationInventory | undefined>;
 
   // Delete operations for supply chain entities
   deleteRegion(id: string): Promise<boolean>;
