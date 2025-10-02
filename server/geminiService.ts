@@ -478,7 +478,7 @@ Respond in this JSON format:
 
     if (!rawJson) {
       console.warn('[Capacity AI] Empty response, using fallback');
-      return calculateFallbackCapacities(productionLineConfigs, productDemand, scarcityFactor);
+      return calculateFallbackCapacities(productionLineConfigs, productDemandPerTDP, scarcityFactor);
     }
 
     const parsed = parseGeminiJSON(rawJson);
