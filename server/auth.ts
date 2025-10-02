@@ -103,6 +103,54 @@ export function setupAuth(app: Express) {
     const { password, ...userWithoutPassword } = req.user!;
     res.json(userWithoutPassword);
   });
+
+  // Public registration endpoint
+  app.post("/api/register", async (req, res) => {
+    try {
+      const { username, email, password } = req.body;
+
+      // Basic validation
+      if (!username || !email || !password) {
+        return res.status(400).json({ error: "Username, email, and password are required" });
+      }
+
+      if (password.length < 6) {
+        return res.status(400).json({ error: "Password must be at least 6 characters" });
+      }
+
+      // Check if username or email already exists
+      const existingUsername = await storage.getUserByUsername(username);
+      if (existingUsername) {
+        return res.status(400).json({ error: "Username already exists" });
+      }
+
+      const existingEmail = await storage.getUserByEmail(email);
+      if (existingEmail) {
+        return res.status(400).json({ error: "Email already exists" });
+      }
+
+      // Hash password and create user
+      const hashedPassword = await hashPassword(password);
+      const user = await storage.createUser({
+        username,
+        email,
+        password: hashedPassword,
+        role: 'player', // New registrations are always players
+      });
+
+      // Auto-login the new user
+      req.login(user, (err) => {
+        if (err) {
+          return res.status(500).json({ error: "Registration successful but login failed" });
+        }
+        // Don't send password to client
+        const { password, ...userWithoutPassword } = user;
+        res.status(201).json(userWithoutPassword);
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Registration failed" });
+    }
+  });
 }
 
 // Middleware to require authentication
