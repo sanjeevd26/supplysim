@@ -528,5 +528,5 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     }
   }
 
-  console.log(`\n======= ROUND ${currentRound} COMPLETE (TDP-BY-TDP PROTOTYPE) =======\n`);
+  console.log(`\n======= ROUND ${currentRound} COMPLETE (1 MONTH = 3 TDPs PROCESSED) =======\n`);
 }
