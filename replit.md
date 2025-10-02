@@ -68,15 +68,28 @@ Preferred communication style: Simple, everyday language.
 
 ### Authentication and Authorization
 
-**System**: Session-based authentication using Passport.js with LocalStrategy.
+**System**: Dual authentication system supporting both individual user accounts and team-based shared credentials.
 **Security**: scrypt password hashing, httpOnly/secure cookies, server-side session storage.
 **User Roles**: Admin (full access) and Player (limited to assigned games/teams).
 **Access Control**: Protected API routes and frontend components using middleware and role checking; data filtering ensures players only see relevant game data.
-**User Management**: 
-- Admin user creation via POST /api/users (requires admin authentication)
-- Public player self-registration via POST /api/register (no authentication required)
-- Auto-login after successful registration
-**Default Credentials**: Admin user seeded on startup (`d.sanjeev@gmail.com`, username `admin`, password `admin123`).
+
+**Authentication Methods**:
+1. **User Authentication** (Individual Accounts):
+   - Admin user creation via POST /api/users (requires admin authentication)
+   - Public player self-registration via POST /api/register (no authentication required)
+   - Auto-login after successful registration
+   - Password management via POST /api/change-password
+
+2. **Team Authentication** (Multiplayer Shared Credentials):
+   - Team-based login via POST /api/team-login (gameId, teamName, password)
+   - Supports concurrent sessions - multiple players can login with same team credentials simultaneously
+   - Auto-generated team passwords during game creation (format: teamName + last 4 digits of game ID)
+   - Team password management via POST /api/change-team-password
+   - Enables true multiplayer collaboration where team members can work from different machines
+
+**Default Credentials**: 
+- Admin user seeded on startup (`d.sanjeev@gmail.com`, username `admin`, password `admin123`)
+- Team passwords auto-generated during game setup (displayed to admin for distribution to team members)
 
 ## External Dependencies
 
