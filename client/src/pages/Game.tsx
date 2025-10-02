@@ -7,7 +7,7 @@ import { ArrowLeft, BarChart3 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
-import type { Game, Team } from "@shared/schema";
+import type { Game, Team, User } from "@shared/schema";
 
 export default function Game() {
   const [, navigate] = useLocation();
@@ -26,6 +26,10 @@ export default function Game() {
     enabled: !!gameId,
   });
 
+  const { data: user } = useQuery<User>({
+    queryKey: ['/api/user'],
+  });
+
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ['/api/games', gameId, 'teams'],
     queryFn: async () => {
@@ -35,7 +39,18 @@ export default function Game() {
     enabled: !!gameId,
   });
 
-  const myTeam = teams.find(t => t.id === myTeamId);
+  const { data: participants = [] } = useQuery<any[]>({
+    queryKey: ['/api/games', gameId, 'participants'],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/games/${gameId}/participants`);
+      return await res.json();
+    },
+    enabled: !!gameId,
+  });
+
+  const myParticipant = participants.find(p => p.userId === user?.id);
+  const actualTeamId = myParticipant?.teamId || myTeamId;
+  const myTeam = teams.find(t => t.id === actualTeamId);
 
   const createTeamMutation = useMutation({
     mutationFn: async () => {
@@ -83,15 +98,17 @@ export default function Game() {
   }, [ws, gameId, toast]);
 
   useEffect(() => {
-    if (gameId && !myTeamId && teams.length > 0) {
-      const humanTeam = teams.find(t => !t.isAI);
-      if (!humanTeam) {
-        createTeamMutation.mutate();
-      } else {
-        setMyTeamId(humanTeam.id);
+    if (!gameId || !user) return;
+    
+    if (myParticipant?.teamId) {
+      // User has a participant record - always sync to that team
+      if (myTeamId !== myParticipant.teamId) {
+        setMyTeamId(myParticipant.teamId);
       }
     }
-  }, [gameId, myTeamId, teams, createTeamMutation]);
+    // Note: No fallback logic - if user has no participant, actualTeamId stays null
+    // and the loading screen shows. This prevents cross-player data leakage.
+  }, [gameId, user, myParticipant, myTeamId]);
 
   if (!gameId) {
     return (
@@ -101,7 +118,7 @@ export default function Game() {
     );
   }
 
-  if (gameLoading || !game || !myTeamId) {
+  if (gameLoading || !game || !actualTeamId) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p className="text-muted-foreground">Loading...</p>

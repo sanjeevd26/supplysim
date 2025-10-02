@@ -5,12 +5,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, BarChart3, Building2 } from "lucide-react";
 import { MarketView } from "@/components/MarketView";
 import { CompanyView } from "@/components/CompanyView";
-import type { Game, Team } from "@shared/schema";
+import type { Game, Team, User } from "@shared/schema";
 
 export default function RoundResults() {
   const params = useParams();
   const gameId = params.gameId;
   const round = params.round ? parseInt(params.round) : 1;
+
+  const { data: user } = useQuery<User>({
+    queryKey: ['/api/user'],
+  });
 
   const { data: game } = useQuery<Game>({
     queryKey: [`/api/games/${gameId}`],
@@ -19,6 +23,18 @@ export default function RoundResults() {
 
   const { data: teams } = useQuery<Team[]>({
     queryKey: [`/api/games/${gameId}/teams`],
+    enabled: !!gameId,
+  });
+
+  const { data: participants = [] } = useQuery<any[]>({
+    queryKey: [`/api/games/${gameId}/participants`],
+    queryFn: async () => {
+      const res = await fetch(`/api/games/${gameId}/participants`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch participants');
+      return res.json();
+    },
     enabled: !!gameId,
   });
 
@@ -32,8 +48,10 @@ export default function RoundResults() {
     enabled: !!gameId && round > 0,
   });
 
-  const myTeam = teams?.find(t => !t.isAI);
-  const myTeamResult = analytics?.teamResults?.find((r: any) => r.teamId === myTeam?.id);
+  const myParticipant = participants.find(p => p.userId === user?.id);
+  const myTeamId = myParticipant?.teamId;
+  const myTeam = teams?.find(t => t.id === myTeamId);
+  const myTeamResult = analytics?.teamResults?.find((r: any) => r.teamId === myTeamId);
 
   if (!gameId) {
     return (
