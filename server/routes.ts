@@ -22,7 +22,7 @@ import {
   type Team
 } from "@shared/schema";
 import { z } from "zod";
-import { advanceRound } from "./roundProgression";
+import { advanceRoundTDPbyTDP } from "./roundProgressionTDP";
 import { broadcastToGame, gameConnections, type WSMessage } from "./ws";
 import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
 
@@ -622,10 +622,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Round progression
 
-  // Advance to next round (process current round and move to next)
+  // Advance to next round (process current round month TDP-by-TDP and move to next)
   app.post('/api/games/:gameId/advance-round', async (req, res) => {
     try {
-      await advanceRound(req.params.gameId);
+      await advanceRoundTDPbyTDP(req.params.gameId);
       
       const game = await storage.getGame(req.params.gameId);
       res.json(game);

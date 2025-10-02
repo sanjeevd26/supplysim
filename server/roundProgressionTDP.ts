@@ -1,30 +1,28 @@
 /**
- * TDP-by-TDP Sequential Round Progression System (PROTOTYPE)
+ * TDP-by-TDP Sequential Round Progression System
  * 
- * This is a prototype implementation demonstrating the TDP-by-TDP sequential flow.
+ * Processes each round (1 month) as 3 sequential TDPs (Time Decision Periods).
  * 
  * ARCHITECTURE:
- * For each TDP (1, 2, 3):
+ * For each TDP (1, 2, 3) within the month:
  *   Phase 1 - Demand & Sales:
- *     - Generate demand for THIS TDP
- *     - Process sales at depots
- *     - Update depot inventory
+ *     - Generate demand for THIS TDP based on monthly demand ratios
+ *     - Process competitive sales at depots
+ *     - Update depot inventory with FIFO deduction
  *   
  *   Phase 2 - Production:
- *     - Execute production for THIS TDP
- *     - Create factory inventory for NEXT TDP
+ *     - Execute production for THIS TDP with capacity constraints
+ *     - Create factory inventory for NEXT TDP (1 TDP lead time)
  *   
  *   Phase 3 - Distribution:
- *     - Execute distribution for THIS TDP
- *     - Create shipments arriving NEXT TDP
+ *     - Execute distribution for THIS TDP with inventory checks
+ *     - Create shipments arriving NEXT TDP (1 TDP lead time)
+ *     - Handle spot-booking and in-transit losses
  * 
- * TODO - Full Implementation:
- * 1. Integrate competitive demand engine with per-TDP generation
- * 2. Wire demand engine with proper depot inventory loading
- * 3. Integrate distribution engine with shipment tracking
- * 4. Add comprehensive cost calculations
- * 5. Create detailed round results with all KPIs
- * 6. Add validation and error handling
+ * After all 3 TDPs complete:
+ *   - Aggregate metrics (revenue, costs, service levels)
+ *   - Calculate team KPIs and scores
+ *   - Advance to next round or complete game
  */
 
 import { storage } from "./storage";
@@ -49,9 +47,12 @@ import {
 } from "./productionEngine";
 
 /**
- * Advance game round using TDP-by-TDP sequential processing
+ * Advance game round (1 month) using TDP-by-TDP sequential processing
  * 
- * NOTE: This is a prototype. Full integration of all engines is TODO.
+ * Processes the current round month as 3 sequential TDPs, where each TDP
+ * represents approximately 1/3 of the month's business activity.
+ * All three phases (Demand, Production, Distribution) execute for each TDP
+ * before moving to the next TDP.
  */
 export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const game = await storage.getGame(gameId);
