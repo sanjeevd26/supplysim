@@ -80,10 +80,18 @@ function generateActualDemand(
 
   // Apply price elasticity effect if pricing is provided
   if (pricing) {
-    const avgHistoricalPrice = historicalRecord.revenue / historicalRecord.units;
-    const priceRatio = pricing.price / avgHistoricalPrice;
-    const priceEffect = Math.pow(priceRatio, PRICE_ELASTICITY);
-    demand *= priceEffect;
+    // Guard against zero units to avoid division by zero
+    if (historicalRecord.units > 0) {
+      const avgHistoricalPrice = historicalRecord.revenue / historicalRecord.units;
+      const priceRatio = pricing.price / avgHistoricalPrice;
+      const priceEffect = Math.pow(priceRatio, PRICE_ELASTICITY);
+      demand *= priceEffect;
+    } else {
+      // If no historical units, use BASE_PRICE as reference
+      const priceRatio = pricing.price / BASE_PRICE;
+      const priceEffect = Math.pow(priceRatio, PRICE_ELASTICITY);
+      demand *= priceEffect;
+    }
 
     // Promotion effect
     demand += pricing.promotionBudget * PROMOTION_EFFECTIVENESS;
