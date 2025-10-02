@@ -139,7 +139,7 @@ export default function Game() {
 
       <main className="container mx-auto px-4 py-6 max-w-6xl">
         {myTeam && (
-          <div className="grid grid-cols-5 gap-4 mb-6">
+          <div className="grid grid-cols-6 gap-4 mb-6">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
@@ -178,6 +178,14 @@ export default function Game() {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold" data-testid="text-kpi-days-on-hand">{(myTeam.daysOnHand || 0).toFixed(1)}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Market Share</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold" data-testid="text-kpi-market-share">{(myTeam.marketShare || 0).toFixed(1)}%</p>
               </CardContent>
             </Card>
           </div>

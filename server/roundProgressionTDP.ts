@@ -521,6 +521,17 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     productCostMap.set(product.id, product.unitCost);
   }
 
+  // First pass: Calculate total revenue across all teams for market share calculation
+  const teamRevenues = new Map<string, number>();
+  for (const team of teams) {
+    const teamSalesResults = allSalesResults.filter(r => r.teamId === team.id);
+    const revenue = teamSalesResults.reduce((sum, r) => sum + r.revenue, 0);
+    teamRevenues.set(team.id, revenue);
+  }
+  const totalRevenue = Array.from(teamRevenues.values()).reduce((sum, rev) => sum + rev, 0);
+  console.log(`[Round ${currentRound}] Total market revenue: $${totalRevenue.toFixed(2)}`);
+
+  // Second pass: Create round results with market share
   for (const team of teams) {
     // Filter results for this team
     const teamSalesResults = allSalesResults.filter(r => r.teamId === team.id);
@@ -668,6 +679,10 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     
     console.log(`[Round ${currentRound}] Team ${team.teamName} DOH: Avg Inventory Value=$${monthlyAverageInventoryValue.toFixed(2)}, COGS=$${cogs.toFixed(2)}, Days=${daysOnHand.toFixed(1)}`);
     
+    // Calculate market share
+    const marketShare = totalRevenue > 0 ? (revenue / totalRevenue) * 100 : 0;
+    console.log(`[Round ${currentRound}] Team ${team.teamName} Market Share: ${marketShare.toFixed(1)}% ($${revenue.toFixed(2)} / $${totalRevenue.toFixed(2)})`);
+    
     const roundResult = {
       gameId,
       teamId: team.id,
@@ -681,6 +696,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       grossProfit,
       grossMargin,
       daysOnHand,
+      marketShare,
       score
     };
 
@@ -695,6 +711,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       inventoryCost: (team.inventoryCost || 0) + inventoryCost,
       grossMargin,
       daysOnHand,
+      marketShare,
     });
     
     console.log(`[Round ${currentRound}] Team ${team.teamName}: Revenue $${revenue.toFixed(2)}, Service ${serviceLevel.toFixed(1)}%, Forecast Accuracy ${forecastAccuracy.toFixed(1)}%, Gross Profit $${grossProfit.toFixed(2)}`);
