@@ -59,7 +59,8 @@ export function allocateProduction(
   locations: Location[],
   round: number,
   tdp: number,
-  teamNames: Map<string, string>
+  teamNames: Map<string, string>,
+  lineToFactoryMap: Map<string, string> // Map production line ID to factory ID
 ): ProductionResult[] {
   
   const allResults: ProductionResult[] = [];
@@ -110,7 +111,7 @@ export function allocateProduction(
   }
   
   // Process each production slot
-  for (const slot of slotMap.values()) {
+  for (const slot of Array.from(slotMap.values())) {
     const slotResults = processProductionSlot(slot);
     allResults.push(...slotResults);
   }
@@ -135,8 +136,23 @@ function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
   const results: ProductionResult[] = [];
   
   for (const plan of slot.plans) {
-    const fulfilled = plan.quantity <= remainingCapacity;
-    const allocatedQuantity = fulfilled ? plan.quantity : 0;
+    if (remainingCapacity <= 0) {
+      // No capacity left - unfulfilled
+      results.push({
+        teamId: plan.teamId,
+        productionLineId: plan.productionLineId,
+        productId: plan.productId,
+        plannedQuantity: plan.quantity,
+        producedQuantity: 0,
+        priority: plan.priority,
+        fulfilled: false
+      });
+      continue;
+    }
+    
+    // Allocate up to remaining capacity (partial fulfillment allowed)
+    const allocatedQuantity = Math.min(plan.quantity, remainingCapacity);
+    const fulfilled = allocatedQuantity === plan.quantity;
     
     // Track which products are produced on this line (for changeover detection)
     if (allocatedQuantity > 0) {
@@ -153,9 +169,7 @@ function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
       fulfilled
     });
     
-    if (fulfilled) {
-      remainingCapacity -= plan.quantity;
-    }
+    remainingCapacity -= allocatedQuantity;
   }
   
   // Step 2.3: Apply efficiency losses
@@ -195,6 +209,7 @@ function applyEfficiencyLosses(
  */
 export function createFactoryInventoryRecords(
   productionResults: ProductionResult[],
+  lineToFactoryMap: Map<string, string>,
   gameId: string,
   round: number,
   currentTDP: number
@@ -207,10 +222,16 @@ export function createFactoryInventoryRecords(
   
   for (const result of productionResults) {
     if (result.producedQuantity > 0) {
+      const factoryId = lineToFactoryMap.get(result.productionLineId);
+      if (!factoryId) {
+        console.error(`[Production Engine] Factory ID not found for line ${result.productionLineId}`);
+        continue;
+      }
+      
       inventoryRecords.push({
         teamId: result.teamId,
         gameId,
-        factoryId: getFactoryIdFromLine(result.productionLineId),
+        factoryId,
         productId: result.productId,
         round: nextRound,
         tdp: nextTDP,
@@ -220,13 +241,6 @@ export function createFactoryInventoryRecords(
   }
   
   return inventoryRecords;
-}
-
-// Helper to extract factory ID from production line ID
-// In practice, this would query the database or use a map
-function getFactoryIdFromLine(lineId: string): string {
-  // Placeholder - in real implementation, look up from productionLines table
-  return lineId; // This needs to be properly implemented
 }
 
 /**
