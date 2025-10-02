@@ -118,11 +118,46 @@ export default function Game() {
   const startGameMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest('POST', `/api/games/${gameId}/start`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to start game');
+      }
       return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
       toast({ title: 'Game started!' });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: 'Failed to start game', 
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const processRoundMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/process-round`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to process round');
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'participants'] });
+      toast({ title: 'Round processed successfully!' });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: 'Failed to process round', 
+        description: error.message,
+        variant: 'destructive',
+      });
     },
   });
 
@@ -223,9 +258,22 @@ export default function Game() {
                 View Last Round Results
               </Button>
             )}
-            {game.status === 'waiting' && (
-              <Button onClick={() => startGameMutation.mutate()} data-testid="button-start-game">
-                Start Game
+            {game.status === 'waiting' && user?.role === 'admin' && (
+              <Button 
+                onClick={() => startGameMutation.mutate()} 
+                disabled={startGameMutation.isPending}
+                data-testid="button-start-game"
+              >
+                {startGameMutation.isPending ? 'Starting...' : 'Start Game'}
+              </Button>
+            )}
+            {game.status === 'in-progress' && user?.role === 'admin' && (
+              <Button 
+                onClick={() => processRoundMutation.mutate()}
+                disabled={processRoundMutation.isPending}
+                data-testid="button-process-round"
+              >
+                {processRoundMutation.isPending ? 'Processing...' : 'Process Round'}
               </Button>
             )}
           </div>
