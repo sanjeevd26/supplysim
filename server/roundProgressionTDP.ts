@@ -113,6 +113,71 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   // Track aggregated results for round summary
   const allProductionResults: ProductionResult[] = [];
   const allDistributionResults: DistributionResult[] = [];
+  const allSalesResults: SalesResult[] = [];
+
+  // ========== GENERATE MONTHLY DEMAND AND TDP RATIOS (ONCE FOR ALL TDPs) ==========
+  console.log('\n--- Generating Monthly Demand for Disaggregation ---\n');
+  
+  // Generate competitive market demand at MONTHLY level
+  const monthlyMarketDemands = await generateCompetitiveMarketDemands(
+    currentRound,
+    salesHistory,
+    teams.length,
+    regions,
+    products,
+    locations
+  );
+  
+  // Load pricing decisions for competitive allocation
+  const allPricingDecisions = [];
+  for (const team of teams) {
+    const pricing = await storage.getPricingByTeamAndRound(team.id, currentRound);
+    allPricingDecisions.push(...pricing);
+  }
+  
+  // Generate TDP ratios that sum to 100%
+  // TDP 1: 27-32%, TDP 2: 30-35%, TDP 3: 33-43%
+  const tdpRanges: Record<number, { min: number; max: number }> = {
+    1: { min: 0.27, max: 0.32 },
+    2: { min: 0.30, max: 0.35 },
+    3: { min: 0.33, max: 0.43 }
+  };
+  
+  // Generate initial ratios within ranges
+  const rawRatios: number[] = [
+    tdpRanges[1].min + Math.random() * (tdpRanges[1].max - tdpRanges[1].min),
+    tdpRanges[2].min + Math.random() * (tdpRanges[2].max - tdpRanges[2].min),
+    tdpRanges[3].min + Math.random() * (tdpRanges[3].max - tdpRanges[3].min)
+  ];
+  
+  // Normalize to sum to 1.0
+  const rawSum = rawRatios.reduce((sum, r) => sum + r, 0);
+  const normalizedRatios = rawRatios.map(r => r / rawSum);
+  
+  // Pre-calculate TDP allocations for each market demand to ensure conservation
+  const tdpAllocations = new Map<string, number[]>(); // key: marketDemand ID, value: [tdp1, tdp2, tdp3]
+  
+  for (const marketDemand of monthlyMarketDemands) {
+    const total = marketDemand.totalMarketDemand;
+    
+    // Calculate TDP demands using floor
+    const tdp1 = Math.floor(total * normalizedRatios[0]);
+    const tdp2 = Math.floor(total * normalizedRatios[1]);
+    const tdp3 = Math.floor(total * normalizedRatios[2]);
+    
+    // Distribute remainder to ensure sum equals total
+    const allocated = tdp1 + tdp2 + tdp3;
+    const remainder = total - allocated;
+    
+    const allocations = [tdp1, tdp2, tdp3];
+    // Add remainder units to TDP3 (or distribute round-robin)
+    allocations[2] += remainder;
+    
+    tdpAllocations.set(`${marketDemand.regionId}-${marketDemand.productId}`, allocations);
+  }
+  
+  console.log(`Generated ${monthlyMarketDemands.length} monthly market demands`);
+  console.log(`TDP Ratios: TDP1=${(normalizedRatios[0] * 100).toFixed(1)}%, TDP2=${(normalizedRatios[1] * 100).toFixed(1)}%, TDP3=${(normalizedRatios[2] * 100).toFixed(1)}%`);
 
   // ========== TDP-BY-TDP SEQUENTIAL PROCESSING ==========
   for (let tdp = 1; tdp <= 3; tdp++) {
@@ -121,17 +186,134 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     // ===== PHASE 1: DEMAND & SALES =====
     console.log(`[TDP ${tdp}] Phase 1: Demand & Sales`);
     
-    // TODO: CRITICAL - Demand Phase Integration
-    // The competitive demand engine (generateCompetitiveMarketDemands) generates market-level demand
-    // that needs to be allocated to teams via allocateCompetitiveDemand. However, this allocation
-    // system needs to be refactored to work on a per-TDP basis rather than per-round.
-    // 
-    // Current flow: MarketDemand[] → allocateCompetitiveDemand → TeamAllocation[] → DemandInput[]
-    // Required: Refactor to support TDP-level demand generation and allocation
-    //
-    // For now, demand phase is skipped to allow production and distribution to be validated.
+    // Load depot inventory for THIS TDP
+    const depotInventoryRecords = await storage.getLocationInventoryByGameRoundTDP(gameId, currentRound, tdp);
+    const depotInventory = buildDepotInventoryMap(depotInventoryRecords, depotIds);
     
-    console.log(`[TDP ${tdp}] Demand phase TODO: Refactor competitive demand for TDP-level processing`);
+    console.log(`[TDP ${tdp}] Using demand ratio: ${(normalizedRatios[tdp - 1] * 100).toFixed(1)}%`);
+    console.log(`[TDP ${tdp}] Loaded ${depotInventoryRecords.length} depot inventory records`);
+    
+    // Create TDP-level demand inputs by disaggregating monthly demand
+    const tdpDemandInputs = [];
+    const depots = locations.filter(l => l.type === 'depot');
+    
+    for (const marketDemand of monthlyMarketDemands) {
+      // Find depots in this region
+      const regionDepots = depots.filter(d => {
+        // Match depot to region by checking if depot name contains region identifier
+        return locations.find(l => l.id === d.id && l.regionId === marketDemand.regionId);
+      });
+      
+      if (regionDepots.length === 0) continue;
+      
+      // Get pre-calculated TDP demand (guaranteed to sum to monthly total)
+      const allocKey = `${marketDemand.regionId}-${marketDemand.productId}`;
+      const allocations = tdpAllocations.get(allocKey) || [0, 0, 0];
+      const tdpDemand = allocations[tdp - 1];
+      
+      // Distribute TDP demand across depots preserving all units
+      const basePerDepot = Math.floor(tdpDemand / regionDepots.length);
+      const remainder = tdpDemand % regionDepots.length;
+      
+      // For each depot, allocate demand across teams preserving depot total
+      for (let i = 0; i < regionDepots.length; i++) {
+        const depot = regionDepots[i];
+        // Add remainder units to first depots to preserve total
+        const depotDemand = basePerDepot + (i < remainder ? 1 : 0);
+        
+        if (depotDemand === 0) continue;
+        
+        // Calculate team shares based on pricing
+        let teamShares: Array<{teamId: string, share: number, price: number}> = [];
+        let totalShares = 0;
+        
+        for (const team of teams) {
+          const pricing = allPricingDecisions.find(
+            p => p.teamId === team.id && p.product === marketDemand.productId
+          );
+          
+          // If no pricing found, use default price and equal share
+          const price = pricing ? pricing.price : 100;
+          
+          // Price adjustment: lower price = higher share
+          // Clamp multiplier between 0.1 and 1.9 to avoid negative or excessive shares
+          const rawMultiplier = pricing 
+            ? 1.0 - ((pricing.price - 100) / 100) * 0.2
+            : 1.0;
+          const priceMultiplier = Math.max(0.1, Math.min(1.9, rawMultiplier));
+          const share = priceMultiplier;
+          
+          teamShares.push({teamId: team.id, share, price});
+          totalShares += share;
+        }
+        
+        // Fallback: if shares are invalid, rebuild with equal distribution
+        if (teamShares.length === 0 || totalShares <= 0.01) {
+          // Clear and rebuild with equal shares
+          teamShares = [];
+          totalShares = 0;
+          
+          for (const team of teams) {
+            teamShares.push({teamId: team.id, share: 1.0, price: 100});
+            totalShares += 1.0;
+          }
+        }
+        
+        // Allocate depot demand to teams preserving total
+        let allocatedSoFar = 0;
+        for (let j = 0; j < teamShares.length; j++) {
+          const teamShare = teamShares[j];
+          
+          // Last team gets remainder to ensure conservation
+          const teamDemand = j === teamShares.length - 1
+            ? depotDemand - allocatedSoFar
+            : Math.floor(depotDemand * (teamShare.share / totalShares));
+          
+          allocatedSoFar += teamDemand;
+          
+          if (teamDemand > 0) {
+            tdpDemandInputs.push({
+              teamId: teamShare.teamId,
+              productId: marketDemand.productId,
+              depotId: depot.id,
+              demandedUnits: teamDemand,
+              price: teamShare.price
+            });
+          }
+        }
+      }
+    }
+    
+    console.log(`[TDP ${tdp}] Generated ${tdpDemandInputs.length} TDP-level demand inputs`);
+    
+    // Process sales using demand engine
+    const salesEngineResult = processDemandForTDP(
+      tdpDemandInputs,
+      depotInventory,
+      currentRound,
+      tdp
+    );
+    
+    allSalesResults.push(...salesEngineResult.salesResults);
+    
+    console.log(`[TDP ${tdp}] Sales: ${salesEngineResult.totalUnits} units sold, ${salesEngineResult.totalLostSales} lost, revenue $${salesEngineResult.totalRevenue.toFixed(2)}`);
+    
+    // Update depot inventory (subtract sold units)
+    for (const [teamId, consumedMap] of Array.from(salesEngineResult.inventoryConsumed.entries())) {
+      for (const [locationProductKey, consumed] of Array.from(consumedMap.entries())) {
+        const [locationId, productId] = locationProductKey.split('-');
+        
+        // Find and update inventory record
+        const existing = depotInventoryRecords.find(
+          r => r.teamId === teamId && r.locationId === locationId && r.productId === productId
+        );
+        
+        if (existing && consumed > 0) {
+          const newQuantity = Math.max(0, existing.quantity - consumed);
+          await storage.updateLocationInventory(existing.id, { quantity: newQuantity });
+        }
+      }
+    }
 
     // ===== PHASE 2: PRODUCTION =====
     console.log(`[TDP ${tdp}] Phase 2: Production`);
@@ -231,7 +413,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
 
     // Apply cumulative deductions to source inventory (FIFO across multiple records)
     let updatedRecordCount = 0;
-    for (const [key, totalDeduction] of deductionMap.entries()) {
+    for (const [key, totalDeduction] of Array.from(deductionMap.entries())) {
       const [teamId, locationId, productId] = key.split('|');
       
       // Get ALL inventory records for this team/location/product (may be multiple)
@@ -265,13 +447,21 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
 
   for (const team of teams) {
     // Filter results for this team
+    const teamSalesResults = allSalesResults.filter(r => r.teamId === team.id);
     const teamProductionResults = allProductionResults.filter(r => r.teamId === team.id);
     const teamDistributionResults = allDistributionResults.filter(r => r.teamId === team.id);
     
-    // Aggregate production costs
+    // Aggregate sales metrics
+    const revenue = teamSalesResults.reduce((sum, r) => sum + r.revenue, 0);
+    const totalDemand = teamSalesResults.reduce((sum, r) => sum + r.demandedUnits, 0);
+    const fulfilledDemand = teamSalesResults.reduce((sum, r) => sum + r.fulfilledUnits, 0);
+    const lostSales = teamSalesResults.reduce((sum, r) => sum + r.lostSales, 0);
+    const serviceLevel = totalDemand > 0 ? (fulfilledDemand / totalDemand) * 100 : 100;
+    
+    // Calculate production costs (simplified for now)
+    // TODO: Get actual production costs from product data
     const productionCost = teamProductionResults.reduce((sum, r) => {
-      // Production cost includes base production cost plus efficiency losses
-      return sum + r.baseProductionCost + r.efficiencyLossCost + r.changeoverCost;
+      return sum + r.producedQuantity * 10; // Placeholder: $10 per unit
     }, 0);
     
     // Aggregate transport costs
@@ -279,30 +469,32 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       return sum + r.totalTruckingCost;
     }, 0);
     
-    // TODO: Sales revenue requires demand phase integration
-    // TODO: Service level requires demand phase integration
-    // TODO: Inventory costs require end-of-round inventory calculation
+    // Calculate inventory cost (placeholder)
+    const inventoryCost = 0; // TODO: Calculate from end-of-round inventory
+    
+    // Calculate financial metrics
+    const cogs = productionCost; // Cost of Goods Sold
+    const distributionCost = transportCost;
+    const grossProfit = revenue - cogs - distributionCost - inventoryCost;
+    const grossMargin = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+    const score = Math.round(revenue * (serviceLevel / 100)); // Simple scoring
     
     const roundResult = {
       gameId,
       teamId: team.id,
       round: currentRound,
-      revenue: 0, // TODO: From demand engine once integrated
-      serviceLevel: 0, // TODO: From demand engine once integrated
-      unmetDemand: 0, // TODO: From demand engine once integrated
-      totalDemand: 0, // TODO: From demand engine once integrated
-      score: 0, // TODO: Calculate from revenue and costs
-      productionCost,
-      transportCost,
-      inventoryCost: 0, // TODO: Calculate from end-of-round inventory
-      grossMargin: 0 - productionCost - transportCost, // Negative until revenue integrated
-      demandResults: [], // TODO: From demand engine once integrated
-      productionResults: teamProductionResults,
-      distributionResults: teamDistributionResults
+      revenue,
+      cogs,
+      serviceLevel,
+      inventoryCost,
+      distributionCost,
+      grossProfit,
+      grossMargin,
+      score
     };
 
     await storage.createRoundResult(roundResult);
-    console.log(`[Round ${currentRound}] Team ${team.teamName}: Production cost $${productionCost.toFixed(2)}, Transport cost $${transportCost.toFixed(2)}`);
+    console.log(`[Round ${currentRound}] Team ${team.teamName}: Revenue $${revenue.toFixed(2)}, Service ${serviceLevel.toFixed(1)}%, Gross Profit $${grossProfit.toFixed(2)}`);
   }
 
   // Broadcast round completed
