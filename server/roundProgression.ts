@@ -65,6 +65,28 @@ async function processTeamRound(gameId: string, team: Team, round: number): Prom
   const pricing = await storage.getPricingByTeamAndRound(team.id, round);
   const distribution = await storage.getDistributionByTeamAndRound(team.id, round);
 
+  // Load simulation data (sales history, team count, depot-product mapping)
+  const salesHistory = await storage.getSalesHistoryByGame(gameId);
+  const teams = await storage.getTeamsByGame(gameId);
+  const teamCount = teams.length;
+  
+  // Build depot-product ID mapping from locations and products
+  const locations = await storage.getLocationsByGame(gameId);
+  const products = await storage.getProductsByGame(gameId);
+  const depotProductMap = new Map<string, { depotId: string; productId: string }>();
+  
+  for (const location of locations) {
+    if (location.type === 'depot') {
+      for (const product of products) {
+        const key = `${location.name}|${product.name}`;
+        depotProductMap.set(key, {
+          depotId: location.id,
+          productId: product.id,
+        });
+      }
+    }
+  }
+
   // If team is AI and has no decisions, generate them using Gemini-enhanced AI engine
   if (team.isAI && (forecasts.length === 0 || pricing.length === 0 || distribution.length === 0)) {
     await generateAIDecisionsWithGemini(gameId, team.id, round);
@@ -74,7 +96,7 @@ async function processTeamRound(gameId: string, team: Team, round: number): Prom
     const newDistribution = await storage.getDistributionByTeamAndRound(team.id, round);
     
     // Run simulation with AI decisions
-    const simulation = simulateRound(team, round, newForecasts, newPricing, newDistribution);
+    const simulation = simulateRound(team, round, newForecasts, newPricing, newDistribution, salesHistory, teamCount, depotProductMap);
     const result = createRoundResult(gameId, team, round, simulation);
     await storage.createRoundResult(result);
     
@@ -88,7 +110,7 @@ async function processTeamRound(gameId: string, team: Team, round: number): Prom
     });
   } else if (forecasts.length > 0 && pricing.length > 0 && distribution.length > 0) {
     // Run simulation with team's decisions
-    const simulation = simulateRound(team, round, forecasts, pricing, distribution);
+    const simulation = simulateRound(team, round, forecasts, pricing, distribution, salesHistory, teamCount, depotProductMap);
     const result = createRoundResult(gameId, team, round, simulation);
     await storage.createRoundResult(result);
     

@@ -4,7 +4,8 @@ import type {
   Pricing, 
   Distribution, 
   RoundResult, 
-  InsertRoundResult 
+  InsertRoundResult,
+  SalesHistory 
 } from "@shared/schema";
 
 // Simulation constants
@@ -43,24 +44,44 @@ interface SimulationResult {
   totalDemand: number;
 }
 
-// Generate actual market demand with randomness
+// Generate actual market demand based on sales history
 function generateActualDemand(
-  region: string,
-  product: string,
+  depotId: string,
+  productId: string,
+  tdp: number,
   round: number,
+  salesHistory: SalesHistory[],
+  teamCount: number,
   pricing?: Pricing
 ): number {
-  // Base demand with seasonal variation
-  const seasonalFactor = 1 + 0.1 * Math.sin((round / 12) * 2 * Math.PI);
-  let demand = BASE_DEMAND * seasonalFactor;
+  // Calculate which historical month to use based on current round
+  // Round 1 = Month 1, Round 2 = Month 2, etc.
+  // We look at the same month from the most recent year in history
+  const targetMonth = ((round - 1) % 12) + 1; // Convert round to month (1-12)
+  
+  // Find historical sales for this depot-product-tdp combination
+  const historicalRecord = salesHistory.find(
+    h => h.depotId === depotId && 
+         h.productId === productId && 
+         h.month === targetMonth && 
+         h.tdp === tdp
+  );
 
-  // Random variance
-  const variance = (Math.random() - 0.5) * 2 * DEMAND_VARIANCE;
-  demand *= (1 + variance);
+  // If no historical data, fall back to base demand
+  if (!historicalRecord) {
+    const seasonalFactor = 1 + 0.1 * Math.sin((round / 12) * 2 * Math.PI);
+    return Math.round(BASE_DEMAND * seasonalFactor);
+  }
 
-  // Price elasticity effect
+  // Apply demand generation formula:
+  // historical_sales × num_teams × (1 + random(5-10%))
+  const marketGapMultiplier = 1 + (0.05 + Math.random() * 0.05); // Random 5-10% increase
+  let demand = historicalRecord.units * teamCount * marketGapMultiplier;
+
+  // Apply price elasticity effect if pricing is provided
   if (pricing) {
-    const priceRatio = pricing.price / BASE_PRICE;
+    const avgHistoricalPrice = historicalRecord.revenue / historicalRecord.units;
+    const priceRatio = pricing.price / avgHistoricalPrice;
     const priceEffect = Math.pow(priceRatio, PRICE_ELASTICITY);
     demand *= priceEffect;
 
@@ -68,7 +89,7 @@ function generateActualDemand(
     demand += pricing.promotionBudget * PROMOTION_EFFECTIVENESS;
   }
 
-  return Math.round(demand);
+  return Math.round(Math.max(0, demand));
 }
 
 // Calculate forecast accuracy
@@ -82,44 +103,69 @@ function calculateForecastAccuracy(actual: number, forecast: number): number {
   return Math.max(0, (1 - error) * 100);
 }
 
-// Calculate demand and forecast accuracy
+// Calculate demand and forecast accuracy at TDP level
 export function calculateDemand(
   round: number,
   forecasts: Forecast[],
-  pricing: Pricing[]
+  pricing: Pricing[],
+  salesHistory: SalesHistory[],
+  teamCount: number,
+  depotProductMap: Map<string, { depotId: string; productId: string }>
 ): DemandResult[] {
-  const results: DemandResult[] = [];
+  const regionProductDemand = new Map<string, { demand: number; forecast: number }>();
 
-  // Extract unique region-product combinations from pricing decisions
-  // This makes the simulation work with any supply chain configuration
-  const regionProductPairs = new Set<string>();
-  for (const price of pricing) {
-    regionProductPairs.add(`${price.region}|${price.product}`);
-  }
-
-  for (const pair of Array.from(regionProductPairs)) {
-    const [region, product] = pair.split('|');
+  // Process each forecast entry (which has depot-product-region info)
+  for (const forecastEntry of forecasts) {
+    // Find depot and product IDs from the name mapping
+    const key = `${forecastEntry.depot}|${forecastEntry.product}`;
+    const ids = depotProductMap.get(key);
     
+    if (!ids) continue; // Skip if we can't find IDs
+
     // Get pricing for this region/product
     const price = pricing.find(
-      p => p.region === region && p.product === product
+      p => p.region === forecastEntry.region && p.product === forecastEntry.product
     );
 
-    // Generate actual demand
-    const actualDemand = generateActualDemand(region, product, round, price);
+    // Generate demand for each TDP
+    const demandTDP1 = generateActualDemand(
+      ids.depotId, ids.productId, 1, round, salesHistory, teamCount, price
+    );
+    const demandTDP2 = generateActualDemand(
+      ids.depotId, ids.productId, 2, round, salesHistory, teamCount, price
+    );
+    const demandTDP3 = generateActualDemand(
+      ids.depotId, ids.productId, 3, round, salesHistory, teamCount, price
+    );
 
-    // Get forecast (sum of TDP forecasts across all depots)
-    const forecastSum = forecasts
-      .filter(f => f.region === region && f.product === product)
-      .reduce((sum, f) => sum + f.tdp1 + f.tdp2 + f.tdp3, 0);
+    const totalDemand = demandTDP1 + demandTDP2 + demandTDP3;
+    const totalForecast = forecastEntry.tdp1 + forecastEntry.tdp2 + forecastEntry.tdp3;
 
-    const accuracy = calculateForecastAccuracy(actualDemand, forecastSum);
+    // Aggregate to region-product level
+    const regionProductKey = `${forecastEntry.region}|${forecastEntry.product}`;
+    const existing = regionProductDemand.get(regionProductKey);
+    if (existing) {
+      existing.demand += totalDemand;
+      existing.forecast += totalForecast;
+    } else {
+      regionProductDemand.set(regionProductKey, {
+        demand: totalDemand,
+        forecast: totalForecast,
+      });
+    }
+  }
+
+  // Convert map to results array
+  const results: DemandResult[] = [];
+  for (const [key, data] of Array.from(regionProductDemand.entries())) {
+    const [region, product] = key.split('|');
+    const accuracy = calculateForecastAccuracy(data.demand, data.forecast);
 
     results.push({
       region,
       product,
-      actualDemand,
-      forecast: forecastSum,
+      actualDemand: data.demand,
+      forecast: data.forecast,
       forecastAccuracy: accuracy,
     });
   }
@@ -154,10 +200,13 @@ export function simulateRound(
   round: number,
   forecasts: Forecast[],
   pricing: Pricing[],
-  distribution: Distribution[]
+  distribution: Distribution[],
+  salesHistory: SalesHistory[],
+  teamCount: number,
+  depotProductMap: Map<string, { depotId: string; productId: string }>
 ): SimulationResult {
   // Calculate demand
-  const demandResults = calculateDemand(round, forecasts, pricing);
+  const demandResults = calculateDemand(round, forecasts, pricing, salesHistory, teamCount, depotProductMap);
   const totalDemand = demandResults.reduce((sum, d) => sum + d.actualDemand, 0);
 
   // Calculate transportation
