@@ -2,7 +2,8 @@ import { storage } from "./storage";
 import { simulateRound, createRoundResult } from "./simulation";
 import { broadcastToGame } from "./ws";
 import { generateAIDecisionsWithGemini } from "./aiEngine";
-import type { Team } from "@shared/schema";
+import { generateCompetitiveMarketDemands, allocateCompetitiveDemand } from "./competitiveDemandEngine";
+import type { Team, Forecast, Pricing, Distribution, RoundResult } from "@shared/schema";
 
 export async function advanceRound(gameId: string): Promise<void> {
   const game = await storage.getGame(gameId);
@@ -23,9 +24,92 @@ export async function advanceRound(gameId: string): Promise<void> {
     throw new Error(`Round ${currentRound} has already been processed`);
   }
 
-  // Process each team's round
+  // ====== NEW COMPETITIVE ALLOCATION FLOW ======
+  
+  // Step 1: Load game data (once for all teams)
+  const salesHistory = await storage.getSalesHistoryByGame(gameId);
+  const locations = await storage.getLocationsByGame(gameId);
+  const products = await storage.getProductsByGame(gameId);
+  const regions = await storage.getRegionsByGame(gameId);
+
+  // Step 2: Generate AI decisions for AI teams that haven't made decisions
   for (const team of teams) {
-    await processTeamRound(gameId, team, currentRound);
+    if (team.isAI) {
+      const forecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
+      const pricing = await storage.getPricingByTeamAndRound(team.id, currentRound);
+      const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound);
+      
+      if (forecasts.length === 0 || pricing.length === 0 || distribution.length === 0) {
+        await generateAIDecisionsWithGemini(gameId, team.id, currentRound);
+      }
+    }
+  }
+
+  // Step 3: Collect all teams' decisions
+  interface TeamDecisionData {
+    teamId: string;
+    team: Team;
+    forecasts: Forecast[];
+    pricing: Pricing[];
+    distribution: Distribution[];
+    previousRevenue: number;
+  }
+
+  const teamDecisions: TeamDecisionData[] = [];
+  for (const team of teams) {
+    const forecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
+    const pricing = await storage.getPricingByTeamAndRound(team.id, currentRound);
+    const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound);
+
+    // Skip teams that haven't made decisions
+    if (forecasts.length === 0 || pricing.length === 0 || distribution.length === 0) {
+      continue;
+    }
+
+    teamDecisions.push({
+      teamId: team.id,
+      team,
+      forecasts,
+      pricing,
+      distribution,
+      previousRevenue: team.revenue || 0
+    });
+  }
+
+  // Step 4: Generate competitive market demands (Phase 2)
+  const marketDemands = await generateCompetitiveMarketDemands(
+    currentRound,
+    salesHistory,
+    teams.length,
+    regions,
+    products,
+    locations
+  );
+
+  // Step 5: Allocate demand competitively among teams (Phase 3)
+  const teamAllocations = allocateCompetitiveDemand(
+    teamDecisions,
+    marketDemands,
+    salesHistory,
+    currentRound
+  );
+
+  // Step 6: Process results for each team using their allocated demand
+  for (const decision of teamDecisions) {
+    await processTeamRoundWithAllocation(
+      gameId,
+      decision.team,
+      currentRound,
+      decision.forecasts,
+      decision.pricing,
+      decision.distribution,
+      teamAllocations.filter(a => a.teamId === decision.teamId),
+      salesHistory,
+      teams.length,
+      locations,
+      regions,
+      products
+    );
   }
 
   // Broadcast round completed
@@ -59,7 +143,126 @@ export async function advanceRound(gameId: string): Promise<void> {
   }
 }
 
-async function processTeamRound(gameId: string, team: Team, round: number): Promise<void> {
+/**
+ * Process a team's round using competitively allocated demand
+ */
+async function processTeamRoundWithAllocation(
+  gameId: string,
+  team: Team,
+  round: number,
+  forecasts: Forecast[],
+  pricing: Pricing[],
+  distribution: Distribution[],
+  allocations: Array<{ region: string; product: string; allocatedDemand: number; forecast: number; price: number; promotionBudget: number }>,
+  salesHistory: any[],
+  teamCount: number,
+  locations: any[],
+  regions: any[],
+  products: any[]
+): Promise<void> {
+  // Build depot-product mapping (needed for simulation compatibility)
+  const regionMarketTypeMap = new Map<string, 'developed' | 'emerging'>();
+  for (const region of regions) {
+    regionMarketTypeMap.set(region.id, region.marketType as 'developed' | 'emerging');
+  }
+  
+  const depotProductMap = new Map<string, { depotId: string; productId: string; marketType: 'developed' | 'emerging' }>();
+  for (const location of locations) {
+    if (location.type === 'depot') {
+      const marketType = regionMarketTypeMap.get(location.regionId) || 'emerging';
+      for (const product of products) {
+        const key = `${location.name}|${product.name}`;
+        depotProductMap.set(key, {
+          depotId: location.id,
+          productId: product.id,
+          marketType,
+        });
+      }
+    }
+  }
+
+  // Use the simulation engine but with allocated demand instead of calculated demand
+  const simulation = simulateRound(
+    team,
+    round,
+    forecasts,
+    pricing,
+    distribution,
+    salesHistory,
+    teamCount,
+    depotProductMap,
+    regions,
+    products
+  );
+
+  // Override demand results with allocated demand
+  simulation.demandResults = allocations.map(alloc => ({
+    region: alloc.region,
+    product: alloc.product,
+    actualDemand: alloc.allocatedDemand,
+    forecast: alloc.forecast,
+    forecastAccuracy: calculateForecastAccuracy(alloc.allocatedDemand, alloc.forecast)
+  }));
+
+  // Recalculate total demand from allocations
+  simulation.totalDemand = allocations.reduce((sum, a) => sum + a.allocatedDemand, 0);
+  
+  // Recalculate unmet demand
+  const { totalCapacity } = calculateTransportation(distribution);
+  const fulfilled = Math.min(simulation.totalDemand, totalCapacity);
+  simulation.unmetDemand = Math.max(0, simulation.totalDemand - totalCapacity);
+  simulation.serviceLevel = simulation.totalDemand > 0 ? (fulfilled / simulation.totalDemand) * 100 : 100;
+
+  // Recalculate revenue with allocated demand
+  let revenue = 0;
+  for (const alloc of allocations) {
+    const fulfillmentRatio = simulation.totalDemand > 0 ? fulfilled / simulation.totalDemand : 0;
+    const fulfilledForThisRegionProduct = alloc.allocatedDemand * fulfillmentRatio;
+    revenue += fulfilledForThisRegionProduct * alloc.price;
+  }
+  simulation.revenue = revenue;
+
+  // Recalculate gross margin
+  const cogs = simulation.productionCost;
+  simulation.grossMargin = revenue > 0 ? ((revenue - cogs) / revenue) * 100 : 0;
+
+  // Create and save round result
+  const result = createRoundResult(gameId, team, round, simulation);
+  await storage.createRoundResult(result);
+  
+  // Update team KPIs
+  await storage.updateTeam(team.id, {
+    score: (team.score || 0) + result.score,
+    revenue: (team.revenue || 0) + result.revenue,
+    serviceLevel: result.serviceLevel,
+    inventoryCost: result.inventoryCost,
+    grossMargin: result.grossMargin,
+  });
+}
+
+// Helper functions
+function calculateForecastAccuracy(actual: number, forecast: number): number {
+  if (actual === 0 && forecast === 0) return 100;
+  if (actual === 0 || forecast === 0) return 0;
+  const error = Math.abs(actual - forecast) / actual;
+  return Math.max(0, (1 - error) * 100);
+}
+
+function calculateTransportation(distribution: Distribution[]): { totalCapacity: number } {
+  const TRUCK_30_CAPACITY = 30;
+  const TRUCK_60_CAPACITY = 60;
+  
+  let totalCapacity = 0;
+  for (const dist of distribution) {
+    const capacity30 = (dist.truck30Count || 0) * TRUCK_30_CAPACITY;
+    const capacity60 = (dist.truck60Count || 0) * TRUCK_60_CAPACITY;
+    totalCapacity += capacity30 + capacity60;
+  }
+  return { totalCapacity };
+}
+
+// Old function kept for backward compatibility (not used)
+async function processTeamRound_OLD(gameId: string, team: Team, round: number): Promise<void> {
   // Get team's decisions for this round
   const forecasts = await storage.getForecastsByTeamAndRound(team.id, round);
   const pricing = await storage.getPricingByTeamAndRound(team.id, round);
