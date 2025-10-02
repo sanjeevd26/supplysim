@@ -96,12 +96,8 @@ export default function GameSetupForm() {
       toast({ title: 'Game name is required', variant: 'destructive' });
       return;
     }
-    if (!adminEmail.trim()) {
-      toast({ title: 'Admin email is required', variant: 'destructive' });
-      return;
-    }
-    if (humanTeams.some(team => !team.teamName.trim() || !team.email.trim())) {
-      toast({ title: 'All human teams must have a name and email', variant: 'destructive' });
+    if (humanTeams.some(team => !team.teamName.trim())) {
+      toast({ title: 'All human teams must have a name', variant: 'destructive' });
       return;
     }
     if (humanTeams.length > totalTeams) {
@@ -157,7 +153,7 @@ export default function GameSetupForm() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="adminEmail">Admin Email</Label>
+                <Label htmlFor="adminEmail">Admin Email (optional)</Label>
                 <Input
                   id="adminEmail"
                   type="email"
@@ -165,7 +161,6 @@ export default function GameSetupForm() {
                   onChange={(e) => setAdminEmail(e.target.value)}
                   placeholder="your@email.com"
                   data-testid="input-admin-email"
-                  required
                 />
               </div>
               <div className="space-y-2">
@@ -243,7 +238,7 @@ export default function GameSetupForm() {
                     />
                   </div>
                   <div className="flex-1 space-y-2">
-                    <Label htmlFor={`team-email-${team.id}`}>Email</Label>
+                    <Label htmlFor={`team-email-${team.id}`}>Email (optional)</Label>
                     <Input
                       id={`team-email-${team.id}`}
                       type="email"
@@ -251,7 +246,6 @@ export default function GameSetupForm() {
                       onChange={(e) => updateHumanTeam(team.id, 'email', e.target.value)}
                       placeholder="team@email.com"
                       data-testid={`input-team-email-${index}`}
-                      required
                     />
                   </div>
                   <Button

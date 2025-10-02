@@ -110,30 +110,33 @@ export function setupAuth(app: Express) {
       const { username, email, password } = req.body;
 
       // Basic validation
-      if (!username || !email || !password) {
-        return res.status(400).json({ error: "Username, email, and password are required" });
+      if (!username || !password) {
+        return res.status(400).json({ error: "Username and password are required" });
       }
 
       if (password.length < 6) {
         return res.status(400).json({ error: "Password must be at least 6 characters" });
       }
 
-      // Check if username or email already exists
+      // Check if username already exists
       const existingUsername = await storage.getUserByUsername(username);
       if (existingUsername) {
         return res.status(400).json({ error: "Username already exists" });
       }
 
-      const existingEmail = await storage.getUserByEmail(email);
-      if (existingEmail) {
-        return res.status(400).json({ error: "Email already exists" });
+      // Check email if provided
+      if (email) {
+        const existingEmail = await storage.getUserByEmail(email);
+        if (existingEmail) {
+          return res.status(400).json({ error: "Email already exists" });
+        }
       }
 
       // Hash password and create user
       const hashedPassword = await hashPassword(password);
       const user = await storage.createUser({
         username,
-        email,
+        email: email || undefined,
         password: hashedPassword,
         role: 'player', // New registrations are always players
       });

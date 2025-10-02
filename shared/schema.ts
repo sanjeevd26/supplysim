@@ -7,7 +7,7 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
-  email: text("email").notNull().unique(),
+  email: text("email"),
   password: text("password").notNull(),
   role: text("role").notNull().default('player'), // admin or player
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -20,7 +20,7 @@ export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
 }).extend({
   role: userRoleEnum.optional(),
-  email: z.string().email("Invalid email address"),
+  email: z.string().email("Invalid email address").optional(),
   username: z.string().min(3, "Username must be at least 3 characters"),
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
@@ -32,7 +32,7 @@ export type User = typeof users.$inferSelect;
 export const games = pgTable("games", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
-  adminEmail: text("admin_email").notNull(),
+  adminEmail: text("admin_email"),
   totalTeams: integer("total_teams").notNull().default(8),
   humanTeams: integer("human_teams").notNull().default(1),
   currentRound: integer("current_round").notNull().default(1),
@@ -52,7 +52,7 @@ export const insertGameSchema = createInsertSchema(games).omit({
 }).extend({
   status: gameStatusEnum.optional(),
   roundDurationMinutes: z.number().min(120, "Minimum round duration is 2 hours").max(10080, "Maximum round duration is 7 days").optional(),
-  adminEmail: z.string().email("Invalid admin email"),
+  adminEmail: z.string().email("Invalid admin email").optional(),
   totalTeams: z.number().min(4, "Must have at least 4 teams").max(8, "Maximum 8 teams"),
   humanTeams: z.number().min(1, "Must have at least 1 human team"),
   totalRounds: z.number().refine((val) => [3, 6, 9, 12].includes(val), {
@@ -66,7 +66,7 @@ export type Game = typeof games.$inferSelect;
 // Schema for human team configuration during game setup
 export const humanTeamConfigSchema = z.object({
   teamName: z.string().min(1, "Team name is required"),
-  email: z.string().email("Invalid email address"),
+  email: z.string().email("Invalid email address").optional(),
 });
 
 export type HumanTeamConfig = z.infer<typeof humanTeamConfigSchema>;
