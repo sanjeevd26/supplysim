@@ -473,6 +473,37 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     // Calculate inventory cost (placeholder)
     const inventoryCost = 0; // TODO: Calculate from end-of-round inventory
     
+    // Calculate forecast accuracy
+    const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
+    let forecastAccuracy = 100; // Default to 100% if no forecasts
+    
+    if (teamForecasts.length > 0) {
+      const forecastErrors: number[] = [];
+      
+      // Compare forecasts to actual demand by depot/product
+      for (const forecast of teamForecasts) {
+        // Get actual demand for this depot/product across all TDPs
+        const actualDemand = teamSalesResults
+          .filter(r => r.depotId === forecast.depot && r.productId === forecast.product)
+          .reduce((sum, r) => sum + r.demandedUnits, 0);
+        
+        // Team's forecasted demand (sum of all TDPs)
+        const forecastedDemand = forecast.tdp1 + forecast.tdp2 + forecast.tdp3;
+        
+        // Calculate percentage error if there was actual demand
+        if (actualDemand > 0) {
+          const percentageError = Math.abs(forecastedDemand - actualDemand) / actualDemand;
+          forecastErrors.push(percentageError);
+        }
+      }
+      
+      // Calculate accuracy as 100% - average percentage error
+      if (forecastErrors.length > 0) {
+        const avgError = forecastErrors.reduce((sum, e) => sum + e, 0) / forecastErrors.length;
+        forecastAccuracy = Math.max(0, 100 - (avgError * 100)); // Clamp to 0-100%
+      }
+    }
+    
     // Calculate financial metrics
     const cogs = productionCost; // Cost of Goods Sold
     const distributionCost = transportCost;
@@ -487,6 +518,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       revenue,
       cogs,
       serviceLevel,
+      forecastAccuracy,
       inventoryCost,
       distributionCost,
       grossProfit,
@@ -495,7 +527,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     };
 
     await storage.createRoundResult(roundResult);
-    console.log(`[Round ${currentRound}] Team ${team.teamName}: Revenue $${revenue.toFixed(2)}, Service ${serviceLevel.toFixed(1)}%, Gross Profit $${grossProfit.toFixed(2)}`);
+    console.log(`[Round ${currentRound}] Team ${team.teamName}: Revenue $${revenue.toFixed(2)}, Service ${serviceLevel.toFixed(1)}%, Forecast Accuracy ${forecastAccuracy.toFixed(1)}%, Gross Profit $${grossProfit.toFixed(2)}`);
   }
 
   // Broadcast round completed
