@@ -473,34 +473,57 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     // Calculate inventory cost (placeholder)
     const inventoryCost = 0; // TODO: Calculate from end-of-round inventory
     
-    // Calculate forecast accuracy
+    // Calculate forecast accuracy at TDP level, then roll up to round level
     const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
     let forecastAccuracy = 100; // Default to 100% if no forecasts
     
     if (teamForecasts.length > 0) {
-      const forecastErrors: number[] = [];
+      let totalWeightedError = 0;
+      let totalWeight = 0;
       
-      // Compare forecasts to actual demand by depot/product
+      // Deduplicate forecasts by (depot, product) to avoid double-counting demand
+      const uniqueForecasts = new Map<string, typeof teamForecasts[0]>();
       for (const forecast of teamForecasts) {
-        // Get actual demand for this depot/product across all TDPs
-        const actualDemand = teamSalesResults
-          .filter(r => r.depotId === forecast.depot && r.productId === forecast.product)
-          .reduce((sum, r) => sum + r.demandedUnits, 0);
+        const key = `${forecast.depot}|${forecast.product}`;
+        // Use the most recent forecast if duplicates exist
+        uniqueForecasts.set(key, forecast);
+      }
+      
+      // Calculate TDP-level errors for each unique depot/product/TDP combination
+      for (const forecast of Array.from(uniqueForecasts.values())) {
+        // Process each TDP separately
+        const tdpForecasts = [
+          { tdp: 1, forecastedDemand: forecast.tdp1 },
+          { tdp: 2, forecastedDemand: forecast.tdp2 },
+          { tdp: 3, forecastedDemand: forecast.tdp3 }
+        ];
         
-        // Team's forecasted demand (sum of all TDPs)
-        const forecastedDemand = forecast.tdp1 + forecast.tdp2 + forecast.tdp3;
-        
-        // Calculate percentage error if there was actual demand
-        if (actualDemand > 0) {
-          const percentageError = Math.abs(forecastedDemand - actualDemand) / actualDemand;
-          forecastErrors.push(percentageError);
+        for (const { tdp, forecastedDemand } of tdpForecasts) {
+          // Get actual demand for this specific depot/product/TDP
+          const actualDemand = teamSalesResults
+            .filter(r => 
+              r.depotId === forecast.depot && 
+              r.productId === forecast.product && 
+              r.tdp === tdp
+            )
+            .reduce((sum, r) => sum + r.demandedUnits, 0);
+          
+          // Calculate weighted error (weight by actual demand volume)
+          if (actualDemand > 0) {
+            const absoluteError = Math.abs(forecastedDemand - actualDemand);
+            const percentageError = absoluteError / actualDemand;
+            
+            // Weight this error by actual demand volume
+            totalWeightedError += percentageError * actualDemand;
+            totalWeight += actualDemand;
+          }
         }
       }
       
-      // Calculate accuracy as 100% - average percentage error
-      if (forecastErrors.length > 0) {
-        const avgError = forecastErrors.reduce((sum, e) => sum + e, 0) / forecastErrors.length;
-        forecastAccuracy = Math.max(0, 100 - (avgError * 100)); // Clamp to 0-100%
+      // Calculate demand-weighted average accuracy
+      if (totalWeight > 0) {
+        const weightedAvgError = totalWeightedError / totalWeight;
+        forecastAccuracy = Math.max(0, 100 - (weightedAvgError * 100)); // Clamp to 0-100%
       }
     }
     

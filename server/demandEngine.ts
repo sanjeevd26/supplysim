@@ -30,6 +30,7 @@ export interface SalesResult {
   lostSales: number;
   revenue: number;
   serviceLevel: number;  // fulfilledUnits / demandedUnits
+  tdp: number;  // Time Decision Period (1, 2, or 3)
 }
 
 export interface DemandEngineResult {
@@ -106,7 +107,8 @@ export function processDemandForTDP(
           fulfilledUnits: 0,
           lostSales: demand.demandedUnits,
           revenue: 0,
-          serviceLevel: 0
+          serviceLevel: 0,
+          tdp
         });
         
         totalDemanded += demand.demandedUnits;
@@ -131,7 +133,8 @@ export function processDemandForTDP(
         fulfilledUnits,
         lostSales,
         revenue,
-        serviceLevel
+        serviceLevel,
+        tdp
       });
       
       // Track inventory consumed per team (critical for post-sales inventory updates)
