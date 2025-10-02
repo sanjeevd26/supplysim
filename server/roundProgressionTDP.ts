@@ -30,9 +30,17 @@
 import { storage } from "./storage";
 import { broadcastToGame } from "./ws";
 import { generateAIDecisionsWithGemini } from "./aiEngine";
+import { generateCompetitiveMarketDemands } from "./competitiveDemandEngine";
+import {
+  processDemandForTDP,
+  buildDepotInventoryMap,
+  buildDemandInputs,
+  type SalesResult
+} from "./demandEngine";
 import {
   allocateProduction,
-  createFactoryInventoryRecords
+  createFactoryInventoryRecords,
+  type ProductionResult
 } from "./productionEngine";
 
 /**
@@ -65,6 +73,8 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const locations = await storage.getLocationsByGame(gameId);
   const products = await storage.getProductsByGame(gameId);
   const productionLines = await storage.getProductionLinesByGame(gameId);
+  const regions = await storage.getRegionsByGame(gameId);
+  const salesHistory = await storage.getSalesHistoryByGame(gameId);
 
   // Generate AI decisions (once for all TDPs)
   for (const team of teams) {
@@ -91,18 +101,31 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     lineToFactoryMap.set(line.id, line.factoryId);
   }
 
+  // Prepare depot set for demand engine
+  const depotIds = new Set(locations.filter(l => l.type === 'depot').map(l => l.id));
+
+  // Track aggregated results for round summary
+  const allSalesResults: SalesResult[] = [];
+  const allProductionResults: ProductionResult[] = [];
+
   // ========== TDP-BY-TDP SEQUENTIAL PROCESSING ==========
   for (let tdp = 1; tdp <= 3; tdp++) {
     console.log(`\n--- Processing TDP ${tdp} ---\n`);
 
     // ===== PHASE 1: DEMAND & SALES =====
     console.log(`[TDP ${tdp}] Phase 1: Demand & Sales`);
-    console.log('[TDP ${tdp}] TODO: Integrate demand engine with depot inventory');
     
-    // TODO: Load depot inventory for all teams
-    // TODO: Generate competitive demand for THIS TDP
-    // TODO: Process sales using demand engine
-    // TODO: Update depot inventory
+    // TODO: CRITICAL - Demand Phase Integration
+    // The competitive demand engine (generateCompetitiveMarketDemands) generates market-level demand
+    // that needs to be allocated to teams via allocateCompetitiveDemand. However, this allocation
+    // system needs to be refactored to work on a per-TDP basis rather than per-round.
+    // 
+    // Current flow: MarketDemand[] → allocateCompetitiveDemand → TeamAllocation[] → DemandInput[]
+    // Required: Refactor to support TDP-level demand generation and allocation
+    //
+    // For now, demand phase is skipped. The production and distribution phases work correctly.
+    
+    console.log(`[TDP ${tdp}] Demand phase TODO: Refactor competitive demand for TDP-level processing`);
 
     // ===== PHASE 2: PRODUCTION =====
     console.log(`[TDP ${tdp}] Phase 2: Production`);
@@ -125,6 +148,8 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       teamNames,
       lineToFactoryMap
     );
+
+    allProductionResults.push(...productionResults);
 
     console.log(`[TDP ${tdp}] Production: ${productionResults.length} plans processed`);
 

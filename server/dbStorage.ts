@@ -808,7 +808,7 @@ export class DbStorage implements IStorage {
       });
     });
 
-    await Promise.all(
+    const createdRoutes = await Promise.all(
       routesToCreate.map(r => this.createRoute(r))
     );
 
@@ -1169,8 +1169,8 @@ export class DbStorage implements IStorage {
     // Create inventory records for each team
     const inventoryRecords: InsertLocationInventory[] = [];
     for (const team of teams) {
-      for (const [locationId, productMap] of initialInventoryMap.entries()) {
-        for (const [productId, quantity] of productMap.entries()) {
+      for (const [locationId, productMap] of Array.from(initialInventoryMap.entries())) {
+        for (const [productId, quantity] of Array.from(productMap.entries())) {
           inventoryRecords.push({
             teamId: team.id,
             gameId,
