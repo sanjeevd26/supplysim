@@ -115,6 +115,13 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const allProductionResults: ProductionResult[] = [];
   const allDistributionResults: DistributionResult[] = [];
   const allSalesResults: SalesResult[] = [];
+  
+  // Track inventory snapshots for holding cost calculation
+  // Map: teamId -> TDP -> { starting: number, ending: number }
+  const inventorySnapshots = new Map<string, Map<number, { starting: number, ending: number }>>();
+  for (const team of teams) {
+    inventorySnapshots.set(team.id, new Map());
+  }
 
   // ========== GENERATE MONTHLY DEMAND AND TDP RATIOS (ONCE FOR ALL TDPs) ==========
   console.log('\n--- Generating Monthly Demand for Disaggregation ---\n');
@@ -184,6 +191,24 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   for (let tdp = 1; tdp <= 3; tdp++) {
     console.log(`\n--- Processing TDP ${tdp} ---\n`);
 
+    // ===== CAPTURE STARTING INVENTORY SNAPSHOT =====
+    // Capture inventory BEFORE demand processing
+    for (const team of teams) {
+      const factoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, tdp);
+      const locationInv = await storage.getLocationInventoryByTeamAndRound(team.id, currentRound, tdp);
+      
+      const factoryUnits = factoryInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
+      const locationUnits = locationInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
+      const startingInventory = factoryUnits + locationUnits;
+      
+      const teamSnapshots = inventorySnapshots.get(team.id)!;
+      if (!teamSnapshots.has(tdp)) {
+        teamSnapshots.set(tdp, { starting: startingInventory, ending: 0 });
+      } else {
+        teamSnapshots.get(tdp)!.starting = startingInventory;
+      }
+    }
+    
     // ===== PHASE 1: DEMAND & SALES =====
     console.log(`[TDP ${tdp}] Phase 1: Demand & Sales`);
     
@@ -440,6 +465,22 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
 
     console.log(`[TDP ${tdp}] Updated ${updatedRecordCount} source inventory records`);
 
+    // ===== CAPTURE ENDING INVENTORY SNAPSHOT =====
+    // Capture inventory AFTER all processing (sales/distribution)
+    for (const team of teams) {
+      const factoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, tdp);
+      const locationInv = await storage.getLocationInventoryByTeamAndRound(team.id, currentRound, tdp);
+      
+      const factoryUnits = factoryInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
+      const locationUnits = locationInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
+      const endingInventory = factoryUnits + locationUnits;
+      
+      const teamSnapshots = inventorySnapshots.get(team.id)!;
+      teamSnapshots.get(tdp)!.ending = endingInventory;
+      
+      console.log(`[TDP ${tdp}] Team ${team.teamName} inventory: Start=${teamSnapshots.get(tdp)!.starting}, End=${endingInventory}`);
+    }
+
     console.log(`[TDP ${tdp}] Complete\n`);
   }
 
@@ -476,26 +517,25 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       return sum + r.totalTruckingCost;
     }, 0);
     
-    // Calculate inventory holding cost from end-of-round inventory (TDP 3)
-    // Get factory inventory at end of round (TDP 3)
-    const factoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, 3);
-    const factoryUnits = factoryInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
+    // Calculate inventory holding cost using captured start/end snapshots
+    // For each TDP: Average = (Starting Inventory + Ending Inventory) / 2
+    // Monthly Average = (TDP1 Avg + TDP2 Avg + TDP3 Avg) / 3
     
-    // Get location inventory at end of round (TDP 3)
-    const locationInv = await storage.getLocationInventoryByTeamAndRound(team.id, currentRound, 3);
-    const locationUnits = locationInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
-    
-    // Get in-transit inventory (shipments sent in TDP 3, arriving in next round TDP 1)
-    const nextRound = currentRound + 1;
-    const inTransitInv = await storage.getLocationInventoryByTeamAndRound(team.id, nextRound, 1);
-    const inTransitUnits = inTransitInv.reduce((sum: number, inv) => sum + inv.quantity, 0);
-    
-    // Total inventory units across all locations (on-hand + in-transit)
-    const totalInventoryUnits = factoryUnits + locationUnits + inTransitUnits;
     const INVENTORY_HOLDING_COST_PER_UNIT = 2; // $2 per unit per period
-    const inventoryCost = totalInventoryUnits * INVENTORY_HOLDING_COST_PER_UNIT;
+    const teamSnapshots = inventorySnapshots.get(team.id)!;
+    const tdpAverages: number[] = [];
     
-    console.log(`[Round ${currentRound}] Team ${team.teamName} inventory: Factory=${factoryUnits}, Location=${locationUnits}, InTransit=${inTransitUnits}, Total=${totalInventoryUnits}, Cost=$${inventoryCost.toFixed(2)}`);
+    for (let tdp = 1; tdp <= 3; tdp++) {
+      const snapshot = teamSnapshots.get(tdp)!;
+      const tdpAverage = (snapshot.starting + snapshot.ending) / 2;
+      tdpAverages.push(tdpAverage);
+    }
+    
+    // Calculate monthly average and holding cost
+    const monthlyAverageInventory = (tdpAverages[0] + tdpAverages[1] + tdpAverages[2]) / 3;
+    const inventoryCost = monthlyAverageInventory * INVENTORY_HOLDING_COST_PER_UNIT;
+    
+    console.log(`[Round ${currentRound}] Team ${team.teamName} inventory holding cost: TDP Avgs=[${tdpAverages[0].toFixed(1)}, ${tdpAverages[1].toFixed(1)}, ${tdpAverages[2].toFixed(1)}], Monthly Avg=${monthlyAverageInventory.toFixed(1)}, Cost=$${inventoryCost.toFixed(2)}`);
     
     // Calculate forecast accuracy at TDP level, then roll up to round level
     const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
