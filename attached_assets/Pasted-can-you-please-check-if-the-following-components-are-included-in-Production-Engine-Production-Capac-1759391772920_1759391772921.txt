@@ -1,0 +1,30 @@
+can you please check if the following components are included in Production Engine (Production Capacity Generation and Production Simulation)
+
+Phase 1: Generating the Production Masters (Done Once During Game Setup)
+The goal of this phase is to create the static, unchangeable master data that defines the entire production environment. This data is generated once and then used as the rulebook for the rest of the game.
+Step 1.1: AI Generates the Physical World (generateGameWorld)
+The process begins with the AI generating the names for all the factories and defining their physical structure (e.g., "Riverton" is a Personal Care factory with 3 production lines, "Virelia" has 4 lines, etc.).
+Step 1.2: Application Enforces Product-to-Line Mapping
+The simulation code then applies your specific business logic. It identifies factories by their category and number of lines and hardcodes the product capabilities for each line.
+Example: It identifies "Riverton" as a "Personal Care Factory with 3 lines" and enforces that Line 1 can only produce Product 1, Line 2 can produce Products 1 & 2, and Line 3 can only produce Product 2. This critical logic is hardcoded and not left to the AI, ensuring your rules are always followed.
+Step 1.3: AI Calculates Demand-Driven Capacity (generateProductionCapacities)
+After the 3-year historical sales data is finalized, a new, dedicated AI function is called. Its sole purpose is to set a realistic production capacity for every line in the game. It is given the following instructions:
+Analyze Historical Demand: Analyze the entire 3-year sales history to understand the average demand for each product in each region.
+Create Supply Scarcity: Set the total capacityPerTDP for all lines so that the overall maximum possible supply is 5-10% lower than the historical demand. This builds the core challenge of supply shortage directly into the game's design.
+Model Efficiency Differences: Make flexible, multi-product lines less efficient by assigning them a lower total capacity compared to dedicated, single-product lines.
+Final Output of Phase 1: A complete and final productionMasters dataset. This dataset contains every single production line, its parent factory, the specific products it can manufacture, and its maximum production capacity per TDP. This master data is shown to the administrator for review and then presented to the players in the "Operations" tab of the Briefing.
+Phase 2: Simulating Production Decisions (During Each Round)
+The goal of this phase is to dynamically execute the players' production plans against the master data from Phase 1. This entire process is handled by the AI Game Master (runGameRound) at the start of each round's simulation.
+Step 2.1: Group Plans by Production Slot
+The AI's first task is to look at a single production line for a single TDP (e.g., "Riverton - Production Line 2" in TDP 1) and gather all the production plans submitted by all competing teams for that specific slot.
+Step 2.2: Prioritize and Allocate Limited Capacity
+For each production slot, the AI executes the following logic:
+It sorts the collected plans strictly by the priority number set by the players via the drag-and-drop interface (1, 2, 3...).
+It iterates through the sorted list, fulfilling each plan against the line's fixed capacityPerTDP from the master data.
+Crucial Rule: If the total planned quantity exceeds the capacity, any plans with a lower priority that do not fit are simply ignored and result in zero units produced. There is no partial fulfillment for the last plan that doesn't fit.
+Step 2.3: Apply Realistic Efficiency and Changeover Losses
+For every plan that is successfully produced (i.e., it fit within the capacity), the AI applies two layers of efficiency loss to the final output quantity:
+Standard Efficiency Loss: A random reduction of 5-7% is applied to every successful run, simulating routine operational variances.
+Changeover Loss: An additional 3% loss is applied only if that specific line was used to produce more than one unique product type in that TDP (across all teams' plans combined). This creates a real cost for utilizing flexible lines.
+Step 2.4: Handle Production Lead Time
+The final, adjusted quantity of produced goods is added to the respective factory's inventory. This new inventory becomes available and ready for distribution at the start of the next TDP, perfectly respecting the 1 TDP lead time.
