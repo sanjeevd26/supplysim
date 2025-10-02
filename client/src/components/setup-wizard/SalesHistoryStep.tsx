@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import {
   Table,
   TableBody,
@@ -15,6 +15,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Download, Upload } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import Papa from "papaparse";
+import * as XLSX from "xlsx";
 import type { SalesHistory, Product, Location } from "@shared/schema";
 
 interface SalesHistoryStepProps {
@@ -24,10 +31,13 @@ interface SalesHistoryStepProps {
   locations: Location[];
 }
 
-export default function SalesHistoryStep({ salesHistory, products, locations }: SalesHistoryStepProps) {
+export default function SalesHistoryStep({ gameId, salesHistory, products, locations }: SalesHistoryStepProps) {
   const [selectedProduct, setSelectedProduct] = useState<string>("all");
   const [selectedDepot, setSelectedDepot] = useState<string>("all");
   const [selectedYear, setSelectedYear] = useState<string>("all");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   
   const depots = useMemo(() => locations.filter(l => l.type === 'depot'), [locations]);
 
@@ -70,12 +80,292 @@ export default function SalesHistoryStep({ salesHistory, products, locations }: 
     return (month - 1) * 3 + tdp;
   };
 
+  // Prepare data for export
+  const exportData = useMemo(() => {
+    return filteredHistory.map(h => ({
+      Year: h.year,
+      Month: h.month,
+      TDP: calculateTDP(h.month, h.tdp),
+      Product: getProductName(h.productId),
+      ProductId: h.productId,
+      Depot: getDepotName(h.depotId),
+      DepotId: h.depotId,
+      Units: h.units,
+      Revenue: h.revenue,
+      AvgPrice: (h.revenue / h.units).toFixed(2)
+    }));
+  }, [filteredHistory]);
+
+  // Download as CSV
+  const handleDownloadCSV = () => {
+    const csv = Papa.unparse(exportData);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `sales_history_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    
+    toast({
+      title: "Download Complete",
+      description: `Exported ${exportData.length} records to CSV`,
+    });
+  };
+
+  // Download as Excel
+  const handleDownloadExcel = () => {
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Sales History");
+    
+    // Set column widths
+    const maxWidth = exportData.reduce((w: any, r: any) => {
+      Object.keys(r).forEach(key => {
+        const value = String(r[key]);
+        if (!w[key] || value.length > w[key]) {
+          w[key] = value.length;
+        }
+      });
+      return w;
+    }, {});
+    
+    worksheet['!cols'] = Object.keys(exportData[0] || {}).map(key => ({
+      wch: Math.min(Math.max(maxWidth[key] || 10, key.length), 30)
+    }));
+    
+    XLSX.writeFile(workbook, `sales_history_${new Date().toISOString().split('T')[0]}.xlsx`);
+    
+    toast({
+      title: "Download Complete",
+      description: `Exported ${exportData.length} records to Excel`,
+    });
+  };
+
+  // Validate and transform uploaded data
+  const validateUploadedData = (data: any[]) => {
+    const validated = [];
+    const errors = [];
+    
+    for (let i = 0; i < data.length; i++) {
+      const row = data[i];
+      
+      // Skip empty rows
+      if (!row || Object.keys(row).length === 0) continue;
+      
+      // Validate required fields
+      if (!row.ProductId || !row.DepotId || !row.Year || !row.Month) {
+        errors.push(`Row ${i + 1}: Missing required fields (ProductId, DepotId, Year, or Month)`);
+        continue;
+      }
+      
+      // Parse and validate numeric fields
+      const year = Number(row.Year);
+      const month = Number(row.Month);
+      const tdp = Number(row.TDP);
+      const units = Number(row.Units);
+      const revenue = Number(row.Revenue);
+      
+      if (isNaN(year) || isNaN(month) || isNaN(tdp) || isNaN(units) || isNaN(revenue)) {
+        errors.push(`Row ${i + 1}: Invalid numeric values`);
+        continue;
+      }
+      
+      // Validate ranges
+      if (month < 1 || month > 12) {
+        errors.push(`Row ${i + 1}: Month must be between 1 and 12`);
+        continue;
+      }
+      
+      // Calculate tdp (1-3) from TDP (1-36) if needed
+      let tdpValue;
+      if (tdp >= 1 && tdp <= 36) {
+        // TDP is in 1-36 format, convert to 1-3
+        tdpValue = ((tdp - 1) % 3) + 1;
+      } else if (tdp >= 1 && tdp <= 3) {
+        // TDP is already in 1-3 format
+        tdpValue = tdp;
+      } else {
+        errors.push(`Row ${i + 1}: TDP must be between 1 and 36`);
+        continue;
+      }
+      
+      if (units < 0 || revenue < 0) {
+        errors.push(`Row ${i + 1}: Units and Revenue must be non-negative`);
+        continue;
+      }
+      
+      validated.push({
+        productId: String(row.ProductId).trim(),
+        depotId: String(row.DepotId).trim(),
+        year,
+        month,
+        tdp: tdpValue,
+        units: Math.round(units),
+        revenue
+      });
+    }
+    
+    return { validated, errors };
+  };
+
+  // Upload mutation with sequential processing for better error handling
+  const uploadMutation = useMutation({
+    mutationFn: async (data: any[]) => {
+      const { validated, errors: validationErrors } = validateUploadedData(data);
+      
+      // Combine all errors (validation + upload)
+      const allErrors = [...validationErrors];
+      
+      if (validated.length === 0) {
+        throw new Error(`No valid records found in uploaded file.\n${validationErrors.slice(0, 5).join('\n')}${validationErrors.length > 5 ? `\n... and ${validationErrors.length - 5} more errors` : ''}`);
+      }
+      
+      // Upload valid records sequentially to track partial success
+      const results = [];
+      
+      for (let i = 0; i < validated.length; i++) {
+        try {
+          const result = await apiRequest('POST', `/api/games/${gameId}/sales-history`, validated[i]);
+          results.push(result);
+        } catch (err: any) {
+          allErrors.push(`Upload failed for valid record ${i + 1}: ${err.message || 'Unknown error'}`);
+          // Continue with remaining records instead of aborting
+        }
+      }
+      
+      return { 
+        successCount: results.length,
+        totalCount: data.length,
+        validatedCount: validated.length,
+        errors: allErrors
+      };
+    },
+    onSuccess: ({ successCount, totalCount, validatedCount, errors }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'sales-history'] });
+      
+      if (errors.length > 0) {
+        const failedCount = totalCount - successCount;
+        toast({
+          title: "Partial Upload",
+          description: `${successCount} of ${totalCount} records imported successfully. ${failedCount} failed (${errors.length} validation/upload errors).`,
+          variant: errors.length > successCount ? "destructive" : "default",
+        });
+      } else {
+        toast({
+          title: "Upload Complete",
+          description: `Successfully imported all ${successCount} records`,
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Upload Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Handle file upload
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const fileExtension = file.name.split('.').pop()?.toLowerCase();
+
+    if (fileExtension === 'csv') {
+      Papa.parse(file, {
+        header: true,
+        dynamicTyping: true,
+        complete: (results) => {
+          uploadMutation.mutate(results.data as any[]);
+        },
+        error: (error) => {
+          toast({
+            title: "Parse Error",
+            description: error.message,
+            variant: "destructive",
+          });
+        }
+      });
+    } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const data = new Uint8Array(e.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+        uploadMutation.mutate(jsonData as any[]);
+      };
+      reader.onerror = () => {
+        toast({
+          title: "Read Error",
+          description: "Failed to read Excel file",
+          variant: "destructive",
+        });
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      toast({
+        title: "Invalid File Type",
+        description: "Please upload a CSV or Excel file",
+        variant: "destructive",
+      });
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-muted/50 p-4 rounded-lg">
         <p className="text-sm text-muted-foreground">
           Review 3 years of historical sales data at TDP-Depot-Product level. Each year has 36 Ten-Day Periods (TDPs 1-36), with 3 TDPs per month. This granular information helps teams make informed forecasting decisions.
         </p>
+      </div>
+
+      {/* Download and Upload Buttons */}
+      <div className="flex flex-wrap gap-3">
+        <Button
+          onClick={handleDownloadCSV}
+          variant="outline"
+          disabled={exportData.length === 0}
+          data-testid="button-download-csv"
+        >
+          <Download className="h-4 w-4 mr-2" />
+          Download CSV
+        </Button>
+        <Button
+          onClick={handleDownloadExcel}
+          variant="outline"
+          disabled={exportData.length === 0}
+          data-testid="button-download-excel"
+        >
+          <Download className="h-4 w-4 mr-2" />
+          Download Excel
+        </Button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv,.xlsx,.xls"
+          onChange={handleFileUpload}
+          className="hidden"
+          data-testid="input-file-upload"
+        />
+        <Button
+          onClick={() => fileInputRef.current?.click()}
+          variant="outline"
+          disabled={uploadMutation.isPending}
+          data-testid="button-upload"
+        >
+          <Upload className="h-4 w-4 mr-2" />
+          {uploadMutation.isPending ? 'Uploading...' : 'Upload CSV/Excel'}
+        </Button>
       </div>
 
       {/* Filters */}
