@@ -13,6 +13,15 @@ declare global {
   }
 }
 
+// Extend session to support team authentication
+declare module 'express-session' {
+  interface SessionData {
+    teamId?: string;
+    gameId?: string;
+    teamAuth?: boolean;
+  }
+}
+
 const scryptAsync = promisify(scrypt);
 
 export async function hashPassword(password: string) {
@@ -154,11 +163,123 @@ export function setupAuth(app: Express) {
       res.status(500).json({ error: error.message || "Registration failed" });
     }
   });
+
+  // Team login endpoint - allows multiple concurrent sessions
+  app.post("/api/team-login", async (req, res) => {
+    try {
+      const { gameId, teamName, password } = req.body;
+
+      if (!gameId || !teamName || !password) {
+        return res.status(400).json({ error: "Game ID, team name, and password are required" });
+      }
+
+      // Find team by game and team name
+      const teams = await storage.getTeamsByGame(gameId);
+      const team = teams.find(t => t.teamName === teamName && !t.isAI);
+
+      if (!team) {
+        return res.status(401).json({ error: "Invalid team credentials" });
+      }
+
+      if (!team.password) {
+        return res.status(401).json({ error: "This team does not have password access enabled" });
+      }
+
+      // Verify password
+      const isValid = await comparePasswords(password, team.password);
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid team credentials" });
+      }
+
+      // Store team session (not using passport for team logins to allow concurrent sessions)
+      req.session.teamId = team.id;
+      req.session.gameId = gameId;
+      req.session.teamAuth = true;
+
+      // Return team info without password
+      const { password: _, ...teamWithoutPassword } = team;
+      res.json({ team: teamWithoutPassword });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Team login failed" });
+    }
+  });
+
+  // Change user password
+  app.post("/api/change-password", requireAuth, async (req, res) => {
+    try {
+      const { currentPassword, newPassword } = req.body;
+
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({ error: "Current and new passwords are required" });
+      }
+
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: "New password must be at least 6 characters" });
+      }
+
+      const user = await storage.getUser(req.user!.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Verify current password
+      const isValid = await comparePasswords(currentPassword, user.password);
+      if (!isValid) {
+        return res.status(401).json({ error: "Current password is incorrect" });
+      }
+
+      // Hash new password and update
+      const hashedPassword = await hashPassword(newPassword);
+      await storage.updateUser(user.id, { password: hashedPassword });
+
+      res.json({ message: "Password changed successfully" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Password change failed" });
+    }
+  });
+
+  // Change team password
+  app.post("/api/change-team-password", async (req, res) => {
+    try {
+      const { teamId, currentPassword, newPassword } = req.body;
+
+      if (!teamId || !currentPassword || !newPassword) {
+        return res.status(400).json({ error: "Team ID, current password, and new password are required" });
+      }
+
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: "New password must be at least 6 characters" });
+      }
+
+      const team = await storage.getTeam(teamId);
+      if (!team) {
+        return res.status(404).json({ error: "Team not found" });
+      }
+
+      if (!team.password) {
+        return res.status(400).json({ error: "This team does not have password access enabled" });
+      }
+
+      // Verify current password
+      const isValid = await comparePasswords(currentPassword, team.password);
+      if (!isValid) {
+        return res.status(401).json({ error: "Current password is incorrect" });
+      }
+
+      // Hash new password and update
+      const hashedPassword = await hashPassword(newPassword);
+      await storage.updateTeam(teamId, { password: hashedPassword });
+
+      res.json({ message: "Team password changed successfully" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Team password change failed" });
+    }
+  });
 }
 
-// Middleware to require authentication
+// Middleware to require authentication (user or team)
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!req.isAuthenticated()) {
+  if (!req.isAuthenticated() && !req.session.teamAuth) {
     return res.status(401).json({ error: "Authentication required" });
   }
   next();

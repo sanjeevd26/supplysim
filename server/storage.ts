@@ -34,6 +34,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
 
   // Games
   createGame(game: InsertGame): Promise<Game>;
@@ -198,13 +199,21 @@ export class MemStorage implements IStorage {
     const user: User = { 
       id,
       username: insertUser.username,
-      email: insertUser.email,
+      email: insertUser.email ?? null,
       password: insertUser.password,
       role: insertUser.role ?? 'player',
       createdAt: new Date(),
     };
     this.users.set(id, user);
     return user;
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
+    const user = this.users.get(id);
+    if (!user) return undefined;
+    const updated = { ...user, ...updates };
+    this.users.set(id, updated);
+    return updated;
   }
 
   // Games

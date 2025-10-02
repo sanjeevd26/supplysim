@@ -84,6 +84,7 @@ export const teams = pgTable("teams", {
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
   teamName: text("team_name").notNull(),
   email: text("email"), // for human teams
+  password: text("password"), // hashed password for team login (enables multiple players with same credentials)
   isAI: boolean("is_ai").notNull().default(false),
   score: integer("score").notNull().default(0),
   cumulativeScore: real("cumulative_score").notNull().default(0),
@@ -108,6 +109,30 @@ export const insertTeamSchema = createInsertSchema(teams).omit({
 
 export type InsertTeam = z.infer<typeof insertTeamSchema>;
 export type Team = typeof teams.$inferSelect;
+
+// Team login schema
+export const teamLoginSchema = z.object({
+  gameId: z.string().min(1, "Game ID is required"),
+  teamName: z.string().min(1, "Team name is required"),
+  password: z.string().min(1, "Password is required"),
+});
+
+export type TeamLogin = z.infer<typeof teamLoginSchema>;
+
+// Password change schemas
+export const changeUserPasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z.string().min(6, "New password must be at least 6 characters"),
+});
+
+export const changeTeamPasswordSchema = z.object({
+  teamId: z.string().min(1, "Team ID is required"),
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z.string().min(6, "New password must be at least 6 characters"),
+});
+
+export type ChangeUserPassword = z.infer<typeof changeUserPasswordSchema>;
+export type ChangeTeamPassword = z.infer<typeof changeTeamPasswordSchema>;
 
 // Participants table - tracks which users are in which teams
 export const participants = pgTable("participants", {
