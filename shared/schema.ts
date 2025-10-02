@@ -177,8 +177,13 @@ export const distribution = pgTable("distribution", {
   teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
   round: integer("round").notNull(),
+  tdp: integer("tdp").notNull(), // 1, 2, or 3
   fromLocation: text("from_location").notNull(),
   toLocation: text("to_location").notNull(),
+  fromLocationId: varchar("from_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  toLocationId: varchar("to_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  quantityRequested: integer("quantity_requested").notNull(), // Units to ship
   truck30Count: integer("truck30_count").notNull().default(0),
   truck60Count: integer("truck60_count").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -188,6 +193,8 @@ export const insertDistributionSchema = createInsertSchema(distribution).omit({
   id: true,
   createdAt: true,
 }).extend({
+  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+  quantityRequested: z.number().min(0, "Quantity cannot be negative"),
   truck30Count: z.number().min(0, "Truck count cannot be negative").optional(),
   truck60Count: z.number().min(0, "Truck count cannot be negative").optional(),
 });

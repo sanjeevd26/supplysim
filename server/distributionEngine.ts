@@ -140,14 +140,9 @@ function processDistributionPlan(
   // Calculate total truck capacity in pallets
   const preBookedCapacity = (decision.truck30Count * 30) + (decision.truck60Count * 60);
   
-  // TODO: Distribution decisions need to specify product and quantity
-  // For now, we'll create a placeholder result
-  // In a complete implementation, distribution decisions would include:
-  // - productId: which product to ship
-  // - quantityRequested: how many units to ship
-  
-  const productId = ''; // PLACEHOLDER - needs to come from decision
-  const quantityRequested = 0; // PLACEHOLDER - needs to come from decision
+  // Get product and quantity from decision
+  const productId = decision.productId;
+  const quantityRequested = decision.quantityRequested;
   
   // Check inventory availability at source location
   const inventoryKey = `${decision.teamId}-${decision.fromLocationId}-${productId}`;

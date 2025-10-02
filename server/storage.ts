@@ -526,14 +526,17 @@ export class MemStorage implements IStorage {
     const existing = Array.from(this.distribution.values()).find(
       d => d.teamId === insertDistribution.teamId && 
            d.round === insertDistribution.round &&
+           d.tdp === insertDistribution.tdp &&
            d.fromLocation === insertDistribution.fromLocation &&
-           d.toLocation === insertDistribution.toLocation
+           d.toLocation === insertDistribution.toLocation &&
+           d.productId === insertDistribution.productId
     );
 
     if (existing) {
       // Update existing - preserve existing values if not provided
       const updated: Distribution = {
         ...existing,
+        quantityRequested: insertDistribution.quantityRequested,
         truck30Count: insertDistribution.truck30Count !== undefined ? insertDistribution.truck30Count : existing.truck30Count,
         truck60Count: insertDistribution.truck60Count !== undefined ? insertDistribution.truck60Count : existing.truck60Count,
       };
@@ -548,8 +551,13 @@ export class MemStorage implements IStorage {
       teamId: insertDistribution.teamId,
       gameId: insertDistribution.gameId,
       round: insertDistribution.round,
+      tdp: insertDistribution.tdp,
       fromLocation: insertDistribution.fromLocation,
       toLocation: insertDistribution.toLocation,
+      fromLocationId: insertDistribution.fromLocationId,
+      toLocationId: insertDistribution.toLocationId,
+      productId: insertDistribution.productId,
+      quantityRequested: insertDistribution.quantityRequested,
       truck30Count: insertDistribution.truck30Count ?? 0,
       truck60Count: insertDistribution.truck60Count ?? 0,
       createdAt: new Date(),
