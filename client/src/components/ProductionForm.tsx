@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,7 @@ export default function ProductionForm({ gameId, teamId, round }: ProductionForm
     2: [],
     3: [],
   });
+  const [isHydrated, setIsHydrated] = useState(false);
   const { toast } = useToast();
 
   const { data: productionLines = [] } = useQuery<ProductionLine[]>({
@@ -73,6 +74,40 @@ export default function ProductionForm({ gameId, teamId, round }: ProductionForm
     queryKey: ['/api/games', gameId, 'locations'],
     enabled: !!gameId,
   });
+
+  const { data: existingPlans = [] } = useQuery<any[]>({
+    queryKey: ['/api/teams', teamId, 'production', round],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/teams/${teamId}/production?round=${round}`);
+      return await res.json();
+    },
+    enabled: !!teamId && !!round,
+  });
+
+  useEffect(() => {
+    setIsHydrated(false);
+    setPlans({ 1: [], 2: [], 3: [] });
+  }, [teamId, round, gameId]);
+
+  useEffect(() => {
+    if (existingPlans.length > 0 && !isHydrated) {
+      const hydratedPlans: Record<1 | 2 | 3, ProductionPlan[]> = { 1: [], 2: [], 3: [] };
+      
+      existingPlans.forEach((plan: any) => {
+        if (plan.tdp >= 1 && plan.tdp <= 3) {
+          hydratedPlans[plan.tdp as 1 | 2 | 3].push({
+            productionLineId: plan.productionLineId,
+            productId: plan.productId,
+            quantity: plan.quantity.toString(),
+            priority: plan.priority.toString(),
+          });
+        }
+      });
+      
+      setPlans(hydratedPlans);
+      setIsHydrated(true);
+    }
+  }, [existingPlans, isHydrated]);
 
   const submitProductionMutation = useMutation({
     mutationFn: async (tdp: 1 | 2 | 3) => {
@@ -129,10 +164,11 @@ export default function ProductionForm({ gameId, teamId, round }: ProductionForm
 
   const copyToAllTdps = () => {
     const currentPlans = plans[selectedTdp];
+    const deepClone = currentPlans.map(plan => ({ ...plan }));
     setPlans({
-      1: [...currentPlans],
-      2: [...currentPlans],
-      3: [...currentPlans],
+      1: deepClone.map(p => ({ ...p })),
+      2: deepClone.map(p => ({ ...p })),
+      3: deepClone.map(p => ({ ...p })),
     });
     toast({ title: 'Plans copied to all TDPs!' });
   };
