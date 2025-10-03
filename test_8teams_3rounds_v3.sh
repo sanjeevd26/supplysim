@@ -94,24 +94,24 @@ PRODUCTS_DATA=$(curl -s "$BASE_URL/api/games/$GAME_ID/products" -H "Cookie: conn
 LOCATIONS_DATA=$(curl -s "$BASE_URL/api/games/$GAME_ID/locations" -H "Cookie: connect.sid=${TEAM_COOKIES[0]}")
 PROD_LINES_DATA=$(curl -s "$BASE_URL/api/games/$GAME_ID/production-lines" -H "Cookie: connect.sid=${TEAM_COOKIES[0]}")
 
-# Extract product
+# Extract product (first one only, properly)
 PRODUCT_ID=$(echo "$PRODUCTS_DATA" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-PRODUCT_NAME=$(echo "$PRODUCTS_DATA" | grep "\"id\":\"$PRODUCT_ID\"" | grep -o '"name":"[^"]*"' | cut -d'"' -f4)
+PRODUCT_NAME=$(echo "$PRODUCTS_DATA" | grep -o "\"id\":\"$PRODUCT_ID\"[^}]*\"name\":\"[^\"]*\"" | grep -o '"name":"[^"]*"' | cut -d'"' -f4)
 
-# Extract depot
-DEPOT_ENTRY=$(echo "$LOCATIONS_DATA" | grep '"type":"depot"' | head -1)
-DEPOT_ID=$(echo "$DEPOT_ENTRY" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-DEPOT_NAME=$(echo "$DEPOT_ENTRY" | grep -o '"name":"[^"]*"' | head -1 | cut -d'"' -f4)
+# Extract factory (must come first in pipe)
+FACTORY_DATA=$(echo "$LOCATIONS_DATA" | tr '\n' ' ' | grep -o '"id":"[^"]*","gameId":"[^"]*","name":"[^"]*","type":"factory"' | head -1)
+FACTORY_ID=$(echo "$FACTORY_DATA" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+FACTORY_NAME=$(echo "$FACTORY_DATA" | grep -o '"name":"[^"]*"' | head -1 | cut -d'"' -f4)
 
 # Extract hub
-HUB_ENTRY=$(echo "$LOCATIONS_DATA" | grep '"type":"hub"' | head -1)
-HUB_ID=$(echo "$HUB_ENTRY" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-HUB_NAME=$(echo "$HUB_ENTRY" | grep -o '"name":"[^"]*"' | head -1 | cut -d'"' -f4)
+HUB_DATA=$(echo "$LOCATIONS_DATA" | tr '\n' ' ' | grep -o '"id":"[^"]*","gameId":"[^"]*","name":"[^"]*","type":"hub"' | head -1)
+HUB_ID=$(echo "$HUB_DATA" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+HUB_NAME=$(echo "$HUB_DATA" | grep -o '"name":"[^"]*"' | head -1 | cut -d'"' -f4)
 
-# Extract factory
-FACTORY_ENTRY=$(echo "$LOCATIONS_DATA" | grep '"type":"factory"' | head -1)
-FACTORY_ID=$(echo "$FACTORY_ENTRY" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-FACTORY_NAME=$(echo "$FACTORY_ENTRY" | grep -o '"name":"[^"]*"' | head -1 | cut -d'"' -f4)
+# Extract depot  
+DEPOT_DATA=$(echo "$LOCATIONS_DATA" | tr '\n' ' ' | grep -o '"id":"[^"]*","gameId":"[^"]*","name":"[^"]*","type":"depot"' | head -1)
+DEPOT_ID=$(echo "$DEPOT_DATA" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+DEPOT_NAME=$(echo "$DEPOT_DATA" | grep -o '"name":"[^"]*"' | head -1 | cut -d'"' -f4)
 
 # Extract production line
 PROD_LINE_ID=$(echo "$PROD_LINES_DATA" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
