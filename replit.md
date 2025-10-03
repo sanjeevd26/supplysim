@@ -10,6 +10,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates (December 2024)
 
+### Forecast Accuracy Calculation Fix (October 3, 2024)
+- **Critical Bug Fixed**: Forecast accuracy was incorrectly showing 100% because it compared forecasts against team's allocated market share instead of total market demand
+- **Root Cause**: Teams forecast total market demand, but calculation compared against competitive allocation (team's share based on pricing/promotion)
+- **Solution**: Changed calculation to sum `demandedUnits` across ALL teams (from `allSalesResults`) to get true total market demand at depot/product/TDP level
+- **Impact**: Forecast accuracy now properly reflects forecasting errors from random market variations (20-30% general error + product-specific volatility)
+- **Example**: If team forecasts 1000 units and market generates 1050 units (with random variation), accuracy reflects the 5% error, regardless of team's competitive share (which might be only 350 units)
+
 ### Production & Distribution Form State Management (October 3, 2024)
 - **Complete UI Implementation**: Built ProductionForm.tsx and DistributionForm.tsx with TDP-based tabs, capacity tracking, route selection, and multi-plan submission
 - **State Management Fixes**: Resolved critical bugs:
