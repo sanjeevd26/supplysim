@@ -10,6 +10,14 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates (December 2024)
 
+### E2E Testing & Gemini Inventory Bug Fix (October 3, 2024)
+- **Critical Bug Fixed**: Gemini AI inventory generation was using placeholder IDs ("factory-1-id") instead of actual location/product UUIDs
+- **Root Cause**: Prompt showed example output format but didn't include actual IDs, so Gemini copied the example placeholders
+- **Solution**: Updated prompt in geminiService.ts to include actual location/product UUIDs with explicit instruction to use exact IDs
+- **Impact**: Foreign key constraint violations resolved, inventory creation successful
+- **Verification**: Created multiple test games with 8 human teams + 3 rounds, confirmed "AI calculation successful" and "720 initial inventory records (90 per team)" in logs
+- **Test Games Created**: Successfully created games (IDs: a00932d9..., e78fa4b1..., 98cab75f..., c1d972f0...) each with 8 teams, 3 rounds, full supply chain seeding
+
 ### Production & Distribution Form State Management (October 3, 2024)
 - **Complete UI Implementation**: Built ProductionForm.tsx and DistributionForm.tsx with TDP-based tabs, capacity tracking, route selection, and multi-plan submission
 - **State Management Fixes**: Resolved critical bugs:
