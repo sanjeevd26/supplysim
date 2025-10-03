@@ -10,14 +10,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates (December 2024)
 
-### Human Team Decision Submission & Testing (October 3, 2024)
-- **Production API Endpoint**: Created POST /api/games/:gameId/production for human team production decision submission with upsert behavior
-- **Distribution API Verified**: Confirmed POST /api/games/:gameId/distribution correctly validates and saves distribution decisions
-- **E2E Testing Infrastructure**: Developed comprehensive test scripts (Shell and Node.js) to validate 4 decision types across 8 teams and 3 rounds
-- **Root Cause Identified**: Human teams were unable to replenish inventory because production/distribution endpoints were missing or untested
-- **Test Results**: Production endpoint works perfectly (72 records saved for 8 teams × 3 rounds × 3 TDPs). Distribution endpoint validated with correct schema.
-- **UI Documentation**: Created comprehensive guide (UI_DECISION_FORMS.md) for implementing production and distribution forms in frontend
-- **Key Finding**: System architecture auto-generates decisions ONLY for AI teams. Human teams must submit all 4 decision types via API: forecasts ✅, pricing ✅, production ✅ (API ready), distribution ✅ (API ready). UI forms needed for production and distribution.
+### Production & Distribution Form State Management (October 3, 2024)
+- **Complete UI Implementation**: Built ProductionForm.tsx and DistributionForm.tsx with TDP-based tabs, capacity tracking, route selection, and multi-plan submission
+- **State Management Fixes**: Resolved critical bugs:
+  - Deep-cloning in "Copy to All TDPs" prevents cross-TDP mutation
+  - Prop-change detection resets hydration state when teamId/round/gameId changes
+  - Query-based hydration loads existing decisions from GET endpoints
+- **Data Persistence**: Forms now correctly load previously saved decisions and maintain state across dialog reopenings and team/round switches
+- **API Integration**: Connected to existing upsert endpoints (POST /api/games/:gameId/production, POST /api/games/:gameId/distribution) and fetch endpoints (GET /api/teams/:teamId/production, GET /api/teams/:teamId/distribution)
+- **Human Team Decision Flow Complete**: All 4 decision types now have working UI: Forecasts ✅, Pricing ✅, Production ✅, Distribution ✅
 
 ### Participant-Based Team Resolution & Data Segregation
 - **Secure Team Assignment**: Implemented participant-based team resolution to prevent cross-player data leakage in multiplayer games
