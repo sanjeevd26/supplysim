@@ -10,6 +10,7 @@ import {
   insertForecastSchema,
   insertPricingSchema,
   insertDistributionSchema,
+  insertProductionDecisionSchema,
   insertUserSchema,
   insertRegionSchema,
   insertCategorySchema,
@@ -743,6 +744,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const distribution = await storage.getDistributionByTeamAndRound(req.params.teamId, round);
       res.json(distribution);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Submit production decision (upsert)
+  app.post('/api/games/:gameId/production', async (req, res) => {
+    try {
+      // Validate game exists and is in progress
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+      if (game.status !== 'in-progress') {
+        return res.status(400).json({ message: 'Game is not in progress' });
+      }
+
+      // Validate team exists and belongs to game
+      const team = await storage.getTeam(req.body.teamId);
+      if (!team || team.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Invalid team for this game' });
+      }
+
+      const validated = insertProductionDecisionSchema.parse({
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        round: req.body.round ?? game.currentRound,
+        productionLineId: req.body.productionLineId,
+        productId: req.body.productId,
+        tdp: req.body.tdp,
+        quantity: req.body.quantity,
+        priority: req.body.priority,
+      });
+
+      const production = await storage.upsertProductionDecision(validated);
+
+      // Broadcast decision submitted
+      broadcastToGame(req.params.gameId, {
+        type: 'decision_submitted',
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        decisionType: 'production',
+      });
+
+      res.json(production);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get production decisions for a team and round
+  app.get('/api/teams/:teamId/production', async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const production = await storage.getProductionDecisionsByTeamAndRound(req.params.teamId, round);
+      res.json(production);
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
