@@ -3,11 +3,16 @@ import { useLocation, useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeft, BarChart3 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
 import type { Game, Team, User } from "@shared/schema";
+import ForecastForm from "@/components/ForecastForm";
+import PricingForm from "@/components/PricingForm";
+import ProductionForm from "@/components/ProductionForm";
+import DistributionForm from "@/components/DistributionForm";
 
 export default function Game() {
   const [, navigate] = useLocation();
@@ -15,6 +20,7 @@ export default function Game() {
   const gameId = params.gameId;
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const [joinAttempted, setJoinAttempted] = useState(false);
+  const [openDialog, setOpenDialog] = useState<'forecast' | 'pricing' | 'production' | 'distribution' | null>(null);
   const { toast } = useToast();
   const ws = useWebSocket();
 
@@ -340,7 +346,7 @@ export default function Game() {
           </div>
         )}
 
-        {game.status === 'in-progress' && (
+        {game.status === 'in-progress' && myTeam && (
           <Card>
             <CardHeader>
               <CardTitle>Game Actions</CardTitle>
@@ -350,9 +356,18 @@ export default function Game() {
                 Submit your decisions for Round {game.currentRound}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" data-testid="button-forecast">Submit Forecast</Button>
-                <Button variant="outline" data-testid="button-pricing">Set Pricing</Button>
-                <Button variant="outline" data-testid="button-distribution">Plan Distribution</Button>
+                <Button variant="outline" onClick={() => setOpenDialog('forecast')} data-testid="button-forecast">
+                  Submit Forecast
+                </Button>
+                <Button variant="outline" onClick={() => setOpenDialog('pricing')} data-testid="button-pricing">
+                  Set Pricing
+                </Button>
+                <Button variant="outline" onClick={() => setOpenDialog('production')} data-testid="button-production">
+                  Plan Production
+                </Button>
+                <Button variant="outline" onClick={() => setOpenDialog('distribution')} data-testid="button-distribution">
+                  Plan Distribution
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -375,6 +390,42 @@ export default function Game() {
           </Card>
         )}
       </main>
+
+      <Dialog open={openDialog === 'forecast'} onOpenChange={(open) => !open && setOpenDialog(null)}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Submit Forecast</DialogTitle>
+          </DialogHeader>
+          {myTeam && <ForecastForm gameId={gameId!} teamId={myTeam.id} round={game.currentRound} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={openDialog === 'pricing'} onOpenChange={(open) => !open && setOpenDialog(null)}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Set Pricing</DialogTitle>
+          </DialogHeader>
+          {myTeam && <PricingForm gameId={gameId!} teamId={myTeam.id} round={game.currentRound} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={openDialog === 'production'} onOpenChange={(open) => !open && setOpenDialog(null)}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Plan Production</DialogTitle>
+          </DialogHeader>
+          {myTeam && <ProductionForm gameId={gameId!} teamId={myTeam.id} round={game.currentRound} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={openDialog === 'distribution'} onOpenChange={(open) => !open && setOpenDialog(null)}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Plan Distribution</DialogTitle>
+          </DialogHeader>
+          {myTeam && <DistributionForm gameId={gameId!} teamId={myTeam.id} round={game.currentRound} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
