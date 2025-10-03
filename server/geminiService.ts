@@ -718,12 +718,17 @@ async function calculateInitialInventoryWithAI(
   const prompt = `You are the AI Game Master for SupplySim. Calculate INITIAL INVENTORY for Round 1, TDP 1.
 
 NETWORK STRUCTURE:
-- Factories: ${factories.length} (production sites)
-- Hubs: ${hubs.length} (distribution centers)
-- Depots: ${depots.length} (customer-facing locations)
+Factories (${factories.length}):
+${factories.map(f => `  - ID: "${f.id}" | Name: ${f.name}`).join('\n')}
+
+Hubs (${hubs.length}):
+${hubs.map(h => `  - ID: "${h.id}" | Name: ${h.name}`).join('\n')}
+
+Depots (${depots.length}):
+${depots.map(d => `  - ID: "${d.id}" | Name: ${d.name}`).join('\n')}
 
 PRODUCTS AND PROJECTED DEMAND (Round 1, all 3 TDPs):
-${products.map(p => `- ${p.name}: ${Math.round(projectedDemand.get(p.id) || 0)} units`).join('\n')}
+${products.map(p => `  - ID: "${p.id}" | Name: ${p.name} | Projected Demand: ${Math.round(projectedDemand.get(p.id) || 0)} units`).join('\n')}
 
 STRATEGIC GOAL:
 Create intentional scarcity to ensure 5-7% service losses in Round 1
@@ -741,12 +746,14 @@ CALCULATION RULES:
 4. Introduce slight variations (+/- 10%) between locations within each tier
 5. Ensure every location has inventory for products it can handle
 
+CRITICAL: Use the EXACT location IDs and product IDs provided above in your response!
+
 OUTPUT FORMAT (JSON):
 {
   "inventoryByLocation": [
     {
-      "locationId": "factory-1-id",
-      "productId": "product-1-id",
+      "locationId": "<use exact location ID from above>",
+      "productId": "<use exact product ID from above>",
       "quantity": 2400
     }
   ]
