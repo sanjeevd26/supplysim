@@ -641,8 +641,9 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
         ];
         
         for (const { tdp, forecastedDemand } of tdpForecasts) {
-          // Get actual demand for this specific depot/product/TDP
-          const actualDemand = teamSalesResults
+          // Get TOTAL market demand for this depot/product/TDP (sum across ALL teams)
+          // This represents the actual market demand before competitive allocation
+          const actualDemand = allSalesResults
             .filter(r => 
               r.depotId === forecast.depot && 
               r.productId === forecast.product && 
@@ -915,7 +916,8 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
           { tdp: 3, forecastedDemand: forecast.tdp3 }
         ];
         for (const { tdp, forecastedDemand } of tdpForecasts) {
-          const actualDemand = teamSalesResults
+          // Get TOTAL market demand for this depot/product/TDP (sum across ALL teams)
+          const actualDemand = allSalesResults
             .filter(r => r.depotId === forecast.depot && r.productId === forecast.product && r.tdp === tdp)
             .reduce((sum, r) => sum + r.demandedUnits, 0);
           if (actualDemand > 0) {
