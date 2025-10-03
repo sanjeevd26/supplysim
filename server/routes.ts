@@ -57,9 +57,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Username already exists' });
       }
 
-      const existingEmail = await storage.getUserByEmail(validated.email);
-      if (existingEmail) {
-        return res.status(400).json({ message: 'Email already exists' });
+      if (validated.email) {
+        const existingEmail = await storage.getUserByEmail(validated.email);
+        if (existingEmail) {
+          return res.status(400).json({ message: 'Email already exists' });
+        }
       }
 
       // Hash password before storing
@@ -897,6 +899,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         marketData,
         teamResults: teamResultsWithNames,
       });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get scorecard (cumulative rankings across all rounds)
+  app.get('/api/games/:gameId/scorecard', requireAuth, async (req, res) => {
+    try {
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      
+      // Sort by cumulative score (descending) and assign ranks
+      const sortedTeams = [...teams].sort((a, b) => b.cumulativeScore - a.cumulativeScore);
+      
+      const scorecard = sortedTeams.map((team, index) => ({
+        rank: index + 1,
+        teamId: team.id,
+        teamName: team.teamName,
+        isAI: team.isAI,
+        compositeScore: team.cumulativeScore,
+        revenue: team.revenue,
+        marketShare: team.marketShare,
+        serviceLevel: team.serviceLevel,
+        forecastAccuracy: team.forecastAccuracy,
+        grossMargin: team.grossMargin,
+        daysOnHand: team.daysOnHand,
+        capacityUtilization: team.capacityUtilization,
+        costToServe: team.costToServe,
+        priceRealization: team.priceRealization,
+        spotReliance: team.spotReliance,
+      }));
+      
+      res.json(scorecard);
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
