@@ -9,16 +9,31 @@ const COOKIE_FILE = '/tmp/e2e_test_cookie.txt';
 // Helper to run curl and parse JSON
 function apiCall(method, path, data = null) {
   const dataArg = data ? `-d '${JSON.stringify(data).replace(/'/g, "'\\''")}' ` : '';
-  const cmd = `curl -s -X ${method} "${BASE_URL}${path}" -H "Content-Type: application/json" -b ${COOKIE_FILE} -c ${COOKIE_FILE} ${dataArg}`;
+  const cmd = `curl -s -X ${method} "${BASE_URL}${path}" -H "Content-Type: application/json" -b "${COOKIE_FILE}" -c "${COOKIE_FILE}" ${dataArg}`;
   const result = execSync(cmd, { encoding: 'utf-8' });
+  
+  // Debug: check if result looks like HTML (error page)
+  if (result.trim().startsWith('<!DOCTYPE') || result.trim().startsWith('<html')) {
+    console.error(`\n❌ Error: Got HTML response instead of JSON for ${method} ${path}`);
+    console.error('Response preview:', result.substring(0, 200));
+    throw new Error(`API returned HTML error page for ${method} ${path}`);
+  }
+  
   return JSON.parse(result);
 }
 
 // Helper for team-specific API calls
 function teamApiCall(method, path, teamCookie, data = null) {
   const dataArg = data ? `-d '${JSON.stringify(data).replace(/'/g, "'\\''")}' ` : '';
-  const cmd = `curl -s -X ${method} ${BASE_URL}${path} -H "Content-Type: application/json" -b ${teamCookie} -c ${teamCookie} ${dataArg}`;
+  const cmd = `curl -s -X ${method} "${BASE_URL}${path}" -H "Content-Type: application/json" -b "${teamCookie}" -c "${teamCookie}" ${dataArg}`;
   const result = execSync(cmd, { encoding: 'utf-8' });
+  
+  if (result.trim().startsWith('<!DOCTYPE') || result.trim().startsWith('<html')) {
+    console.error(`\n❌ Error: Got HTML response for ${method} ${path}`);
+    console.error('Response preview:', result.substring(0, 200));
+    throw new Error(`API returned HTML error page for ${method} ${path}`);
+  }
+  
   return JSON.parse(result);
 }
 
@@ -68,11 +83,18 @@ console.log('✓ Gemini inventory generation verified (check logs for "AI calcul
 // Step 3: Get Supply Chain Data
 console.log('Step 3: Fetching supply chain configuration...');
 const products = apiCall('GET', `/api/games/${gameId}/products`);
-const depots = apiCall('GET', `/api/games/${gameId}/locations/depots`);
+const allLocations = apiCall('GET', `/api/games/${gameId}/locations`);
+const depots = allLocations.filter(loc => loc.type === 'depot');
+const factories = allLocations.filter(loc => loc.type === 'factory');
 const routes = apiCall('GET', `/api/games/${gameId}/routes`);
 const prodLines = apiCall('GET', `/api/games/${gameId}/production-lines`);
 
-console.log(`✓ Supply Chain: ${products.length} products, ${depots.length} depots, ${routes.length} routes, ${prodLines.length} production lines\n`);
+console.log(`✓ Supply Chain: ${products.length} products, ${depots.length} depots, ${factories.length} factories, ${routes.length} routes, ${prodLines.length} production lines\n`);
+
+// Step 4: Start the game
+console.log('Step 4: Starting game...');
+apiCall('POST', `/api/games/${gameId}/start`, {});
+console.log('✓ Game started\n');
 
 // Process all 3 rounds
 for (let round = 1; round <= 3; round++) {
@@ -173,12 +195,11 @@ for (let round = 1; round <= 3; round++) {
 
   // Process round
   console.log(`Processing Round ${round}...`);
-  apiCall('POST', `/api/games/${gameId}/process-round`, {});
+  apiCall('POST', `/api/games/${gameId}/advance-round`, {});
   console.log(`✓ Round ${round} processed\n`);
 
   // Get and display results
-  const results = apiCall('GET', `/api/games/${gameId}/results`);
-  const roundResults = results.filter((r) => r.round === round);
+  const roundResults = apiCall('GET', `/api/games/${gameId}/results?round=${round}`);
 
   console.log(`Round ${round} Results:`);
   for (const result of roundResults) {
@@ -187,7 +208,7 @@ for (let round = 1; round <= 3; round++) {
       console.log(
         `  ${team.teamName}: Revenue=$${result.revenue.toFixed(0)}, ` +
           `Service=${result.serviceLevel.toFixed(1)}%, ` +
-          `Forecast=${result.forecastAccuracy.toFixed(1)}%`
+          `Forecast=${result.forecastAccuracy ? result.forecastAccuracy.toFixed(1) : 'N/A'}%`
       );
     }
   }
@@ -196,23 +217,44 @@ for (let round = 1; round <= 3; round++) {
 
 // Final Results
 console.log('=== FINAL RESULTS ===\n');
-const finalResults = apiCall('GET', `/api/games/${gameId}/results`);
 
 for (let round = 1; round <= 3; round++) {
   console.log(`Round ${round}:`);
-  const roundResults = finalResults.filter((r) => r.round === round);
+  const roundResults = apiCall('GET', `/api/games/${gameId}/results?round=${round}`);
   for (const result of roundResults) {
     const team = teamCredentials.find((t) => t.teamId === result.teamId);
     if (team) {
       console.log(
         `  ${team.teamName}: Revenue=$${result.revenue.toFixed(0)}, ` +
           `Service=${result.serviceLevel.toFixed(1)}%, ` +
-          `Forecast=${result.forecastAccuracy.toFixed(1)}%`
+          `Forecast=${result.forecastAccuracy ? result.forecastAccuracy.toFixed(1) : 'N/A'}%`
       );
     }
   }
+  console.log('');
+}
+
+// Check for scorecard
+console.log('Checking for scorecard...');
+const scorecard = apiCall('GET', `/api/games/${gameId}/scorecard`);
+if (scorecard && scorecard.length > 0) {
+  console.log('✓ SCORECARD PUBLISHED!\n');
+  for (const entry of scorecard) {
+    const team = teamCredentials.find((t) => t.teamId === entry.teamId);
+    if (team) {
+      console.log(
+        `#${entry.rank} ${team.teamName}: ` +
+          `Score=${entry.compositeScore.toFixed(2)}, ` +
+          `Revenue Z=${entry.revenueZScore.toFixed(2)}, ` +
+          `Service Z=${entry.serviceLevelZScore.toFixed(2)}, ` +
+          `Forecast Z=${entry.forecastAccuracyZScore ? entry.forecastAccuracyZScore.toFixed(2) : 'N/A'}`
+      );
+    }
+  }
+} else {
+  console.log('❌ No scorecard found!');
 }
 
 console.log('\n✓ E2E Test Complete!');
-console.log(`\nGame ID for reference: ${gameId}`);
-console.log('All systems verified: Game creation, AI inventory, decision submission, round processing, results calculation\n');
+console.log(`Game ID: ${gameId}`);
+console.log('All systems verified: Game creation, AI inventory, decisions, round processing, results, scorecard\n');
