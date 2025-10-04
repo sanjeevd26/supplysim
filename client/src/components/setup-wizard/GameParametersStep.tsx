@@ -1,0 +1,214 @@
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Pencil, Save, X } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Game } from "@shared/schema";
+
+interface GameParametersStepProps {
+  game: Game;
+}
+
+export default function GameParametersStep({ game }: GameParametersStepProps) {
+  const { toast } = useToast();
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: game.name,
+    totalRounds: game.totalRounds,
+    roundDurationMinutes: game.roundDurationMinutes,
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (updates: Partial<Game>) => {
+      return apiRequest('PATCH', `/api/games/${game.id}`, updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', game.id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/games'] });
+      setIsEditing(false);
+      toast({
+        title: "Game parameters updated",
+        description: "Changes saved successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleEdit = () => {
+    setIsEditing(true);
+    setEditForm({
+      name: game.name,
+      totalRounds: game.totalRounds,
+      roundDurationMinutes: game.roundDurationMinutes,
+    });
+  };
+
+  const handleSave = () => {
+    updateMutation.mutate(editForm);
+  };
+
+  const handleCancel = () => {
+    setIsEditing(false);
+    setEditForm({
+      name: game.name,
+      totalRounds: game.totalRounds,
+      roundDurationMinutes: game.roundDurationMinutes,
+    });
+  };
+
+  const formatDuration = (minutes: number) => {
+    if (minutes >= 1440) {
+      return `${Math.round(minutes / 1440)} days`;
+    } else if (minutes >= 60) {
+      return `${Math.round(minutes / 60)} hours`;
+    }
+    return `${minutes} minutes`;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-muted/50 p-4 rounded-lg">
+        <p className="text-sm text-muted-foreground">
+          Configure the basic parameters for your supply chain simulation game.
+        </p>
+      </div>
+
+      <div className="border rounded-lg p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-semibold">Game Parameters</h3>
+          {!isEditing && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleEdit}
+              data-testid="button-edit-parameters"
+            >
+              <Pencil className="h-4 w-4 mr-2" />
+              Edit
+            </Button>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          {/* Game Name */}
+          <div>
+            <Label htmlFor="gameName">Game Name</Label>
+            {isEditing ? (
+              <Input
+                id="gameName"
+                value={editForm.name}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                className="mt-1.5"
+                data-testid="input-game-name"
+              />
+            ) : (
+              <p className="mt-1.5 text-lg font-medium">{game.name}</p>
+            )}
+          </div>
+
+          {/* Total Rounds */}
+          <div>
+            <Label htmlFor="totalRounds">Number of Rounds</Label>
+            {isEditing ? (
+              <Input
+                id="totalRounds"
+                type="number"
+                min="1"
+                max="36"
+                value={editForm.totalRounds}
+                onChange={(e) => setEditForm({ ...editForm, totalRounds: parseInt(e.target.value) || 1 })}
+                className="mt-1.5"
+                data-testid="input-total-rounds"
+              />
+            ) : (
+              <p className="mt-1.5 text-lg font-medium">{game.totalRounds} rounds</p>
+            )}
+            <p className="text-xs text-muted-foreground mt-1">
+              Each round represents 1 month of business activity (3 TDPs)
+            </p>
+          </div>
+
+          {/* Round Duration */}
+          <div>
+            <Label htmlFor="roundDuration">Round Duration (minutes)</Label>
+            {isEditing ? (
+              <div>
+                <Input
+                  id="roundDuration"
+                  type="number"
+                  min="5"
+                  value={editForm.roundDurationMinutes}
+                  onChange={(e) => setEditForm({ ...editForm, roundDurationMinutes: parseInt(e.target.value) || 5 })}
+                  className="mt-1.5"
+                  data-testid="input-round-duration"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {formatDuration(editForm.roundDurationMinutes)} per round
+                </p>
+              </div>
+            ) : (
+              <p className="mt-1.5 text-lg font-medium">{formatDuration(game.roundDurationMinutes)}</p>
+            )}
+            <p className="text-xs text-muted-foreground mt-1">
+              Time allocated for teams to make decisions each round
+            </p>
+          </div>
+
+          {/* Static Game Info */}
+          <div className="pt-4 border-t">
+            <h4 className="font-medium mb-3">Additional Information</h4>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Admin Email:</span>
+                <span className="font-medium">{game.adminEmail}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Teams:</span>
+                <span className="font-medium">{game.humanTeams} human / {game.totalTeams - game.humanTeams} AI ({game.totalTeams} total)</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Current Round:</span>
+                <span className="font-medium">{game.currentRound}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Status:</span>
+                <span className="font-medium capitalize">{game.status}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          {isEditing && (
+            <div className="flex gap-2 pt-4">
+              <Button
+                onClick={handleSave}
+                disabled={updateMutation.isPending}
+                data-testid="button-save-parameters"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                Save Changes
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleCancel}
+                data-testid="button-cancel-parameters"
+              >
+                <X className="h-4 w-4 mr-2" />
+                Cancel
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
