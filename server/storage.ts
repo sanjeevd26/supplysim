@@ -1196,7 +1196,7 @@ export class MemStorage implements IStorage {
       factoryId: emberdale.id,
       name: 'PL1',
       capacityPerTDP: 200000,
-      productIds: [superFuel.id],
+      productIds: [nutron.id],
     });
 
     await this.createProductionLine({
@@ -1212,7 +1212,7 @@ export class MemStorage implements IStorage {
       factoryId: emberdale.id,
       name: 'PL3',
       capacityPerTDP: 300000,
-      productIds: [nutron.id, vitaMax.id],
+      productIds: [superFuel.id, vitaMax.id],
     });
 
     await this.createProductionLine({
@@ -1220,7 +1220,7 @@ export class MemStorage implements IStorage {
       factoryId: emberdale.id,
       name: 'PL4',
       capacityPerTDP: 300000,
-      productIds: [nutron.id, vitaMax.id],
+      productIds: [superFuel.id, vitaMax.id],
     });
 
     // Navanya lines
@@ -1287,7 +1287,7 @@ export class MemStorage implements IStorage {
       factoryId: vidyapur.id,
       name: 'PL1',
       capacityPerTDP: 250000,
-      productIds: [superFuel.id],
+      productIds: [nutron.id],
     });
 
     await this.createProductionLine({
@@ -1303,7 +1303,15 @@ export class MemStorage implements IStorage {
       factoryId: vidyapur.id,
       name: 'PL3',
       capacityPerTDP: 350000,
-      productIds: [nutron.id, vitaMax.id],
+      productIds: [superFuel.id, vitaMax.id],
+    });
+
+    await this.createProductionLine({
+      gameId,
+      factoryId: vidyapur.id,
+      name: 'PL4',
+      capacityPerTDP: 350000,
+      productIds: [superFuel.id, vitaMax.id],
     });
 
     // Create routes (Factory -> Hub -> Depot)
