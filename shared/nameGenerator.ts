@@ -22,36 +22,48 @@ function mulberry32(seed: number) {
   };
 }
 
-// Name vocabulary banks - European (Developed Market)
-const EUROPEAN_REGION_NAMES = [
-  'Bavaria', 'Tuscany', 'Catalonia', 'Provence', 'Lombardy', 'Andalusia',
-  'Brittany', 'Saxony', 'Flanders', 'Burgundy', 'Valencia', 'Galicia'
+// Name vocabulary banks - European-sounding (Developed Market)
+const EUROPEAN_REGION_PREFIXES = [
+  'Nova', 'Alta', 'Magna', 'Terra', 'Brava', 'Costa', 'Sierra', 'Valle',
+  'Monte', 'Prima', 'Vera', 'Bella', 'Clara', 'Luna'
 ];
 
-const EUROPEAN_CITY_NAMES = [
-  'Munich', 'Milan', 'Barcelona', 'Lyon', 'Hamburg', 'Marseille',
-  'Frankfurt', 'Turin', 'Seville', 'Brussels', 'Amsterdam', 'Zurich',
-  'Vienna', 'Copenhagen', 'Stockholm', 'Oslo', 'Geneva', 'Dresden',
-  'Prague', 'Budapest', 'Warsaw', 'Lisbon', 'Madrid', 'Rome',
-  'Athens', 'Dublin', 'Helsinki', 'Cologne', 'Stuttgart', 'Antwerp',
-  'Porto', 'Valencia', 'Bilbao', 'Strasbourg', 'Toulouse', 'Nice',
-  'Bologna', 'Florence', 'Naples', 'Krakow', 'Gothenburg', 'Bergen'
+const EUROPEAN_REGION_SUFFIXES = [
+  'varia', 'donia', 'lonia', 'marca', 'burgia', 'tania', 'vencia', 'lusia',
+  'rania', 'sonia', 'govia', 'rovia', 'lavia', 'dalia'
 ];
 
-// Name vocabulary banks - Indian (Emerging Market)
-const INDIAN_REGION_NAMES = [
-  'Maharashtra', 'Karnataka', 'Tamil Nadu', 'Gujarat', 'Rajasthan', 'Punjab',
-  'Kerala', 'Telangana', 'Haryana', 'Uttar Pradesh', 'Madhya Pradesh', 'Bengal'
+const EUROPEAN_CITY_PREFIXES = [
+  'Alten', 'Bren', 'Carlsen', 'Delen', 'Elmen', 'Fran', 'Greven', 'Halden',
+  'Inden', 'Jorden', 'Karlen', 'Loren', 'Maren', 'Norden', 'Olsen', 'Praten',
+  'Raven', 'Soren', 'Traden', 'Urben', 'Valen', 'Warden', 'Yoren', 'Zalen'
 ];
 
-const INDIAN_CITY_NAMES = [
-  'Mumbai', 'Bangalore', 'Chennai', 'Hyderabad', 'Pune', 'Ahmedabad',
-  'Jaipur', 'Kolkata', 'Chandigarh', 'Lucknow', 'Indore', 'Kochi',
-  'Coimbatore', 'Nagpur', 'Surat', 'Vadodara', 'Bhopal', 'Mysore',
-  'Visakhapatnam', 'Kanpur', 'Thane', 'Aurangabad', 'Nashik', 'Rajkot',
-  'Madurai', 'Vijayawada', 'Varanasi', 'Agra', 'Jodhpur', 'Udaipur',
-  'Mangalore', 'Ludhiana', 'Amritsar', 'Guwahati', 'Patna', 'Ranchi',
-  'Thiruvananthapuram', 'Calicut', 'Trichy', 'Salem', 'Dehradun', 'Gurgaon'
+const EUROPEAN_CITY_SUFFIXES = [
+  'burg', 'stadt', 'heim', 'dorf', 'furt', 'haven', 'dam', 'wich',
+  'ton', 'ville', 'mark', 'feld', 'stein', 'berg', 'hausen', 'ingen'
+];
+
+// Name vocabulary banks - Indian-sounding (Emerging Market)
+const INDIAN_REGION_PREFIXES = [
+  'Maha', 'Raja', 'Karna', 'Andhra', 'Tamil', 'Gujara', 'Kerala', 'Madhya',
+  'Uttar', 'Hima', 'Ganga', 'Yamuna', 'Narmada', 'Krishna'
+];
+
+const INDIAN_REGION_SUFFIXES = [
+  'puram', 'desh', 'rashtra', 'kshetra', 'nagar', 'bad', 'pur',
+  'garh', 'giri', 'puri', 'sthana', 'patna', 'vati', 'pradesh'
+];
+
+const INDIAN_CITY_PREFIXES = [
+  'Ananda', 'Bharat', 'Chandra', 'Deva', 'Ganga', 'Hima', 'Jaya', 'Krishna',
+  'Lakshmi', 'Mitra', 'Nanda', 'Prana', 'Rama', 'Shanti', 'Surya', 'Tejas',
+  'Udaya', 'Vara', 'Vijaya', 'Yasha', 'Amrita', 'Bodhi', 'Deepa', 'Kiran'
+];
+
+const INDIAN_CITY_SUFFIXES = [
+  'pur', 'puram', 'nagar', 'bad', 'garh', 'ganj', 'wadi', 'durg',
+  'palli', 'patna', 'kota', 'gram', 'vati', 'pura', 'varam', 'khand'
 ];
 
 const FACTORY_PREFIXES = [
@@ -120,11 +132,15 @@ function pickUnique<T>(
 
 // Generate region name based on market type
 function generateRegionName(rng: () => number, used: Set<string>, marketType: 'developed' | 'emerging'): string {
-  const names = marketType === 'developed' ? EUROPEAN_REGION_NAMES : INDIAN_REGION_NAMES;
+  const prefixes = marketType === 'developed' ? EUROPEAN_REGION_PREFIXES : INDIAN_REGION_PREFIXES;
+  const suffixes = marketType === 'developed' ? EUROPEAN_REGION_SUFFIXES : INDIAN_REGION_SUFFIXES;
+  
   let name = '';
   let attempts = 0;
   while ((!name || used.has(name)) && attempts < 100) {
-    name = names[Math.floor(rng() * names.length)];
+    const prefix = prefixes[Math.floor(rng() * prefixes.length)];
+    const suffix = suffixes[Math.floor(rng() * suffixes.length)];
+    name = prefix + suffix;
     attempts++;
   }
   used.add(name);
@@ -133,11 +149,15 @@ function generateRegionName(rng: () => number, used: Set<string>, marketType: 'd
 
 // Generate city name based on market type
 function generateCityName(rng: () => number, used: Set<string>, marketType: 'developed' | 'emerging'): string {
-  const names = marketType === 'developed' ? EUROPEAN_CITY_NAMES : INDIAN_CITY_NAMES;
+  const prefixes = marketType === 'developed' ? EUROPEAN_CITY_PREFIXES : INDIAN_CITY_PREFIXES;
+  const suffixes = marketType === 'developed' ? EUROPEAN_CITY_SUFFIXES : INDIAN_CITY_SUFFIXES;
+  
   let name = '';
   let attempts = 0;
   while ((!name || used.has(name)) && attempts < 100) {
-    name = names[Math.floor(rng() * names.length)];
+    const prefix = prefixes[Math.floor(rng() * prefixes.length)];
+    const suffix = suffixes[Math.floor(rng() * suffixes.length)];
+    name = prefix + suffix;
     attempts++;
   }
   used.add(name);
