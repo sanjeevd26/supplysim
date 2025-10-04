@@ -13,6 +13,8 @@ import {
   NodeTypes,
   EdgeTypes,
   Panel,
+  Handle,
+  Position,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Card } from '@/components/ui/card';
@@ -45,7 +47,17 @@ function LocationNode({ data }: { data: any }) {
     : 'bg-gray-600';
 
   return (
-    <div className={`${bgColor} text-white px-4 py-3 rounded-lg shadow-lg border-2 border-white/20 min-w-[140px]`}>
+    <div className={`${bgColor} text-white px-4 py-3 rounded-lg shadow-lg border-2 border-white/20 min-w-[140px] relative`}>
+      {/* Target handle (left side) - for incoming connections */}
+      {data.type !== 'factory' && (
+        <Handle
+          type="target"
+          position={Position.Left}
+          id="input"
+          style={{ background: '#fff', width: '10px', height: '10px' }}
+        />
+      )}
+      
       <div className="flex items-center gap-2 mb-1">
         <Icon className="h-4 w-4" />
         <div className="font-semibold text-sm">{data.label}</div>
@@ -58,6 +70,16 @@ function LocationNode({ data }: { data: any }) {
       <Badge variant="outline" className="mt-1 text-[10px] bg-white/10 border-white/30">
         {data.region}
       </Badge>
+      
+      {/* Source handle (right side) - for outgoing connections */}
+      {data.type !== 'customer' && (
+        <Handle
+          type="source"
+          position={Position.Right}
+          id="output"
+          style={{ background: '#fff', width: '10px', height: '10px' }}
+        />
+      )}
     </div>
   );
 }
@@ -128,6 +150,8 @@ export default function ReactFlowNetworkDiagram({
       id: route.id,
       source: route.fromLocationId,
       target: route.toLocationId,
+      sourceHandle: 'output',
+      targetHandle: 'input',
       type: 'smoothstep',
       animated: true,
       label: `${route.leadTimeTDPs} TDP`,
