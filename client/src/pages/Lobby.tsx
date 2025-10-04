@@ -51,7 +51,7 @@ export default function Lobby() {
   };
 
   const handleEditGame = (gameId: string) => {
-    setLocation(`/setup-wizard?gameId=${gameId}`);
+    setLocation(`/game-setup?gameId=${gameId}`);
   };
 
   const handleDeleteGame = async (gameId: string, gameName: string) => {
