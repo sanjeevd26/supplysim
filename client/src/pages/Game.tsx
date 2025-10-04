@@ -372,6 +372,10 @@ export default function Game() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" data-testid="menu-help-dropdown">
+                <DropdownMenuItem onClick={() => navigate('/briefing')} data-testid="menu-item-game-briefing">
+                  <FileText className="mr-2 h-4 w-4" />
+                  Game Briefing
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={startTutorial} data-testid="menu-item-start-tutorial">
                   <GraduationCap className="mr-2 h-4 w-4" />
                   Start Tutorial

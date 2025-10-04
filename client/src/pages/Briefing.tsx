@@ -1,0 +1,691 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Download } from "lucide-react";
+import type { Game, Region, Location, Product, Category, ProductionLine, Route, SalesHistory } from "@shared/schema";
+
+export default function Briefing() {
+
+  const { data: games } = useQuery<Game[]>({
+    queryKey: ['/api/games'],
+  });
+
+  // Get the user's active game (first game they're participating in)
+  const userGame = games?.find(g => 
+    g.status === 'setup' || g.status === 'waiting' || g.status === 'in-progress'
+  );
+
+  const { data: regions } = useQuery<Region[]>({
+    queryKey: ['/api/games', userGame?.id, 'regions'],
+    enabled: !!userGame,
+  });
+
+  const { data: locations } = useQuery<Location[]>({
+    queryKey: ['/api/games', userGame?.id, 'locations'],
+    enabled: !!userGame,
+  });
+
+  const { data: products } = useQuery<Product[]>({
+    queryKey: ['/api/games', userGame?.id, 'products'],
+    enabled: !!userGame,
+  });
+
+  const { data: categories } = useQuery<Category[]>({
+    queryKey: ['/api/games', userGame?.id, 'categories'],
+    enabled: !!userGame,
+  });
+
+  const { data: productionLines } = useQuery<ProductionLine[]>({
+    queryKey: ['/api/games', userGame?.id, 'production-lines'],
+    enabled: !!userGame,
+  });
+
+  const { data: routes } = useQuery<Route[]>({
+    queryKey: ['/api/games', userGame?.id, 'routes'],
+    enabled: !!userGame,
+  });
+
+  const { data: salesHistory } = useQuery<SalesHistory[]>({
+    queryKey: ['/api/games', userGame?.id, 'sales-history'],
+    enabled: !!userGame,
+  });
+
+  if (!userGame) {
+    return (
+      <div className="container mx-auto p-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>No Active Game</CardTitle>
+            <CardDescription>You are not currently participating in any active game.</CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
+
+  const getLocationName = (locationId: string) => {
+    return locations?.find(l => l.id === locationId)?.name || 'Unknown';
+  };
+
+  const getRegionName = (regionId: string) => {
+    return regions?.find(r => r.id === regionId)?.name || 'Unknown';
+  };
+
+  const getCategoryName = (categoryId: string) => {
+    return categories?.find(c => c.id === categoryId)?.name || 'Unknown';
+  };
+
+  const getProductName = (productId: string) => {
+    return products?.find(p => p.id === productId)?.name || 'Unknown';
+  };
+
+  const factories = locations?.filter(l => l.type === 'factory') || [];
+  const hubs = locations?.filter(l => l.type === 'hub') || [];
+  const depots = locations?.filter(l => l.type === 'depot') || [];
+
+  // Calculate financial data from sales history
+  const calculateFinancials = () => {
+    if (!salesHistory || !products || !categories) return [];
+
+    const years = [1, 2, 3];
+    const financialData: any[] = [];
+
+    years.forEach(year => {
+      const yearSales = salesHistory.filter(s => s.year === year);
+      
+      regions?.forEach(region => {
+        categories.forEach(category => {
+          const categorySales = yearSales.filter(s => {
+            const depot = locations?.find(l => l.id === s.depotId);
+            const product = products.find(p => p.id === s.productId);
+            return depot?.regionId === region.id && product?.categoryId === category.id;
+          });
+
+          const revenue = categorySales.reduce((sum, s) => sum + s.revenue, 0);
+          
+          if (revenue > 0) {
+            financialData.push({
+              year,
+              region: region.name,
+              category: category.name,
+              revenue: Math.round(revenue / 1000000), // Convert to millions
+            });
+          }
+        });
+      });
+    });
+
+    return financialData;
+  };
+
+  const financials = calculateFinancials();
+
+  return (
+    <div className="container mx-auto p-6 max-w-7xl">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold" data-testid="text-briefing-title">Game Briefing</h1>
+      </div>
+
+      <Tabs defaultValue="overview" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
+          <TabsTrigger value="corporate" data-testid="tab-corporate">Corporate</TabsTrigger>
+          <TabsTrigger value="regions" data-testid="tab-regions">Regions</TabsTrigger>
+          <TabsTrigger value="operations" data-testid="tab-operations">Operations</TabsTrigger>
+          <TabsTrigger value="data" data-testid="tab-data">Data</TabsTrigger>
+        </TabsList>
+
+        {/* Overview Tab */}
+        <TabsContent value="overview" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Welcome to SupplySim!</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-muted-foreground">
+                SupplySim is a simulation game that allows participants to experience the challenges of managing a supply chain. The game is played by teams of players who represent different roles in managing the supply chain of an organization, such as Demand Planner, Supply Planner, Inventory Planner, Distribution Planner, Factory Planner and so on.
+              </p>
+              <p className="text-muted-foreground">
+                The goal of the game is to minimize costs and maximize profits while meeting customer demand. Players must make decisions about inventory levels, production rates, and transportation schedules. They must also deal with unexpected events, such as changes in demand or disruptions to the supply chain.
+              </p>
+              <p className="text-muted-foreground">
+                SupplySim is a valuable tool for learning about the complex dynamics of supply chains. It can help players to develop skills in planning, forecasting, and decision-making. The game can also be used to explore the benefits of collaboration and cooperation in supply chains.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Gameplay</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-muted-foreground">
+                Welcome to the world of supply chain management! In this new multiplayer game, you will be tasked with managing the supply chain for a large company. You will need to make decisions about production, inventory, transportation, and marketing in order to keep your company profitable.
+              </p>
+              <p className="text-muted-foreground">
+                The game is played over a series of 12 rounds (1 year). In each round, you will be given a set of tasks to complete. You will need to use your knowledge of supply chain management to complete these tasks as efficiently as possible. There are 8 teams participating in the game, each representing a company in the market. All teams start at the same level; however, you can quickly differentiate your company in the market based on your decisions in Supply Chain Strategy, Planning and Operations.
+              </p>
+              <p className="font-semibold text-foreground">
+                The game is scored based on your performance across a wide range of Supply Chain KPIs. The team with the highest score at the end of the game wins!
+              </p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Corporate Tab */}
+        <TabsContent value="corporate" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Your New Role</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">
+                Welcome to Brightside Corporation. You are taking over from the previous supply chain management team of Brightside's Personal Care category and have been given a year to transform their current Supply Chain Management with a management review after each month (1 round of simulation). In order to set you up for success, we have provided you with all the necessary financial and background information on the company you are now leading.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Company Background</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">
+                Brightside Corporation is a listed consumer products company of significant size, with a long global history. Founded in 1960 by Ben Brightside and headquartered in {regions?.find(r => r.marketType === 'developed')?.capital || 'Aethelgard'}, Brightside employs 28,700 people worldwide and has historically grown via the acquisition of smaller CPG companies. The Brightside family currently still owns 23%, while the rest of the shares are owned by international institutional investors and individual shareholders. As ownership of the company is fragmented, and in light of the company recently falling below expectations, activist shareholders have shown interest in acquiring an equity stake in Brightside Corporation.
+              </p>
+              <p className="text-muted-foreground mt-4">
+                Brightside is primarily active in the {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} region, a developed market with stable government and regulatory bodies, and to a lesser extent in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}, an emerging market with high growth potential, which it entered two decades ago. Considering the macro-economics and per-capita income in the markets, Brightside caters to a much wider population in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} compared to {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}, where the price sensitivity is higher and local players have a strong presence because of that.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Objective</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">
+                In the past few months, Brightside's previous SC management team has been struggling to keep the Demand – Supply balance. While some of the products in their portfolio have low service levels, some have high inventories as well.
+              </p>
+              <p className="text-muted-foreground mt-4">
+                They have been replaced because of this non-performance and the management expects you to turn it around in the next 12 months. This is due to a perceived lack of innovation in managing the supply chain, a stagnating economy in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} and disappointing growth in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'} inspite of a robust growing market.
+              </p>
+              <p className="text-muted-foreground mt-4">
+                The declining sales volume in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} is primarily due to economic uncertainty leading to increased price sensitivity of consumers. These value conscious consumers and reduced brand loyalty have made it harder for large incumbent Consumer Products companies such as Brightside to maintain market share. In addition, Brightside has experienced increased competitive pressures from discounters, value-for-money private labels, and local, niche craft companies. However, the growth forecasts in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'} are encouraging and the market is expected to exhibit strong growth in the upcoming years.
+              </p>
+            </CardContent>
+          </Card>
+
+          {financials.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Financials (Last 3 Years)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Region</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead className="text-right">Year 1</TableHead>
+                      <TableHead className="text-right">Year 2</TableHead>
+                      <TableHead className="text-right">Year 3</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {regions?.map(region => (
+                      categories?.map(category => {
+                        const year1 = financials.find(f => f.year === 1 && f.region === region.name && f.category === category.name)?.revenue || 0;
+                        const year2 = financials.find(f => f.year === 2 && f.region === region.name && f.category === category.name)?.revenue || 0;
+                        const year3 = financials.find(f => f.year === 3 && f.region === region.name && f.category === category.name)?.revenue || 0;
+                        
+                        if (year1 || year2 || year3) {
+                          return (
+                            <TableRow key={`${region.id}-${category.id}`}>
+                              <TableCell>{region.name}</TableCell>
+                              <TableCell>{category.name}</TableCell>
+                              <TableCell className="text-right">{year1}</TableCell>
+                              <TableCell className="text-right">{year2}</TableCell>
+                              <TableCell className="text-right">{year3}</TableCell>
+                            </TableRow>
+                          );
+                        }
+                        return null;
+                      })
+                    ))}
+                  </TableBody>
+                </Table>
+                <p className="text-sm text-muted-foreground mt-2">Gross Revenue in million $</p>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Product Categories</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground mb-4">
+                Brightside is a large global manufacturer and supplier of consumer goods designed to be sold through both brick-and-mortar and online retail channels. The company makes a variety of products within two overall categories: {categories?.map(c => c.name).join(' and ')}. These products are sold both in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} and {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {categories?.map(category => (
+                  <div 
+                    key={category.id} 
+                    className={`p-4 rounded-lg ${category.name === 'Personal Care' ? 'bg-blue-50 dark:bg-blue-950' : 'bg-green-50 dark:bg-green-950'}`}
+                  >
+                    <h3 className="font-semibold text-lg mb-3 text-center">{category.name}</h3>
+                    <div className="space-y-2">
+                      {products?.filter(p => p.categoryId === category.id).map(product => (
+                        <div key={product.id} className="bg-background p-2 rounded text-center">
+                          {product.name}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Regions Tab */}
+        <TabsContent value="regions" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Regions of Operation</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {regions?.map(region => (
+                  <div key={region.id} className="border rounded-lg p-6">
+                    <h3 className="text-2xl font-semibold text-primary mb-4">{region.name}</h3>
+                    <p className="text-muted-foreground mb-6">
+                      {region.marketType === 'developed' 
+                        ? `${region.name} is a bastion of technological innovation and economic stability, characterized by its sprawling metropolises and highly educated populace. Its advanced infrastructure and robust regulatory environment make it an ideal hub for high-value goods and services, despite its mature market.`
+                        : `The ${region.name} is a land of untapped potential, undergoing rapid industrialization and urbanization. While its infrastructure is still developing, a burgeoning middle class and a young, eager workforce are driving unprecedented demand and offering significant growth opportunities for new ventures.`
+                      }
+                    </p>
+                    <div className="space-y-2">
+                      <div className="flex justify-between">
+                        <span className="font-medium">Market Type:</span>
+                        <Badge variant={region.marketType === 'developed' ? 'default' : 'secondary'}>
+                          {region.marketType === 'developed' ? 'Developed Market' : 'Emerging Market'}
+                        </Badge>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="font-medium">Population:</span>
+                        <span>{region.population.toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="font-medium">GDP:</span>
+                        <span>${(region.gdp / 1000).toFixed(1)} Billion</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="font-medium">Per Capita Income:</span>
+                        <span>${region.perCapitaIncome.toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Operations Tab */}
+        <TabsContent value="operations" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Distribution Network</CardTitle>
+              <CardDescription>
+                The network consists of Factories (production only), Hubs (inventory only), and Depots (inventory & sales). Stock flows from factories to hubs, and then from hubs to depots.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-8">
+                {regions?.map(region => {
+                  const regionFactories = factories.filter(f => f.regionId === region.id);
+                  const regionHubs = hubs.filter(h => h.regionId === region.id);
+                  const regionDepots = depots.filter(d => d.regionId === region.id);
+
+                  return (
+                    <div key={region.id}>
+                      <h3 className="text-xl font-semibold mb-4">{region.name}</h3>
+                      <div className="grid grid-cols-3 gap-4">
+                        <div>
+                          <h4 className="font-medium mb-2">Factories</h4>
+                          {regionFactories.map(factory => (
+                            <div key={factory.id} className="bg-amber-100 dark:bg-amber-900 p-2 rounded mb-2 text-sm">
+                              {factory.name}
+                            </div>
+                          ))}
+                        </div>
+                        <div>
+                          <h4 className="font-medium mb-2">Hubs</h4>
+                          {regionHubs.map(hub => (
+                            <div key={hub.id} className="bg-orange-100 dark:bg-orange-900 p-2 rounded mb-2 text-sm">
+                              {hub.name}
+                            </div>
+                          ))}
+                        </div>
+                        <div>
+                          <h4 className="font-medium mb-2">Depots</h4>
+                          {regionDepots.map(depot => (
+                            <div key={depot.id} className="bg-slate-100 dark:bg-slate-800 p-2 rounded mb-2 text-sm">
+                              {depot.name}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Factory Process & Capacities</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                {regions?.map(region => {
+                  const regionFactories = factories.filter(f => f.regionId === region.id);
+                  
+                  return (
+                    <div key={region.id}>
+                      <h3 className="text-xl font-semibold mb-4">{region.name}</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {regionFactories.map(factory => {
+                          const lines = productionLines?.filter(l => l.factoryId === factory.id) || [];
+                          
+                          return (
+                            <div key={factory.id} className="border rounded-lg p-4">
+                              <h4 className="font-medium mb-3 text-center">{factory.name}</h4>
+                              <div className="space-y-3">
+                                {lines.map((line, idx) => {
+                                  const isDedicated = line.productIds.length === 1;
+                                  
+                                  return (
+                                    <div key={line.id} className="border rounded p-3">
+                                      <div className="flex justify-between items-center mb-2">
+                                        <span className="font-medium text-sm">Line {idx + 1}</span>
+                                        <Badge variant={isDedicated ? 'default' : 'secondary'} className="text-xs">
+                                          {isDedicated ? 'Dedicated' : 'Flexible'}
+                                        </Badge>
+                                      </div>
+                                      {line.productIds.map(productId => {
+                                        const product = products?.find(p => p.id === productId);
+                                        const category = categories?.find(c => c.id === product?.categoryId);
+                                        
+                                        return (
+                                          <div key={productId} className="flex items-center justify-between text-sm mb-1">
+                                            <span className={category?.name === 'Personal Care' ? 'text-blue-600 dark:text-blue-400' : 'text-green-600 dark:text-green-400'}>
+                                              {getProductName(productId)}
+                                            </span>
+                                            <span className="text-muted-foreground">
+                                              {Math.round(line.capacityPerTDP / line.productIds.length).toLocaleString()} units/TDP
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Points to Note</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <h4 className="font-semibold mb-2">Forecasting</h4>
+                <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
+                  <li>The game will have 12 rounds, with each round being equivalent to 1 month in the simulation.</li>
+                  <li>Each month is divided into 3 Ten Day Periods (TDPs), and the planning is done at TDP level.</li>
+                  <li>Sales to customers can happen only from the Depot level – manufacturing needs to happen at Depot level as well.</li>
+                  <li>The forecast needs to be shared for 3 months in advance, i.e. for 9 TDPs. For e.g in Round 1, teams need to submit their forecast at Product-Depot level for 3 months ahead (TDPs 1-9).</li>
+                  <li>Forecast submission is mandatory for all products, all TDPs applicable for the round and all depots even if the quantity is zero.</li>
+                  <li>Teams can decide on Product price to get advantage over competitors, however beware of incurring losses.</li>
+                  <li>Teams can also spend money on Promotions to increase demand for their products over the competition. Higher 'Promotional Intensity' (Promotion Spend vs. Previous Revenue) can help steal market share.</li>
+                  <li>Product Price and Promotions must be provided at Product – Region level and has to be at monthly level.</li>
+                </ul>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-2">Distribution</h4>
+                <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
+                  <li>The distribution plan should plan for stock transfers between locations as per the Distribution Network design.</li>
+                  <li>The lead time for transportation between any two nodes is 1 TDP.</li>
+                  <li>There are 2 types of trucks: 30 Pallet (30P) and 60 Pallet (60P). The 60P trucks are more cost-effective for large shipments.</li>
+                  <li>Teams must book trucks in advance using the Trucking Plan. If distribution requirements exceed the booked capacity on a given lane, the system will automatically acquire the necessary trucks "on the spot" but at <span className="text-red-600 dark:text-red-400 font-semibold">double (2x) the standard cost</span>. Careful planning is key to controlling transportation costs.</li>
+                  <li>Changes to distribution network are not allowed at this stage. Inter-region distribution is not allowed at this stage.</li>
+                  <li>Distribution Plan has to be submitted only for the next month (i.e. 3 TDPs).</li>
+                </ul>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-2">Production</h4>
+                <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
+                  <li>The production process is split into 3 stages: Processing, Blending and Packing. However, the process is not continuous and takes place simultaneously as a combined Production Line.</li>
+                  <li>There are limitations in terms of products which can be produced on each Production Line.</li>
+                  <li>The production cycle runs for a TDP. Goods produced in TDP 'n' are available at the start of TDP 'n+1'.</li>
+                  <li>On 'flexible' production lines, if more than one unique product type is produced within the same TDP (across all teams' plans), a <span className="text-orange-600 dark:text-orange-400 font-semibold">3% changeover loss</span> is applied to the output of all products on that line for that TDP.</li>
+                  <li>New Production Lines or adding capacity to existing Production Lines is not possible at this stage.</li>
+                  <li>Production Plan has to be submitted only for the next month (i.e. 3 TDPs).</li>
+                </ul>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Data Tab */}
+        <TabsContent value="data" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Reference Data</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex justify-end mb-4">
+                <Button variant="outline" size="sm">
+                  <Download className="h-4 w-4 mr-2" />
+                  Download as CSV
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Historical Sales Data (3 Years)</CardTitle>
+              <CardDescription>
+                Below is the sales history for the past three years, broken down by Ten Day Period (TDP) and Depot.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="max-h-96 overflow-y-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Year</TableHead>
+                      <TableHead>Month</TableHead>
+                      <TableHead>TDP</TableHead>
+                      <TableHead>Region</TableHead>
+                      <TableHead>Depot</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Product</TableHead>
+                      <TableHead className="text-right">Units Sold</TableHead>
+                      <TableHead className="text-right">Revenue</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {salesHistory?.slice(0, 100).map((sale, idx) => {
+                      const depot = locations?.find(l => l.id === sale.depotId);
+                      
+                      return (
+                        <TableRow key={idx}>
+                          <TableCell>{sale.year}</TableCell>
+                          <TableCell>{sale.month}</TableCell>
+                          <TableCell>{sale.tdp}</TableCell>
+                          <TableCell>{depot ? getRegionName(depot.regionId) : 'N/A'}</TableCell>
+                          <TableCell>{getLocationName(sale.depotId)}</TableCell>
+                          <TableCell>{getCategoryName(products?.find(p => p.id === sale.productId)?.categoryId || '')}</TableCell>
+                          <TableCell>{getProductName(sale.productId)}</TableCell>
+                          <TableCell className="text-right">{sale.units}</TableCell>
+                          <TableCell className="text-right">${sale.revenue.toFixed(2)}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <p className="text-sm text-muted-foreground mt-2">Showing first 100 records</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Costs</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <h4 className="font-semibold mb-3">Transportation Cost (Per Truck)</h4>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Region</TableHead>
+                      <TableHead className="text-right">30P Cost</TableHead>
+                      <TableHead className="text-right">60P Cost</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {regions?.map(region => (
+                      <TableRow key={region.id}>
+                        <TableCell>{region.name}</TableCell>
+                        <TableCell className="text-right">
+                          ${region.marketType === 'developed' ? '1000' : '800'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          ${region.marketType === 'developed' ? '1900' : '1520'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3">Storage Cost/Pallet/TDP (Per Unit)</h4>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Location</TableHead>
+                      <TableHead className="text-right">Storage Cost</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell>Factory</TableCell>
+                      <TableCell className="text-right">$4</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Hub</TableCell>
+                      <TableCell className="text-right">$1</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Depot</TableCell>
+                      <TableCell className="text-right">$2</TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Pricing and Production Cost</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Region</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Product</TableHead>
+                    <TableHead className="text-right">Last Sold Price</TableHead>
+                    <TableHead className="text-right">Production Cost</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {regions?.map(region => 
+                    products?.map(product => {
+                      const category = categories?.find(c => c.id === product.categoryId);
+                      
+                      return (
+                        <TableRow key={`${region.id}-${product.id}`}>
+                          <TableCell>{region.name}</TableCell>
+                          <TableCell>{category?.name}</TableCell>
+                          <TableCell>{product.name}</TableCell>
+                          <TableCell className="text-right">${product.basePrice}</TableCell>
+                          <TableCell className="text-right">${product.unitCost.toFixed(1)}</TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Other Data</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <h4 className="font-semibold mb-3">Number of Units in a Pallet</h4>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Product</TableHead>
+                    <TableHead className="text-right">Units in Pallet</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {products?.map(product => {
+                    const category = categories?.find(c => c.id === product.categoryId);
+                    
+                    return (
+                      <TableRow key={product.id}>
+                        <TableCell>{category?.name}</TableCell>
+                        <TableCell>{product.name}</TableCell>
+                        <TableCell className="text-right">{product.palletSize}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

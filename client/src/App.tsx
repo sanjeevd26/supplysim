@@ -13,6 +13,7 @@ import GameSetupWizard from "@/pages/GameSetupWizard";
 import RoundResults from "@/pages/RoundResults";
 import TeamComparison from "@/pages/TeamComparison";
 import Analytics from "@/pages/Analytics";
+import Briefing from "@/pages/Briefing";
 import NotFound from "@/pages/not-found";
 import Users from "@/pages/Users";
 import ChangePassword from "@/pages/ChangePassword";
@@ -27,6 +28,7 @@ function Router() {
       <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
       <ProtectedRoute path="/game/:gameId/comparison" component={TeamComparison} />
       <ProtectedRoute path="/game/:gameId/analytics" component={Analytics} />
+      <ProtectedRoute path="/briefing" component={Briefing} />
       <ProtectedRoute path="/game-setup" component={GameSetupWizard} requireAdmin={true} />
       <ProtectedRoute path="/users" component={Users} requireAdmin={true} />
       <ProtectedRoute path="/change-password" component={ChangePassword} />
