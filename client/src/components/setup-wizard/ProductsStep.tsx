@@ -147,7 +147,6 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
               <SortableHeader column="basePrice">Base Price ($)</SortableHeader>
               <SortableHeader column="unitCost">Unit Cost ($)</SortableHeader>
               <SortableHeader column="palletSize">Pallet Size</SortableHeader>
-              <TableHead>Margin (%)</TableHead>
               <TableHead className="w-[100px]">Actions</TableHead>
             </TableRow>
             <TableRow>
@@ -197,13 +196,10 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
                 />
               </TableHead>
               <TableHead></TableHead>
-              <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sortedData.map((product) => {
-              const margin = ((product.basePrice - product.unitCost) / product.basePrice * 100).toFixed(1);
-              return (
+            {sortedData.map((product) => (
                 <TableRow key={product.id}>
                   <TableCell>
                     {editingId === product.id ? (
@@ -258,11 +254,6 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
                     )}
                   </TableCell>
                   <TableCell>
-                    <span className={margin > '50' ? 'text-green-600' : margin > '30' ? 'text-yellow-600' : 'text-red-600'}>
-                      {margin}%
-                    </span>
-                  </TableCell>
-                  <TableCell>
                     {editingId === product.id ? (
                       <div className="flex gap-1">
                         <Button
@@ -295,8 +286,7 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
                     )}
                   </TableCell>
                 </TableRow>
-              );
-            })}
+            ))}
           </TableBody>
         </Table>
 
