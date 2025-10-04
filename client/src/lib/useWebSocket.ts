@@ -20,13 +20,16 @@ export interface Notification {
 
 type WSMessage = 
   | { type: 'join_game', gameId: string, playerId: string }
+  | { type: 'join_game_as_observer', gameId: string }
   | { type: 'leave_game', gameId: string, playerId: string }
+  | { type: 'leave_observer', gameId: string }
   | { type: 'game_updated', gameId: string, game: Game }
   | { type: 'team_updated', gameId: string, team: Team }
   | { type: 'decision_submitted', gameId: string, teamId: string, decisionType: string }
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }
   | { type: 'joined', gameId: string }
+  | { type: 'observer_joined', gameId: string }
   | { type: 'notification', gameId: string, notification: Notification }
   | { type: 'error', reason: string };
 
@@ -159,11 +162,25 @@ export function useWebSocket() {
     send({ type: 'leave_game', gameId, playerId });
   }, [send]);
 
+  const joinGameAsObserver = useCallback((gameId: string) => {
+    lastGameId.current = gameId;
+    lastPlayerId.current = null;
+    send({ type: 'join_game_as_observer', gameId });
+  }, [send]);
+
+  const leaveObserver = useCallback((gameId: string) => {
+    lastGameId.current = null;
+    lastPlayerId.current = null;
+    send({ type: 'leave_observer', gameId });
+  }, [send]);
+
   return {
     isConnected,
     send,
     subscribe,
     joinGame,
     leaveGame,
+    joinGameAsObserver,
+    leaveObserver,
   };
 }

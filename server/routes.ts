@@ -28,7 +28,7 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 import { advanceRoundTDPbyTDP } from "./roundProgressionTDP";
-import { broadcastToGame, gameConnections, sendNotification, type WSMessage } from "./ws";
+import { broadcastToGame, gameConnections, observerConnections, sendNotification, type WSMessage } from "./ws";
 import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
 import { randomBytes } from 'crypto';
 
@@ -2055,6 +2055,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   wss.on('connection', (ws: WebSocket) => {
     let currentGameId: string | null = null;
+    let isObserver = false;
 
     ws.on('message', async (data: Buffer) => {
       try {
@@ -2074,13 +2075,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             // Leave previous game if any
             if (currentGameId) {
-              const prevConnections = gameConnections.get(currentGameId);
-              if (prevConnections) {
-                prevConnections.delete(ws);
+              if (isObserver) {
+                const prevObservers = observerConnections.get(currentGameId);
+                if (prevObservers) {
+                  prevObservers.delete(ws);
+                }
+              } else {
+                const prevConnections = gameConnections.get(currentGameId);
+                if (prevConnections) {
+                  prevConnections.delete(ws);
+                }
               }
             }
 
             // Join new game
+            isObserver = false;
             currentGameId = message.gameId;
             if (!gameConnections.has(currentGameId)) {
               gameConnections.set(currentGameId, new Set());
@@ -2094,13 +2103,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }));
             break;
 
-          case 'leave_game':
+          case 'join_game_as_observer':
+            // Validate game exists
+            const observedGame = await storage.getGame(message.gameId);
+            if (!observedGame) {
+              ws.send(JSON.stringify({ 
+                type: 'error', 
+                reason: 'Game not found' 
+              }));
+              break;
+            }
+
+            // Leave previous game/observer mode if any
             if (currentGameId) {
+              if (isObserver) {
+                const prevObservers = observerConnections.get(currentGameId);
+                if (prevObservers) {
+                  prevObservers.delete(ws);
+                }
+              } else {
+                const prevConnections = gameConnections.get(currentGameId);
+                if (prevConnections) {
+                  prevConnections.delete(ws);
+                }
+              }
+            }
+
+            // Join as observer
+            isObserver = true;
+            currentGameId = message.gameId;
+            if (!observerConnections.has(currentGameId)) {
+              observerConnections.set(currentGameId, new Set());
+            }
+            observerConnections.get(currentGameId)!.add(ws);
+
+            // Send acknowledgement
+            ws.send(JSON.stringify({ 
+              type: 'observer_joined', 
+              gameId: currentGameId 
+            }));
+            break;
+
+          case 'leave_game':
+            if (currentGameId && !isObserver) {
               const connections = gameConnections.get(currentGameId);
               if (connections) {
                 connections.delete(ws);
               }
               currentGameId = null;
+            }
+            break;
+
+          case 'leave_observer':
+            if (currentGameId && isObserver) {
+              const observers = observerConnections.get(currentGameId);
+              if (observers) {
+                observers.delete(ws);
+              }
+              currentGameId = null;
+              isObserver = false;
             }
             break;
         }
@@ -2110,13 +2171,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
 
     ws.on('close', () => {
-      // Remove from game connections on disconnect
+      // Remove from connections on disconnect
       if (currentGameId) {
-        const connections = gameConnections.get(currentGameId);
-        if (connections) {
-          connections.delete(ws);
-          if (connections.size === 0) {
-            gameConnections.delete(currentGameId);
+        if (isObserver) {
+          const observers = observerConnections.get(currentGameId);
+          if (observers) {
+            observers.delete(ws);
+            if (observers.size === 0) {
+              observerConnections.delete(currentGameId);
+            }
+          }
+        } else {
+          const connections = gameConnections.get(currentGameId);
+          if (connections) {
+            connections.delete(ws);
+            if (connections.size === 0) {
+              gameConnections.delete(currentGameId);
+            }
           }
         }
       }

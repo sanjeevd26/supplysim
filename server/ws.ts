@@ -21,7 +21,9 @@ export interface Notification {
 // WebSocket message types
 export type WSMessage = 
   | { type: 'join_game', gameId: string, playerId: string }
+  | { type: 'join_game_as_observer', gameId: string }
   | { type: 'leave_game', gameId: string, playerId: string }
+  | { type: 'leave_observer', gameId: string }
   | { type: 'game_updated', gameId: string, game: Game }
   | { type: 'game_deleted', gameId: string }
   | { type: 'team_updated', gameId: string, team: Team }
@@ -29,23 +31,40 @@ export type WSMessage =
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }
   | { type: 'joined', gameId: string }
+  | { type: 'observer_joined', gameId: string }
   | { type: 'notification', gameId: string, notification: Notification }
   | { type: 'error', reason: string };
 
 // Store WebSocket connections by game ID
 export const gameConnections = new Map<string, Set<WebSocket>>();
 
-// Helper to broadcast message to all clients in a game
+// Store observer connections separately (admins watching games)
+export const observerConnections = new Map<string, Set<WebSocket>>();
+
+// Helper to broadcast message to all clients in a game (including observers)
 export function broadcastToGame(gameId: string, message: WSMessage) {
   const connections = gameConnections.get(gameId);
-  if (!connections) return;
-
+  const observers = observerConnections.get(gameId);
+  
   const messageStr = JSON.stringify(message);
-  connections.forEach(ws => {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(messageStr);
-    }
-  });
+  
+  // Send to regular participants
+  if (connections) {
+    connections.forEach(ws => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(messageStr);
+      }
+    });
+  }
+  
+  // Send to observers
+  if (observers) {
+    observers.forEach(ws => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(messageStr);
+      }
+    });
+  }
 }
 
 // Helper to send notification to all participants in a game
