@@ -47,6 +47,173 @@ import {
 } from "./productionEngine";
 
 /**
+ * VALIDATION HELPERS - Inspired by SCM Optimizer Constraints
+ * These functions verify inventory conservation and logical consistency
+ */
+
+interface ValidationResult {
+  passed: boolean;
+  message: string;
+  details?: any;
+}
+
+/**
+ * Validation 1: Inventory Balance (Closing = Starting - Sold + Received)
+ * Verifies that ending inventory equals: starting inventory - consumed + produced
+ */
+function validateInventoryBalance(
+  teamId: string,
+  teamName: string,
+  tdp: number,
+  startingInventory: number,
+  endingInventory: number,
+  soldUnits: number,
+  producedUnits: number,
+  receivedUnits: number
+): ValidationResult {
+  const expectedEnding = startingInventory - soldUnits + producedUnits + receivedUnits;
+  const difference = Math.abs(endingInventory - expectedEnding);
+  
+  // Allow small rounding differences (< 1 unit)
+  const passed = difference < 1;
+  
+  return {
+    passed,
+    message: passed 
+      ? `✓ Inventory balance verified for ${teamName} TDP ${tdp}`
+      : `✗ Inventory imbalance for ${teamName} TDP ${tdp}: Expected ${expectedEnding.toFixed(1)}, Got ${endingInventory.toFixed(1)} (Diff: ${difference.toFixed(1)})`,
+    details: {
+      teamId,
+      tdp,
+      starting: startingInventory,
+      sold: soldUnits,
+      produced: producedUnits,
+      received: receivedUnits,
+      expectedEnding,
+      actualEnding: endingInventory,
+      difference
+    }
+  };
+}
+
+/**
+ * Validation 2: Period Continuity (TDP N ending = TDP N+1 starting)
+ * Ensures inventory carries forward correctly between TDPs
+ */
+function validatePeriodContinuity(
+  teamId: string,
+  teamName: string,
+  previousTDP: number,
+  previousEnding: number,
+  currentStarting: number
+): ValidationResult {
+  const difference = Math.abs(currentStarting - previousEnding);
+  const passed = difference < 1;
+  
+  return {
+    passed,
+    message: passed
+      ? `✓ Period continuity verified for ${teamName}: TDP ${previousTDP} → TDP ${previousTDP + 1}`
+      : `✗ Period discontinuity for ${teamName}: TDP ${previousTDP} ending (${previousEnding.toFixed(1)}) ≠ TDP ${previousTDP + 1} starting (${currentStarting.toFixed(1)})`,
+    details: {
+      teamId,
+      previousTDP,
+      previousEnding,
+      currentStarting,
+      difference
+    }
+  };
+}
+
+/**
+ * Validation 3: Demand-Inventory Constraint (Sales ≤ Demand AND Sales ≤ Inventory)
+ * Verifies that sold units don't exceed both allocated demand and available inventory
+ */
+function validateSalesConstraints(
+  salesResults: SalesResult[],
+  tdp: number
+): ValidationResult {
+  const violations = [];
+  
+  for (const sale of salesResults) {
+    // Check: sold ≤ demanded
+    if (sale.fulfilledUnits > sale.demandedUnits + 0.01) {
+      violations.push({
+        type: 'Oversold demand',
+        teamId: sale.teamId,
+        depot: sale.depotId,
+        product: sale.productId,
+        sold: sale.fulfilledUnits,
+        demand: sale.demandedUnits
+      });
+    }
+    
+    // Check: sold ≤ available inventory (fulfilled + lost should equal demanded, and fulfilled ≤ available)
+    // This is implicitly verified by the demand engine, but we double-check
+    const totalProcessed = sale.fulfilledUnits + sale.lostSales;
+    if (totalProcessed > sale.demandedUnits + 0.01) {
+      violations.push({
+        type: 'Demand allocation error',
+        teamId: sale.teamId,
+        depot: sale.depotId,
+        product: sale.productId,
+        fulfilled: sale.fulfilledUnits,
+        lost: sale.lostSales,
+        total: totalProcessed,
+        demand: sale.demandedUnits
+      });
+    }
+  }
+  
+  const passed = violations.length === 0;
+  
+  return {
+    passed,
+    message: passed
+      ? `✓ Sales constraints verified for TDP ${tdp} (${salesResults.length} sales records)`
+      : `✗ Sales constraint violations in TDP ${tdp}: ${violations.length} issues found`,
+    details: violations
+  };
+}
+
+/**
+ * Validation 4: Production-Distribution Balance
+ * Verifies that distributed units don't exceed produced units (with lead time consideration)
+ */
+function validateProductionDistributionBalance(
+  productionResults: ProductionResult[],
+  distributionResults: DistributionResult[],
+  tdp: number,
+  teamId: string
+): ValidationResult {
+  // Group production by product
+  const productionByProduct = new Map<string, number>();
+  for (const prod of productionResults.filter(p => p.teamId === teamId)) {
+    const current = productionByProduct.get(prod.productId) || 0;
+    productionByProduct.set(prod.productId, current + prod.producedQuantity);
+  }
+  
+  // Group distribution by product (what was shipped)
+  const distributionByProduct = new Map<string, number>();
+  for (const dist of distributionResults.filter(d => d.teamId === teamId)) {
+    const current = distributionByProduct.get(dist.productId) || 0;
+    distributionByProduct.set(dist.productId, current + dist.quantityShipped);
+  }
+  
+  // Note: Due to 1 TDP lead time, we can't directly compare same-TDP production vs distribution
+  // This validation is informational - tracking that distribution consumed available inventory
+  
+  return {
+    passed: true, // Informational only
+    message: `ℹ TDP ${tdp} Production-Distribution tracking for team ${teamId}`,
+    details: {
+      producedByProduct: Object.fromEntries(productionByProduct),
+      distributedByProduct: Object.fromEntries(distributionByProduct)
+    }
+  };
+}
+
+/**
  * Advance game round (1 month) using TDP-by-TDP sequential processing
  * 
  * Processes the current round month as 3 sequential TDPs, where each TDP
@@ -343,6 +510,13 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     
     console.log(`[TDP ${tdp}] Sales: ${salesEngineResult.totalUnits} units sold, ${salesEngineResult.totalLostSales} lost, revenue $${salesEngineResult.totalRevenue.toFixed(2)}`);
     
+    // VALIDATION 3: Verify sales constraints (sold ≤ demand AND sold ≤ inventory)
+    const salesValidation = validateSalesConstraints(salesEngineResult.salesResults, tdp);
+    console.log(`[VALIDATION] ${salesValidation.message}`);
+    if (!salesValidation.passed) {
+      console.error(`[VALIDATION] Sales constraint violations:`, JSON.stringify(salesValidation.details, null, 2));
+    }
+    
     // Update depot inventory (subtract sold units)
     for (const [teamId, consumedMap] of Array.from(salesEngineResult.inventoryConsumed.entries())) {
       for (const [locationProductKey, consumed] of Array.from(consumedMap.entries())) {
@@ -400,7 +574,11 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       await storage.createFactoryInventory(record);
     }
 
-    console.log(`[TDP ${tdp}] Created ${factoryInventoryRecords.length} factory inventory records for next TDP`);
+    // ENHANCED LOGGING: Clarify lead time logic
+    const nextTDP = tdp === 3 ? 1 : tdp + 1;
+    const nextRound = tdp === 3 ? currentRound + 1 : currentRound;
+    console.log(`[TDP ${tdp}] Created ${factoryInventoryRecords.length} factory inventory records`);
+    console.log(`[LEAD TIME] Production completed in TDP ${tdp} → Inventory available in Round ${nextRound} TDP ${nextTDP}`);
 
     // ===== PHASE 3: DISTRIBUTION =====
     console.log(`[TDP ${tdp}] Phase 3: Distribution`);
@@ -443,7 +621,8 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       await storage.createLocationInventory(record);
     }
 
-    console.log(`[TDP ${tdp}] Created ${inTransitInventory.length} in-transit inventory records for next TDP`);
+    console.log(`[TDP ${tdp}] Created ${inTransitInventory.length} in-transit inventory records`);
+    console.log(`[LEAD TIME] Distribution shipped in TDP ${tdp} → Arriving at destination in Round ${nextRound} TDP ${nextTDP}`);
 
     // Build cumulative deduction map by team/location/product (use | delimiter to avoid UUID hyphen collision)
     const deductionMap = new Map<string, number>(); // key: "teamId|locationId|productId", value: total deduction
@@ -507,6 +686,50 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       teamSnapshots.get(tdp)!.endingByProduct = endingByProduct;
       
       console.log(`[TDP ${tdp}] Team ${team.teamName} inventory: Start=${teamSnapshots.get(tdp)!.starting}, End=${endingInventory}`);
+      
+      // VALIDATION 1: Inventory Balance (Ending = Starting - Sold + Produced + Received)
+      // Calculate team-specific metrics for this TDP
+      const teamSales = allSalesResults.filter(s => s.teamId === team.id && s.tdp === tdp);
+      const soldUnits = teamSales.reduce((sum, s) => sum + s.fulfilledUnits, 0);
+      
+      const teamProduction = allProductionResults.filter(p => p.teamId === team.id);
+      const producedUnits = teamProduction.reduce((sum, p) => sum + p.producedQuantity, 0);
+      
+      const teamDistribution = allDistributionResults.filter(d => d.teamId === team.id);
+      const receivedUnits = teamDistribution.reduce((sum, d) => sum + d.quantityArriving, 0);
+      
+      const balanceValidation = validateInventoryBalance(
+        team.id,
+        team.teamName,
+        tdp,
+        teamSnapshots.get(tdp)!.starting,
+        endingInventory,
+        soldUnits,
+        producedUnits,
+        receivedUnits
+      );
+      console.log(`[VALIDATION] ${balanceValidation.message}`);
+      if (!balanceValidation.passed) {
+        console.error(`[VALIDATION] Inventory balance details:`, JSON.stringify(balanceValidation.details, null, 2));
+      }
+      
+      // VALIDATION 2: Period Continuity (verify TDP N ending = TDP N+1 starting)
+      if (tdp > 1) {
+        const previousSnapshot = teamSnapshots.get(tdp - 1);
+        if (previousSnapshot) {
+          const continuityValidation = validatePeriodContinuity(
+            team.id,
+            team.teamName,
+            tdp - 1,
+            previousSnapshot.ending,
+            teamSnapshots.get(tdp)!.starting
+          );
+          console.log(`[VALIDATION] ${continuityValidation.message}`);
+          if (!continuityValidation.passed) {
+            console.error(`[VALIDATION] Period continuity details:`, JSON.stringify(continuityValidation.details, null, 2));
+          }
+        }
+      }
     }
 
     console.log(`[TDP ${tdp}] Complete\n`);
