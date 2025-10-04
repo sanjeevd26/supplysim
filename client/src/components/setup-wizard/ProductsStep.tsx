@@ -10,7 +10,33 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Pencil, Save, X, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Pencil, Save, X, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useTableSort } from "@/hooks/use-table-sort";
@@ -26,6 +52,15 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Product>>({});
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [deleteProductId, setDeleteProductId] = useState<string | null>(null);
+  const [newProduct, setNewProduct] = useState({
+    name: '',
+    categoryId: '',
+    basePrice: 0,
+    unitCost: 0,
+    palletSize: 0,
+  });
   const [filters, setFilters] = useState({
     name: '',
     category: '',
@@ -53,6 +88,34 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
   
   const { sortedData, handleSort, getSortIcon } = useTableSort(filteredProducts);
 
+  const createProductMutation = useMutation({
+    mutationFn: async (data: typeof newProduct) => {
+      return apiRequest('POST', `/api/games/${gameId}/products`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'products'] });
+      setIsAddDialogOpen(false);
+      setNewProduct({
+        name: '',
+        categoryId: '',
+        basePrice: 0,
+        unitCost: 0,
+        palletSize: 0,
+      });
+      toast({
+        title: "Product created",
+        description: "New product added successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const updateProductMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<Product> }) => {
       return apiRequest('PATCH', `/api/products/${data.id}`, data.updates);
@@ -64,6 +127,27 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
       toast({
         title: "Product updated",
         description: "Changes saved successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest('DELETE', `/api/products/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'products'] });
+      setDeleteProductId(null);
+      toast({
+        title: "Product deleted",
+        description: "Product removed successfully",
       });
     },
     onError: (error: Error) => {
@@ -87,6 +171,22 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
   const handleCancel = () => {
     setEditingId(null);
     setEditForm({});
+  };
+
+  const handleAddProduct = () => {
+    if (!newProduct.name || !newProduct.categoryId || newProduct.basePrice <= 0 || newProduct.unitCost <= 0 || newProduct.palletSize <= 0) {
+      toast({
+        title: "Validation error",
+        description: "Please fill in all fields with valid values",
+        variant: "destructive",
+      });
+      return;
+    }
+    createProductMutation.mutate(newProduct);
+  };
+
+  const handleDeleteProduct = (id: string) => {
+    deleteProductMutation.mutate(id);
   };
 
   const SortIcon = ({ column }: { column: keyof Product }) => {
@@ -138,7 +238,17 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
 
       {/* Products Table */}
       <div>
-        <h3 className="text-lg font-semibold mb-3">Products</h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-lg font-semibold">Products</h3>
+          <Button
+            onClick={() => setIsAddDialogOpen(true)}
+            size="sm"
+            data-testid="button-add-product"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Add Product
+          </Button>
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -147,7 +257,7 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
               <SortableHeader column="basePrice">Base Price ($)</SortableHeader>
               <SortableHeader column="unitCost">Unit Production Cost ($)</SortableHeader>
               <SortableHeader column="palletSize">Pallet Size</SortableHeader>
-              <TableHead className="w-[100px]">Actions</TableHead>
+              <TableHead className="w-[120px]">Actions</TableHead>
             </TableRow>
             <TableRow>
               <TableHead>
@@ -275,14 +385,24 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
                         </Button>
                       </div>
                     ) : (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => handleEdit(product)}
-                        data-testid={`button-edit-product-${product.id}`}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
+                      <div className="flex gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => handleEdit(product)}
+                          data-testid={`button-edit-product-${product.id}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => setDeleteProductId(product.id)}
+                          data-testid={`button-delete-product-${product.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     )}
                   </TableCell>
                 </TableRow>
@@ -296,6 +416,121 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
           </div>
         )}
       </div>
+
+      {/* Add Product Dialog */}
+      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Product</DialogTitle>
+            <DialogDescription>
+              Create a new product for this game
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="new-product-name">Product Name</Label>
+              <Input
+                id="new-product-name"
+                value={newProduct.name}
+                onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
+                placeholder="e.g., VitaFuel"
+                data-testid="input-new-product-name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="new-product-category">Category</Label>
+              <Select
+                value={newProduct.categoryId}
+                onValueChange={(value) => setNewProduct({ ...newProduct, categoryId: value })}
+              >
+                <SelectTrigger id="new-product-category" data-testid="select-new-product-category">
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="new-product-basePrice">Base Price ($)</Label>
+              <Input
+                id="new-product-basePrice"
+                type="number"
+                step="0.01"
+                min="0"
+                value={newProduct.basePrice}
+                onChange={(e) => setNewProduct({ ...newProduct, basePrice: parseFloat(e.target.value) || 0 })}
+                data-testid="input-new-product-basePrice"
+              />
+            </div>
+            <div>
+              <Label htmlFor="new-product-unitCost">Unit Production Cost ($)</Label>
+              <Input
+                id="new-product-unitCost"
+                type="number"
+                step="0.01"
+                min="0"
+                value={newProduct.unitCost}
+                onChange={(e) => setNewProduct({ ...newProduct, unitCost: parseFloat(e.target.value) || 0 })}
+                data-testid="input-new-product-unitCost"
+              />
+            </div>
+            <div>
+              <Label htmlFor="new-product-palletSize">Pallet Size (units)</Label>
+              <Input
+                id="new-product-palletSize"
+                type="number"
+                min="1"
+                value={newProduct.palletSize}
+                onChange={(e) => setNewProduct({ ...newProduct, palletSize: parseInt(e.target.value) || 0 })}
+                data-testid="input-new-product-palletSize"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsAddDialogOpen(false)}
+              data-testid="button-cancel-add-product"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAddProduct}
+              disabled={createProductMutation.isPending}
+              data-testid="button-submit-add-product"
+            >
+              {createProductMutation.isPending ? 'Creating...' : 'Create Product'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteProductId !== null} onOpenChange={() => setDeleteProductId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Product</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this product? This action cannot be undone and may affect production lines and other game configurations.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete-product">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteProductId && handleDeleteProduct(deleteProductId)}
+              disabled={deleteProductMutation.isPending}
+              data-testid="button-confirm-delete-product"
+            >
+              {deleteProductMutation.isPending ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
