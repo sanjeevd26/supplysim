@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Plus, Trash2, Edit, Users as UsersIcon, Loader2 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Team, User } from "@shared/schema";
@@ -39,10 +40,15 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   const [editingTeam, setEditingTeam] = useState<Team | null>(null);
   const [teamFilter, setTeamFilter] = useState('');
   const [playerFilter, setPlayerFilter] = useState('');
+  const [playerMode, setPlayerMode] = useState<'new' | 'existing'>('new');
   const [newPlayer, setNewPlayer] = useState({
     username: "",
     password: "",
     email: "",
+    teamId: "",
+  });
+  const [existingPlayer, setExistingPlayer] = useState({
+    userId: "",
     teamId: "",
   });
   const [newTeam, setNewTeam] = useState({
@@ -70,6 +76,9 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   // Get users for this game (users with participants)
   const gameUserIds = new Set(participants.filter(p => p.userId).map(p => p.userId));
   const gameUsers = allUsers.filter(u => gameUserIds.has(u.id));
+  
+  // Get available users (not already in this game)
+  const availableUsers = allUsers.filter(u => !gameUserIds.has(u.id));
 
   // Create team mutation
   const createTeamMutation = useMutation({
@@ -185,7 +194,44 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
         description: "Player account created successfully",
       });
       setShowAddPlayerDialog(false);
+      setPlayerMode('new');
       setNewPlayer({ username: "", password: "", email: "", teamId: "" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Add existing user to game mutation
+  const addExistingUserMutation = useMutation({
+    mutationFn: async (data: { userId: string; teamId: string }) => {
+      const user = allUsers.find(u => u.id === data.userId);
+      if (!user) throw new Error("User not found");
+      
+      const res = await apiRequest("POST", `/api/games/${gameId}/participants`, {
+        userId: data.userId,
+        teamId: data.teamId,
+        playerName: user.username,
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to add player to game");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'participants'] });
+      toast({
+        title: "Player added",
+        description: "Existing player added to game successfully",
+      });
+      setShowAddPlayerDialog(false);
+      setPlayerMode('new');
+      setExistingPlayer({ userId: "", teamId: "" });
     },
     onError: (error: Error) => {
       toast({
@@ -253,15 +299,27 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   });
 
   const handleAddPlayer = () => {
-    if (!newPlayer.username || !newPlayer.password || !newPlayer.teamId) {
-      toast({
-        title: "Validation error",
-        description: "Username, password, and team are required",
-        variant: "destructive",
-      });
-      return;
+    if (playerMode === 'new') {
+      if (!newPlayer.username || !newPlayer.password || !newPlayer.teamId) {
+        toast({
+          title: "Validation error",
+          description: "Username, password, and team are required",
+          variant: "destructive",
+        });
+        return;
+      }
+      createUserMutation.mutate(newPlayer);
+    } else {
+      if (!existingPlayer.userId || !existingPlayer.teamId) {
+        toast({
+          title: "Validation error",
+          description: "Please select a player and team",
+          variant: "destructive",
+        });
+        return;
+      }
+      addExistingUserMutation.mutate(existingPlayer);
     }
-    createUserMutation.mutate(newPlayer);
   };
 
   const handleDeletePlayer = (user: User) => {
@@ -475,73 +533,129 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
       </div>
 
       {/* Add Player Dialog */}
-      <Dialog open={showAddPlayerDialog} onOpenChange={setShowAddPlayerDialog}>
-        <DialogContent>
+      <Dialog open={showAddPlayerDialog} onOpenChange={(open) => {
+        setShowAddPlayerDialog(open);
+        if (!open) {
+          setPlayerMode('new');
+          setNewPlayer({ username: "", password: "", email: "", teamId: "" });
+          setExistingPlayer({ userId: "", teamId: "" });
+        }
+      }}>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Add New Player</DialogTitle>
+            <DialogTitle>Add Player</DialogTitle>
             <DialogDescription>
-              Create a new player account and assign them to a team
+              Create a new player account or add an existing player to a team
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="new-username">Username</Label>
-              <Input
-                id="new-username"
-                value={newPlayer.username}
-                onChange={(e) => setNewPlayer({ ...newPlayer, username: e.target.value })}
-                placeholder="player1"
-                data-testid="input-new-username"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-password">Password</Label>
-              <Input
-                id="new-password"
-                type="password"
-                value={newPlayer.password}
-                onChange={(e) => setNewPlayer({ ...newPlayer, password: e.target.value })}
-                placeholder="Minimum 6 characters"
-                data-testid="input-new-password"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-email">Email (optional)</Label>
-              <Input
-                id="new-email"
-                type="email"
-                value={newPlayer.email}
-                onChange={(e) => setNewPlayer({ ...newPlayer, email: e.target.value })}
-                placeholder="player@example.com"
-                data-testid="input-new-email"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-team">Team</Label>
-              <Select value={newPlayer.teamId} onValueChange={(value) => setNewPlayer({ ...newPlayer, teamId: value })}>
-                <SelectTrigger data-testid="select-new-team">
-                  <SelectValue placeholder="Select a team" />
-                </SelectTrigger>
-                <SelectContent>
-                  {teams.filter(t => !t.isAI).map((team) => (
-                    <SelectItem key={team.id} value={team.id}>
-                      {team.teamName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          
+          <Tabs value={playerMode} onValueChange={(value) => setPlayerMode(value as 'new' | 'existing')}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="new" data-testid="tab-new-player">Create New</TabsTrigger>
+              <TabsTrigger value="existing" data-testid="tab-existing-player">Add Existing</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="new" className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="new-username">Username</Label>
+                <Input
+                  id="new-username"
+                  value={newPlayer.username}
+                  onChange={(e) => setNewPlayer({ ...newPlayer, username: e.target.value })}
+                  placeholder="player1"
+                  data-testid="input-new-username"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-password">Password</Label>
+                <Input
+                  id="new-password"
+                  type="password"
+                  value={newPlayer.password}
+                  onChange={(e) => setNewPlayer({ ...newPlayer, password: e.target.value })}
+                  placeholder="Minimum 6 characters"
+                  data-testid="input-new-password"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-email">Email (optional)</Label>
+                <Input
+                  id="new-email"
+                  type="email"
+                  value={newPlayer.email}
+                  onChange={(e) => setNewPlayer({ ...newPlayer, email: e.target.value })}
+                  placeholder="player@example.com"
+                  data-testid="input-new-email"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-team">Team</Label>
+                <Select value={newPlayer.teamId} onValueChange={(value) => setNewPlayer({ ...newPlayer, teamId: value })}>
+                  <SelectTrigger data-testid="select-new-team">
+                    <SelectValue placeholder="Select a team" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {teams.filter(t => !t.isAI).map((team) => (
+                      <SelectItem key={team.id} value={team.id}>
+                        {team.teamName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="existing" className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="existing-user">Select Player</Label>
+                <Select value={existingPlayer.userId} onValueChange={(value) => setExistingPlayer({ ...existingPlayer, userId: value })}>
+                  <SelectTrigger data-testid="select-existing-user">
+                    <SelectValue placeholder="Select a player" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableUsers.length === 0 ? (
+                      <SelectItem value="none" disabled>No available players</SelectItem>
+                    ) : (
+                      availableUsers.map((user) => (
+                        <SelectItem key={user.id} value={user.id}>
+                          {user.username} {user.email && `(${user.email})`}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                <p className="text-sm text-muted-foreground">
+                  Players not already assigned to this game
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="existing-team">Team</Label>
+                <Select value={existingPlayer.teamId} onValueChange={(value) => setExistingPlayer({ ...existingPlayer, teamId: value })}>
+                  <SelectTrigger data-testid="select-existing-team">
+                    <SelectValue placeholder="Select a team" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {teams.filter(t => !t.isAI).map((team) => (
+                      <SelectItem key={team.id} value={team.id}>
+                        {team.teamName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </TabsContent>
+          </Tabs>
+          
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddPlayerDialog(false)}>
               Cancel
             </Button>
             <Button 
               onClick={handleAddPlayer} 
-              disabled={createUserMutation.isPending}
+              disabled={createUserMutation.isPending || addExistingUserMutation.isPending}
               data-testid="button-confirm-add-player"
             >
-              {createUserMutation.isPending ? (
+              {(createUserMutation.isPending || addExistingUserMutation.isPending) ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Adding...
