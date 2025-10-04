@@ -1,5 +1,5 @@
 import { useLocation } from "wouter";
-import { UserCog, LogOut } from "lucide-react";
+import { UserCog, LogOut, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { NotificationCenter } from "@/components/NotificationCenter";
@@ -33,6 +33,15 @@ export default function Landing() {
                 Users
               </Button>
             )}
+            <Button 
+              variant="outline"
+              size="sm"
+              onClick={() => setLocation('/change-password')} 
+              data-testid="button-nav-change-password"
+            >
+              <KeyRound className="mr-2 h-4 w-4" />
+              Change Password
+            </Button>
             <Button 
               onClick={() => setLocation('/lobby')} 
               data-testid="button-nav-lobby"

@@ -15,6 +15,7 @@ import TeamComparison from "@/pages/TeamComparison";
 import Analytics from "@/pages/Analytics";
 import NotFound from "@/pages/not-found";
 import Users from "@/pages/Users";
+import ChangePassword from "@/pages/ChangePassword";
 
 function Router() {
   return (
@@ -28,6 +29,7 @@ function Router() {
       <ProtectedRoute path="/game/:gameId/analytics" component={Analytics} />
       <ProtectedRoute path="/game-setup" component={GameSetupWizard} requireAdmin={true} />
       <ProtectedRoute path="/users" component={Users} requireAdmin={true} />
+      <ProtectedRoute path="/change-password" component={ChangePassword} />
       <Route component={NotFound} />
     </Switch>
   );
