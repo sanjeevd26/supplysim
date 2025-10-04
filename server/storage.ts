@@ -20,7 +20,8 @@ import {
   type LocationInventory, type InsertLocationInventory,
   type ProductionResult, type InsertProductionResult,
   type TruckBooking, type InsertTruckBooking,
-  type RoundSubmission, type InsertRoundSubmission
+  type RoundSubmission, type InsertRoundSubmission,
+  type LocationDiagramState, type InsertLocationDiagramState
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import session from "express-session";
@@ -162,6 +163,10 @@ export interface IStorage {
   upsertRoundSubmission(submission: InsertRoundSubmission): Promise<RoundSubmission>;
   getRoundSubmissionByTeamAndRound(teamId: string, round: number): Promise<RoundSubmission | undefined>;
   getRoundSubmissionsByGameAndRound(gameId: string, round: number): Promise<RoundSubmission[]>;
+
+  // Location Diagram State (upsert by game + location)
+  upsertLocationDiagramState(state: InsertLocationDiagramState): Promise<LocationDiagramState>;
+  getLocationDiagramStatesByGame(gameId: string): Promise<LocationDiagramState[]>;
 }
 
 export class MemStorage implements IStorage {

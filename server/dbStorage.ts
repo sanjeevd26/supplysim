@@ -21,10 +21,11 @@ import {
   type ProductionResult, type InsertProductionResult,
   type TruckBooking, type InsertTruckBooking,
   type RoundSubmission, type InsertRoundSubmission,
+  type LocationDiagramState, type InsertLocationDiagramState,
   users, games, gameTemplates, teams, participants, forecasts, pricing, distribution,
   roundResults, regions, categories, products, locations, productionLines,
   routes, salesHistory, productionDecisions, factoryInventory, locationInventory, productionResults,
-  truckBookings, roundSubmissions
+  truckBookings, roundSubmissions, locationDiagramState
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -1378,5 +1379,40 @@ export class DbStorage implements IStorage {
       .select()
       .from(roundSubmissions)
       .where(and(eq(roundSubmissions.gameId, gameId), eq(roundSubmissions.round, round)));
+  }
+
+  // Location Diagram State
+  async upsertLocationDiagramState(state: InsertLocationDiagramState): Promise<LocationDiagramState> {
+    const existing = await db.query.locationDiagramState.findFirst({
+      where: and(
+        eq(locationDiagramState.gameId, state.gameId),
+        eq(locationDiagramState.locationId, state.locationId)
+      ),
+    });
+
+    if (existing) {
+      const [updated] = await db
+        .update(locationDiagramState)
+        .set({
+          ...state,
+          updatedAt: new Date()
+        })
+        .where(eq(locationDiagramState.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(locationDiagramState)
+        .values(state)
+        .returning();
+      return created;
+    }
+  }
+
+  async getLocationDiagramStatesByGame(gameId: string): Promise<LocationDiagramState[]> {
+    return db
+      .select()
+      .from(locationDiagramState)
+      .where(eq(locationDiagramState.gameId, gameId));
   }
 }
