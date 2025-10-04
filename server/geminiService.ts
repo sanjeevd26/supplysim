@@ -700,3 +700,22 @@ export async function generateAIDecisionsWithGeminiML(
     throw error;
   }
 }
+
+/**
+ * Calculate initial inventory distribution for a new game
+ * Wrapper function for generateInitialInventoryWithAI that matches dbStorage signature
+ */
+export async function calculateInitialInventory(
+  gameId: string,
+  salesHistory: SalesHistory[],
+  locations: Array<{ id: string; name: string; type: string; regionId: string }>,
+  products: Product[],
+  routes: Route[]
+): Promise<Map<string, Map<string, number>>> {
+  return await generateInitialInventoryWithAI(
+    locations,
+    products,
+    salesHistory,
+    'medium' // Default scarcity level
+  );
+}
