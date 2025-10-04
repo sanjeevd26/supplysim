@@ -1,0 +1,235 @@
+import numpy as np
+from pyomo.environ import *
+from pyomo.util.infeasible import log_infeasible_constraints
+import logging
+import pandas as pd
+import re
+import os
+import datetime
+import time
+
+path = "C:\glpk-4.65\w64"
+os.environ["PATH"] = path + os.pathsep + os.environ["PATH"]
+os.environ['PATH']
+
+## Data Building
+
+demand = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Demand': [1350, 1080, 900, 450, 270]
+}
+
+demand = pd.DataFrame(demand)
+demand_day_level = demand.set_index('SKU')
+demand_day_level['Demand'] = demand_day_level['Demand'] / 90
+
+prod_rate = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Production_per_day': [150, 180, 90, 75, 45]
+}
+
+prod_rate = pd.DataFrame(prod_rate)
+
+lead_time = {
+    'Distribution_Centre': ['X', 'Y', 'Z'],
+    'Lead_Time':[1, 3, 5]
+}
+lead_time = pd.DataFrame(lead_time)
+
+starting_inv = {
+    'SKU' : ['A', 'B', 'C', 'D', 'E'],
+    'X' : [50, 30, 27, 7, 5],
+    'Y' : [100, 60, 53, 15, 10],
+    'Z' : [150, 90, 80, 23, 15],
+}
+
+starting_inv = pd.DataFrame(starting_inv)
+
+price_data = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Selling_Price': [16, 22, 48, 45, 120],
+    'Profit_Margin': [0.15, 0.10, 0.09, 0.12, 0.08]
+}
+
+price_data = pd.DataFrame(price_data)
+
+holidays = [8, 15, 22, 29, 14, 21]
+DC = ['X', 'Y', 'Z']
+SKU = ['A', 'B', 'C', 'D', 'E']
+days = [i for i in range(1, 31)]
+
+## Model Building
+
+model = ConcreteModel()
+model.prod_quantity_sku_day = Var(SKU, days, initialize=0, bounds=[0,10000], within=NonNegativeReals)
+model.prod_quantity_sku_day_flag = Var(SKU, days, within=Binary, bounds=[0,1], initialize=0)
+model.dispatch_quantity_sku_day_dc = Var(SKU, days, DC, initialize=0, bounds=[0,10000], within=NonNegativeReals)
+
+model.incoming_inv_dc_sku_day = Var(DC, SKU, days, initialize=0, bounds=[0,10000], within=NonNegativeReals)
+model.starting_stock_dc_sku_day = Var(DC, SKU, days, initialize=0, bounds=[0,10000], within=NonNegativeReals)
+model.starting_stock_dc_sku_day_flag = Var(DC, SKU, days, within=Binary,bounds=[0,1], initialize=0)
+model.demand_day_level = Param(SKU, initialize=demand_day_level['Demand'])
+model.sold_stock_dc_sku_day = Var(DC, SKU, days, initialize=0, bounds=[0,10000], within=NonNegativeReals)
+model.closing_stock_dc_sku_day = Var(DC, SKU, days, initialize=0, bounds=[0,10000], within=NonNegativeReals)
+
+### Objective Function
+
+def objective_expression(model):
+    obj_exp = 0
+    obj_exp = sum(model.sold_stock_dc_sku_day[(i, j, k)] * 
+                   price_data[price_data['SKU'] == j]["Selling_Price"].item() *
+                  price_data[price_data['SKU'] == j]["Profit_Margin"].item()
+                  for i in DC for j in SKU for k in days)
+    return obj_exp
+
+
+model.obj= Objective(rule=objective_expression, sense=maximize)
+
+### Constraints
+
+# Constraint 1: In a day only one SKU can be produced in the production plant.
+model.c1 = ConstraintList()
+for i in days:
+    if i not in holidays:
+        model.c1.add(sum(model.prod_quantity_sku_day_flag[(j, i)] for j in SKU) == 1)
+    else:
+        model.c1.add(sum(model.prod_quantity_sku_day_flag[(j, i)] for j in SKU) == 0)
+
+# Constraint 2: If on a day an SKU is launched in the production plant then at the end of day 
+# the output should be equal to the rate of production per day
+model.c2a = ConstraintList()
+model.c2b = ConstraintList()
+for i in SKU:
+    max_prod = prod_rate[prod_rate["SKU"] == i]["Production_per_day"].item()
+    for j in days:
+        model.c2a.add(model.prod_quantity_sku_day[(i, j)] >= max_prod * model.prod_quantity_sku_day_flag[(i, j)])
+        model.c2b.add(model.prod_quantity_sku_day[(i, j)] <= max_prod - max_prod * (1 - model.prod_quantity_sku_day_flag[(i, j)]))
+
+# Constraint 3: The sum of dispatch quantity of a SKU from production plant to DCs is equal to the production quantity
+# of the SKU on the previous day.
+model.c3 = ConstraintList()
+for i in SKU:
+    for j in days:
+        if j > 1:
+            model.c3.add(sum(model.dispatch_quantity_sku_day_dc[(i, j, k)] for k in DC) == model.prod_quantity_sku_day[(i, j-1)])
+        else:
+            model.c3.add(sum(model.dispatch_quantity_sku_day_dc[(i, j, k)] for k in DC) == 0)
+
+# Constraint 4: The incoming inventory at a DC for a SKU is equal to the dispatch quantity from production plant on the day
+# whose difference with the current day is equal to the lead time of the production plant to the DC.
+model.c4 = ConstraintList()
+for i in DC:
+    for j in SKU:
+        for k in days:
+            dispatch_day = k - lead_time[lead_time["Distribution_Centre"] == i]["Lead_Time"].item()
+            if dispatch_day > 0:
+                model.c4.add(model.incoming_inv_dc_sku_day[(i, j, k)] == model.dispatch_quantity_sku_day_dc[(j, k, i)])
+            else:
+                model.c4.add(model.incoming_inv_dc_sku_day[(i, j, k)] == 0)
+
+# Constraint 5: The closing stock for a SKU at DC at day level is equal to (starting stock - sold stock) + incoming inventory
+# on that day.
+model.c5 = ConstraintList()
+for i in DC:
+    for j in SKU:
+        for k in days:
+            model.c5.add((model.starting_stock_dc_sku_day[(i, j, k)] - model.sold_stock_dc_sku_day[(i, j, k)]) + 
+                      model.incoming_inv_dc_sku_day[(i, j, k)] == model.closing_stock_dc_sku_day[(i, j, k)])
+
+# Constraint 6: The closing inventory of previous day is equal to the starting inventory of next day.
+model.c6 = ConstraintList()
+for i in DC:
+    for j in SKU:
+        for k in days:
+            if k > 1:
+                p = k - 1 # previous day
+                model.c6.add(model.starting_stock_dc_sku_day[(i, j, k)] == model.closing_stock_dc_sku_day[(i, j, p)])
+            else:
+                model.c6.add(model.starting_stock_dc_sku_day[(i, j, k)] == 
+                          starting_inv[starting_inv['SKU'] == j][i].item())
+
+# Contraint 7: The units sold for a SKU on a day at a DC is equal to the demand or starting inventory whichever is minimum.
+# model.c7 = ConstraintList()
+# for i in DC:
+#     for j in SKU:
+#         for k in days:
+#             model.c7.add(model.sold_stock_dc_sku_day[(i, j, k)] == min(model.demand_day_level[j], 
+#                                                                        model.starting_stock_dc_sku_day[(i, j, k)]))
+
+# Contraint 7: The units sold for a SKU on a day at a DC is equal to the demand or starting inventory whichever is minimum.
+M = 100000
+# model.c7 = ConstraintList()
+# for i in DC:
+#     for j in SKU:
+#         demand_day_level = (demand[demand["SKU"] == j]['Demand'].item() / 3) / 30
+#         for k in days:
+#             model.c7.add(model.sold_stock_dc_sku_day[(i, j, k)] == ((demand_day_level + model.starting_stock_dc_sku_day[(i, j, k)]) / 2
+#                         - abs(demand_day_level -  model.starting_stock_dc_sku_day[(i, j, k)]) / 2))
+ 
+model.c7a = ConstraintList()
+model.c7b = ConstraintList()
+model.c7c = ConstraintList()
+model.c7d = ConstraintList()
+model.c7e = ConstraintList()
+model.c7f = ConstraintList()
+
+for i in DC:
+    for j in SKU:
+        for k in days:
+#             model.c7a.add((model.demand_day_level[j] - model.starting_stock_dc_sku_day[(i, j, k)]) <= 
+#                           M * model.starting_stock_dc_sku_day_flag[(i, j, k)])
+#             model.c7b.add((model.starting_stock_dc_sku_day[(i, j, k)] - model.demand_day_level[j]) <= 
+#                           M * (1 - model.starting_stock_dc_sku_day_flag[(i, j, k)]))
+            model.c7c.add(model.sold_stock_dc_sku_day[(i, j, k)] <= model.demand_day_level[j])
+            model.c7d.add(model.sold_stock_dc_sku_day[(i, j, k)] <= model.starting_stock_dc_sku_day[(i, j, k)])
+            model.c7e.add(model.sold_stock_dc_sku_day[(i, j, k)] >= model.demand_day_level[j] - M * (1 - model.starting_stock_dc_sku_day_flag[(i, j, k)]))
+            model.c7f.add(model.sold_stock_dc_sku_day[(i, j, k)] >= model.starting_stock_dc_sku_day[(i, j, k)] - 
+                      M * model.starting_stock_dc_sku_day_flag[(i, j, k)])
+
+# model.c7a = ConstraintList()
+# model.c7b = ConstraintList()
+# model.c7c = ConstraintList()
+
+# for i in DC:
+#     for j in SKU:
+#         demand_day_level = (demand[demand["SKU"] == j]['Demand'].item() / 3) / 30
+#         for k in days:
+#             model.c7a.add(model.sold_stock_dc_sku_day[(i, j, k)] <= model.starting_stock_dc_sku_day_limit[(i, j, k)])
+#             model.c7b.add(model.starting_stock_dc_sku_day_limit[(i, j, k)] <= demand_day_level)
+#             model.c7c.add(model.starting_stock_dc_sku_day_limit[(i, j, k)] <= model.starting_stock_dc_sku_day[(i, j, k)])
+
+
+
+### Solve Model
+
+# Create a solver
+solver = SolverFactory('mindtpy')
+
+# Set a time limit (in seconds)
+# solver.options['tmlim'] = 60  # Set the time limit
+# solver.options['tol'] = 1e-4
+
+results = solver.solve(model, 
+                       mip_solver='glpk',
+                        strategy='OA',
+#                        time_limit=60*2,
+                       tee=True)
+
+# Solve the model
+# results = SolverFactory('mindtpy').solve(model,   
+#                                mip_solver='glpk',
+#                                 strategy='OA',
+#                                          timelimit=60,
+#                                         tee=True)
+#results = solver.solve(model, tee=True)  # The tee=True option displays solver output
+log_infeasible_constraints(model, log_expression=True, log_variables=True)
+logging.basicConfig(filename='model.log', encoding='utf-8', level=logging.INFO)
+
+print( 'obj = ' + str(value(model.obj)) )
+
+print( "results.solver.status =", results.solver.status)
+print("results.solver.termination_condition =", results.solver.termination_condition )
+print("SolverStatus.warning =", SolverStatus.warning)
+
+#obj = 12711.599999999984
+
