@@ -214,6 +214,155 @@ function validateProductionDistributionBalance(
 }
 
 /**
+ * Validation 6: Production Capacity Utilization (Pyomo Constraint 1 equivalent)
+ * Warns when teams over-plan beyond 100% capacity on a production line
+ * Helps teams understand why some plans were rejected
+ */
+function validateProductionCapacityUtilization(
+  productionResults: ProductionResult[],
+  productionLines: any[],
+  tdp: number
+): ValidationResult {
+  const warnings = [];
+  
+  // Group results by production line
+  const resultsByLine = new Map<string, ProductionResult[]>();
+  for (const result of productionResults) {
+    if (!resultsByLine.has(result.productionLineId)) {
+      resultsByLine.set(result.productionLineId, []);
+    }
+    resultsByLine.get(result.productionLineId)!.push(result);
+  }
+  
+  // Check each line's capacity utilization
+  for (const [lineId, lineResults] of Array.from(resultsByLine.entries())) {
+    const line = productionLines.find(l => l.id === lineId);
+    if (!line) continue;
+    
+    const totalPlanned = lineResults.reduce((sum: number, r: ProductionResult) => sum + r.plannedQuantity, 0);
+    const totalProduced = lineResults.reduce((sum: number, r: ProductionResult) => sum + r.producedQuantity, 0);
+    const capacityUtilization = (totalPlanned / line.capacityPerTDP) * 100;
+    const rejectedPlans = lineResults.filter((r: ProductionResult) => !r.fulfilled);
+    
+    if (capacityUtilization > 100) {
+      warnings.push({
+        lineId,
+        lineName: line.name,
+        capacity: line.capacityPerTDP,
+        totalPlanned,
+        totalProduced,
+        utilizationPercent: capacityUtilization.toFixed(1),
+        overCapacity: totalPlanned - line.capacityPerTDP,
+        rejectedPlans: rejectedPlans.length,
+        rejectedTeams: rejectedPlans.map((r: ProductionResult) => r.teamId)
+      });
+    }
+  }
+  
+  const passed = warnings.length === 0;
+  
+  return {
+    passed,
+    message: passed
+      ? `✓ All production lines within capacity for TDP ${tdp}`
+      : `⚠ ${warnings.length} production line(s) over-planned in TDP ${tdp}`,
+    details: warnings
+  };
+}
+
+/**
+ * Validation 7: Production Output Bounds (Pyomo Constraint 2 equivalent)
+ * Verifies that produced quantity respects capacity limits and efficiency losses
+ * Catches calculation errors in production engine
+ */
+function validateProductionOutputBounds(
+  productionResults: ProductionResult[],
+  productionLines: any[],
+  tdp: number
+): ValidationResult {
+  const violations = [];
+  
+  for (const result of productionResults) {
+    const line = productionLines.find(l => l.id === result.productionLineId);
+    if (!line) continue;
+    
+    // Check: produced quantity should never exceed line capacity (even before efficiency losses)
+    if (result.producedQuantity > line.capacityPerTDP) {
+      violations.push({
+        type: 'Exceeds capacity',
+        teamId: result.teamId,
+        lineId: result.productionLineId,
+        produced: result.producedQuantity,
+        capacity: line.capacityPerTDP,
+        excess: result.producedQuantity - line.capacityPerTDP
+      });
+    }
+    
+    // Check: produced should equal planned when fulfilled, or 0 when not fulfilled
+    if (result.fulfilled && Math.abs(result.producedQuantity - result.plannedQuantity) > 0.01) {
+      // Small difference OK due to efficiency losses being applied later
+      // This check catches gross errors
+      if (result.producedQuantity > result.plannedQuantity) {
+        violations.push({
+          type: 'Produced exceeds planned',
+          teamId: result.teamId,
+          lineId: result.productionLineId,
+          planned: result.plannedQuantity,
+          produced: result.producedQuantity
+        });
+      }
+    }
+  }
+  
+  const passed = violations.length === 0;
+  
+  return {
+    passed,
+    message: passed
+      ? `✓ Production outputs within bounds for TDP ${tdp}`
+      : `✗ Production bound violations in TDP ${tdp}: ${violations.length} issues found`,
+    details: violations
+  };
+}
+
+/**
+ * Validation 8: Distribution Feasibility (Pyomo Constraint 3 equivalent)
+ * Verifies that shipments don't exceed available inventory at source
+ * The engine already clamps shipments, but this validates the logic works correctly
+ */
+function validateDistributionFeasibility(
+  distributionResults: DistributionResult[],
+  tdp: number
+): ValidationResult {
+  const warnings = [];
+  
+  for (const result of distributionResults) {
+    // Check if shipment was clamped due to inventory shortfall
+    if (result.inventoryShortfall > 0) {
+      warnings.push({
+        teamId: result.teamId,
+        route: `${result.fromLocationId} → ${result.toLocationId}`,
+        product: result.productId,
+        requested: result.quantityShipped + result.inventoryShortfall,
+        shipped: result.quantityShipped,
+        shortfall: result.inventoryShortfall
+      });
+    }
+  }
+  
+  // This is informational - clamping is expected behavior, not an error
+  const passed = true;
+  
+  return {
+    passed,
+    message: warnings.length === 0
+      ? `✓ All distribution shipments met inventory requirements for TDP ${tdp}`
+      : `ℹ ${warnings.length} shipment(s) clamped due to inventory shortfall in TDP ${tdp}`,
+    details: warnings
+  };
+}
+
+/**
  * Advance game round (1 month) using TDP-by-TDP sequential processing
  * 
  * Processes the current round month as 3 sequential TDPs, where each TDP
@@ -586,6 +735,28 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     allProductionResults.push(...productionResults);
 
     console.log(`[TDP ${tdp}] Production: ${productionResults.length} plans processed`);
+    
+    // VALIDATION 6: Production Capacity Utilization
+    const capacityValidation = validateProductionCapacityUtilization(
+      productionResults,
+      productionLines,
+      tdp
+    );
+    console.log(`[VALIDATION] ${capacityValidation.message}`);
+    if (!capacityValidation.passed && capacityValidation.details && capacityValidation.details.length > 0) {
+      console.warn(`[VALIDATION] Capacity warnings:`, JSON.stringify(capacityValidation.details, null, 2));
+    }
+    
+    // VALIDATION 7: Production Output Bounds
+    const outputBoundsValidation = validateProductionOutputBounds(
+      productionResults,
+      productionLines,
+      tdp
+    );
+    console.log(`[VALIDATION] ${outputBoundsValidation.message}`);
+    if (!outputBoundsValidation.passed) {
+      console.error(`[VALIDATION] Production bound violations:`, JSON.stringify(outputBoundsValidation.details, null, 2));
+    }
 
     // Create factory inventory for NEXT TDP (1 TDP lead time)
     const factoryInventoryRecords = createFactoryInventoryRecords(
@@ -641,6 +812,16 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     allDistributionResults.push(...distributionResults);
 
     console.log(`[TDP ${tdp}] Distribution: ${distributionResults.length} shipments processed`);
+    
+    // VALIDATION 8: Distribution Feasibility
+    const distributionFeasibilityValidation = validateDistributionFeasibility(
+      distributionResults,
+      tdp
+    );
+    console.log(`[VALIDATION] ${distributionFeasibilityValidation.message}`);
+    if (distributionFeasibilityValidation.details && distributionFeasibilityValidation.details.length > 0) {
+      console.log(`[VALIDATION] Distribution inventory shortfalls:`, JSON.stringify(distributionFeasibilityValidation.details, null, 2));
+    }
 
     // Create in-transit inventory for NEXT TDP (1 TDP lead time)
     const inTransitInventory = createInTransitInventory(
