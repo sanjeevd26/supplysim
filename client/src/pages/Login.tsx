@@ -11,7 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2, Users, User } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Game } from "@shared/schema";
 
@@ -31,7 +31,7 @@ type TeamLoginFormData = z.infer<typeof teamLoginSchema>;
 
 export default function Login() {
   const [, setLocation] = useLocation();
-  const { user, loginMutation } = useAuth();
+  const { user, team, loginMutation } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"user" | "team">("user");
 
@@ -79,6 +79,13 @@ export default function Login() {
       return await res.json();
     },
     onSuccess: (data) => {
+      // Update session cache with team data
+      queryClient.setQueryData(["/api/session"], {
+        type: 'team',
+        team: data.team,
+        gameId: data.team.gameId
+      });
+      
       toast({
         title: "Login successful",
         description: `Welcome, ${data.team.teamName}!`,
@@ -98,8 +105,11 @@ export default function Login() {
   useEffect(() => {
     if (user) {
       setLocation("/");
+    } else if (team) {
+      // Teams are redirected to their game
+      setLocation(`/game/${team.gameId}`);
     }
-  }, [user, setLocation]);
+  }, [user, team, setLocation]);
 
   const onSubmit = async (data: LoginFormData) => {
     await loginMutation.mutateAsync(data);
@@ -109,7 +119,8 @@ export default function Login() {
     await teamLoginMutation.mutateAsync(data);
   };
 
-  if (user) {
+  // Redirect if already logged in
+  if (user || team) {
     return null;
   }
 

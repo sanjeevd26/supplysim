@@ -113,6 +113,41 @@ export function setupAuth(app: Express) {
     res.json(userWithoutPassword);
   });
 
+  // Get current session (user or team)
+  app.get("/api/session", async (req, res) => {
+    // Check for user authentication first
+    if (req.isAuthenticated() && req.user) {
+      const { password, ...userWithoutPassword } = req.user;
+      return res.json({
+        type: 'user',
+        user: userWithoutPassword
+      });
+    }
+
+    // Check for team authentication
+    if (req.session.teamAuth && req.session.teamId && req.session.gameId) {
+      try {
+        const team = await storage.getTeam(req.session.teamId);
+        if (team && team.gameId === req.session.gameId) {
+          const { password, ...teamWithoutPassword } = team;
+          return res.json({
+            type: 'team',
+            team: teamWithoutPassword,
+            gameId: req.session.gameId
+          });
+        }
+      } catch (error) {
+        // Team not found, clear invalid session
+        delete req.session.teamId;
+        delete req.session.gameId;
+        delete req.session.teamAuth;
+      }
+    }
+
+    // No valid session
+    return res.sendStatus(401);
+  });
+
   // Public registration endpoint
   app.post("/api/register", async (req, res) => {
     try {
@@ -191,14 +226,21 @@ export function setupAuth(app: Express) {
         return res.status(401).json({ error: "Invalid team credentials" });
       }
 
-      // Store team session (not using passport for team logins to allow concurrent sessions)
-      req.session.teamId = team.id;
-      req.session.gameId = gameId;
-      req.session.teamAuth = true;
+      // Regenerate session to prevent session fixation attacks
+      req.session.regenerate((err) => {
+        if (err) {
+          return res.status(500).json({ error: "Session regeneration failed" });
+        }
 
-      // Return team info without password
-      const { password: _, ...teamWithoutPassword } = team;
-      res.json({ team: teamWithoutPassword });
+        // Store team session (not using passport for team logins to allow concurrent sessions)
+        req.session.teamId = team.id;
+        req.session.gameId = gameId;
+        req.session.teamAuth = true;
+
+        // Return team info without password
+        const { password: _, ...teamWithoutPassword } = team;
+        res.json({ team: teamWithoutPassword });
+      });
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Team login failed" });
     }
@@ -206,12 +248,13 @@ export function setupAuth(app: Express) {
 
   // Team logout endpoint - clears team session data
   app.post("/api/team-logout", (req, res) => {
-    if (req.session.teamAuth) {
-      delete req.session.teamId;
-      delete req.session.gameId;
-      delete req.session.teamAuth;
-    }
-    res.json({ message: "Logged out successfully" });
+    // Regenerate session to prevent session reuse
+    req.session.regenerate((err) => {
+      if (err) {
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
   });
 
   // Change user password
