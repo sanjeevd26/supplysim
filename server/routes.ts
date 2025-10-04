@@ -143,17 +143,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Bulk delete users (Admin only)
   app.post('/api/users/bulk-delete', requireAdmin, async (req, res) => {
     try {
-      const { ids } = req.body;
-
-      if (!Array.isArray(ids) || ids.length === 0) {
-        return res.status(400).json({ message: 'Invalid request: ids array is required' });
-      }
+      // Validate request body
+      const bulkDeleteSchema = z.object({
+        ids: z.array(z.string()).min(1, "At least one ID is required")
+      });
+      
+      const { ids } = bulkDeleteSchema.parse(req.body);
 
       // Prevent deleting yourself
       if (ids.includes(req.user!.id)) {
         return res.status(400).json({ message: 'Cannot delete your own account' });
       }
 
+      // Verify all users exist before deleting
+      const existingUsers = await Promise.all(
+        ids.map(id => storage.getUser(id))
+      );
+
+      const notFound = ids.filter((id, index) => !existingUsers[index]);
+      if (notFound.length > 0) {
+        return res.status(404).json({ 
+          message: `Users not found: ${notFound.join(', ')}` 
+        });
+      }
+
+      // Delete all users
       let deletedCount = 0;
       const errors: string[] = [];
 
@@ -168,12 +182,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      if (errors.length > 0) {
+        return res.status(500).json({ 
+          message: `Partially deleted ${deletedCount} of ${ids.length} user(s)`,
+          deletedCount,
+          errors
+        });
+      }
+
       res.json({ 
         message: `Successfully deleted ${deletedCount} user(s)`,
-        deletedCount,
-        errors: errors.length > 0 ? errors : undefined
+        deletedCount
       });
     } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
       res.status(400).json({ message: error.message });
     }
   });
@@ -399,23 +423,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Bulk delete games (Admin only)
   app.post('/api/games/bulk-delete', requireAdmin, async (req, res) => {
     try {
-      const { ids } = req.body;
+      // Validate request body
+      const bulkDeleteSchema = z.object({
+        ids: z.array(z.string()).min(1, "At least one ID is required")
+      });
+      
+      const { ids } = bulkDeleteSchema.parse(req.body);
 
-      if (!Array.isArray(ids) || ids.length === 0) {
-        return res.status(400).json({ message: 'Invalid request: ids array is required' });
+      // Verify all games exist and check status
+      const games = await Promise.all(
+        ids.map(id => storage.getGame(id))
+      );
+
+      const notFound = ids.filter((id, index) => !games[index]);
+      if (notFound.length > 0) {
+        return res.status(404).json({ 
+          message: `Games not found: ${notFound.join(', ')}` 
+        });
       }
 
+      // Check for in-progress games
+      const inProgressGames = games.filter(g => g && g.status === 'in-progress');
+      if (inProgressGames.length > 0) {
+        return res.status(400).json({ 
+          message: `Cannot delete in-progress games: ${inProgressGames.map(g => g?.name).join(', ')}. Please complete or end these games first.` 
+        });
+      }
+
+      // Delete all games
       let deletedCount = 0;
       const errors: string[] = [];
 
       for (const gameId of ids) {
         try {
-          const game = await storage.getGame(gameId);
-          if (!game) {
-            errors.push(`Game ${gameId} not found`);
-            continue;
-          }
-
           const deleted = await storage.deleteGame(gameId);
           if (deleted) {
             deletedCount++;
@@ -430,12 +470,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      if (errors.length > 0) {
+        return res.status(500).json({ 
+          message: `Partially deleted ${deletedCount} of ${ids.length} game(s)`,
+          deletedCount,
+          errors
+        });
+      }
+
       res.json({ 
         message: `Successfully deleted ${deletedCount} game(s)`,
-        deletedCount,
-        errors: errors.length > 0 ? errors : undefined
+        deletedCount
       });
     } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
       res.status(400).json({ message: error.message });
     }
   });

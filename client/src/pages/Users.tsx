@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, LogOut, UserPlus, Pencil, Trash2 } from "lucide-react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -49,6 +50,7 @@ export default function Users() {
   const [editingUser, setEditingUser] = useState<UserWithParticipation | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<UserWithParticipation | null>(null);
+  const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set());
 
   const { data: users = [], isLoading } = useQuery<UserWithParticipation[]>({
     queryKey: ["/api/users"],
@@ -142,6 +144,32 @@ export default function Users() {
     },
   });
 
+  const bulkDeleteUsersMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const res = await apiRequest("POST", "/api/users/bulk-delete", { ids });
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || "Failed to delete users");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      setSelectedUsers(new Set());
+      toast({
+        title: "Success",
+        description: "Users deleted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const {
     register,
     handleSubmit,
@@ -202,6 +230,33 @@ export default function Users() {
     if (userToDelete) {
       await deleteUserMutation.mutateAsync(userToDelete.id);
     }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedUsers.size === 0) return;
+    
+    if (confirm(`Are you sure you want to delete ${selectedUsers.size} user(s)? This action cannot be undone.`)) {
+      bulkDeleteUsersMutation.mutate(Array.from(selectedUsers));
+    }
+  };
+
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      const selectableUsers = users.filter(u => u.id !== user?.id).map(u => u.id);
+      setSelectedUsers(new Set(selectableUsers));
+    } else {
+      setSelectedUsers(new Set());
+    }
+  };
+
+  const handleSelectUser = (userId: string, checked: boolean) => {
+    const newSelected = new Set(selectedUsers);
+    if (checked) {
+      newSelected.add(userId);
+    } else {
+      newSelected.delete(userId);
+    }
+    setSelectedUsers(newSelected);
   };
 
   const handleLogout = async () => {
@@ -361,8 +416,24 @@ export default function Users() {
 
         <Card>
           <CardHeader>
-            <CardTitle>All Users</CardTitle>
-            <CardDescription>Manage user accounts and permissions</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>All Users</CardTitle>
+                <CardDescription>Manage user accounts and permissions</CardDescription>
+              </div>
+              {selectedUsers.size > 0 && (
+                <Button 
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleBulkDelete}
+                  disabled={bulkDeleteUsersMutation.isPending}
+                  data-testid="button-bulk-delete-users"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete Selected ({selectedUsers.size})
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -376,6 +447,14 @@ export default function Users() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b">
+                      <th className="text-left py-3 px-4 font-medium w-12">
+                        <Checkbox 
+                          id="select-all-users"
+                          checked={selectedUsers.size === users.filter(u => u.id !== user?.id).length && users.length > 0}
+                          onCheckedChange={handleSelectAll}
+                          data-testid="checkbox-select-all-users"
+                        />
+                      </th>
                       <th className="text-left py-3 px-4 font-medium">Username</th>
                       <th className="text-left py-3 px-4 font-medium">Email</th>
                       <th className="text-left py-3 px-4 font-medium">Role</th>
@@ -388,6 +467,14 @@ export default function Users() {
                   <tbody>
                     {users.map((u) => (
                       <tr key={u.id} className="border-b hover-elevate" data-testid={`row-user-${u.id}`}>
+                        <td className="py-3 px-4">
+                          <Checkbox 
+                            checked={selectedUsers.has(u.id)}
+                            onCheckedChange={(checked) => handleSelectUser(u.id, checked as boolean)}
+                            disabled={u.id === user?.id}
+                            data-testid={`checkbox-user-${u.id}`}
+                          />
+                        </td>
                         <td className="py-3 px-4">{u.username}</td>
                         <td className="py-3 px-4">{u.email || '-'}</td>
                         <td className="py-3 px-4">
