@@ -1,6 +1,7 @@
 import { 
   type User, type InsertUser,
   type Game, type InsertGame,
+  type GameTemplate, type InsertGameTemplate,
   type Team, type InsertTeam,
   type Participant, type InsertParticipant,
   type Forecast, type InsertForecast,
@@ -18,7 +19,7 @@ import {
   type FactoryInventory, type InsertFactoryInventory,
   type LocationInventory, type InsertLocationInventory,
   type ProductionResult, type InsertProductionResult,
-  users, games, teams, participants, forecasts, pricing, distribution,
+  users, games, gameTemplates, teams, participants, forecasts, pricing, distribution,
   roundResults, regions, categories, products, locations, productionLines,
   routes, salesHistory, productionDecisions, factoryInventory, locationInventory, productionResults
 } from "@shared/schema";
@@ -128,6 +129,29 @@ export class DbStorage implements IStorage {
     const result = await db.delete(games)
       .where(eq(games.id, id))
       .returning();
+    return result.length > 0;
+  }
+
+  async createGameTemplate(template: InsertGameTemplate): Promise<GameTemplate> {
+    const result = await db.insert(gameTemplates).values(template).returning();
+    return result[0];
+  }
+
+  async getGameTemplate(id: string): Promise<GameTemplate | undefined> {
+    const result = await db.select().from(gameTemplates).where(eq(gameTemplates.id, id));
+    return result[0];
+  }
+
+  async getGameTemplatesByUser(userId: string): Promise<GameTemplate[]> {
+    return db.select().from(gameTemplates).where(eq(gameTemplates.createdBy, userId));
+  }
+
+  async getAllGameTemplates(): Promise<GameTemplate[]> {
+    return db.select().from(gameTemplates);
+  }
+
+  async deleteGameTemplate(id: string): Promise<boolean> {
+    const result = await db.delete(gameTemplates).where(eq(gameTemplates.id, id)).returning();
     return result.length > 0;
   }
 

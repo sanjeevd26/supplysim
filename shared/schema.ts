@@ -87,6 +87,24 @@ export const gameSetupSchema = insertGameSchema.extend({
 
 export type GameSetup = z.infer<typeof gameSetupSchema>;
 
+// Game Templates table
+export const gameTemplates = pgTable("game_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  createdBy: varchar("created_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  configuration: jsonb("configuration").notNull(), // Stores game setup configuration
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertGameTemplateSchema = createInsertSchema(gameTemplates).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertGameTemplate = z.infer<typeof insertGameTemplateSchema>;
+export type GameTemplate = typeof gameTemplates.$inferSelect;
+
 // Teams table
 export const teams = pgTable("teams", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

@@ -1,6 +1,7 @@
 import { 
   type User, type InsertUser,
   type Game, type InsertGame,
+  type GameTemplate, type InsertGameTemplate,
   type Team, type InsertTeam,
   type Participant, type InsertParticipant,
   type Forecast, type InsertForecast,
@@ -45,6 +46,13 @@ export interface IStorage {
   getAllGames(): Promise<Game[]>;
   updateGame(id: string, updates: Partial<Game>): Promise<Game | undefined>;
   deleteGame(id: string): Promise<boolean>;
+
+  // Game Templates
+  createGameTemplate(template: InsertGameTemplate): Promise<GameTemplate>;
+  getGameTemplate(id: string): Promise<GameTemplate | undefined>;
+  getGameTemplatesByUser(userId: string): Promise<GameTemplate[]>;
+  getAllGameTemplates(): Promise<GameTemplate[]>;
+  deleteGameTemplate(id: string): Promise<boolean>;
 
   // Teams
   createTeam(team: InsertTeam): Promise<Team>;

@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { 
   insertGameSchema, 
   gameSetupSchema,
+  insertGameTemplateSchema,
   insertTeamSchema, 
   insertParticipantSchema,
   insertForecastSchema,
@@ -385,6 +386,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(updated);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Game Template APIs (Admin only)
+  
+  // Create a game template
+  app.post('/api/templates', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertGameTemplateSchema.parse({
+        name: req.body.name,
+        description: req.body.description,
+        createdBy: req.user!.id,
+        configuration: req.body.configuration,
+      });
+
+      const template = await storage.createGameTemplate(validated);
+      res.status(201).json(template);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get all templates
+  app.get('/api/templates', requireAdmin, async (req, res) => {
+    try {
+      const templates = await storage.getAllGameTemplates();
+      res.json(templates);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get single template
+  app.get('/api/templates/:id', requireAdmin, async (req, res) => {
+    try {
+      const template = await storage.getGameTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ message: 'Template not found' });
+      }
+      res.json(template);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Delete template
+  app.delete('/api/templates/:id', requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteGameTemplate(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ message: 'Template not found' });
+      }
+      res.json({ message: 'Template deleted successfully' });
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
