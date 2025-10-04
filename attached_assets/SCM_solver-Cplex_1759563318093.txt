@@ -1,0 +1,195 @@
+import pandas as pd
+import numpy as np
+import cplex
+from docplex.mp.model import Model
+from docplex.mp.conflict_refiner import ConflictRefiner
+from docplex.mp.relaxer import Relaxer
+from docplex.mp.priority import Priority
+import re
+import os
+import datetime
+import time
+
+demand = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Demand': [1350, 1080, 900, 450, 270]
+}
+
+demand = pd.DataFrame(demand)
+demand_day_level = demand.set_index('SKU')
+demand_day_level['Demand'] = demand_day_level['Demand'] / 90
+demand_day_level_dict = demand_day_level.to_dict()["Demand"]
+
+prod_rate = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Production_per_day': [150, 180, 90, 75, 45]
+}
+
+prod_rate = pd.DataFrame(prod_rate)
+
+lead_time = {
+    'Distribution_Centre': ['X', 'Y', 'Z'],
+    'Lead_Time':[1, 3, 5]
+}
+lead_time = pd.DataFrame(lead_time)
+
+starting_inv = {
+    'SKU' : ['A', 'B', 'C', 'D', 'E'],
+    'X' : [50, 30, 27, 7, 5],
+    'Y' : [100, 60, 53, 15, 10],
+    'Z' : [150, 90, 80, 23, 15],
+}
+
+starting_inv = pd.DataFrame(starting_inv)
+
+price_data = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Selling_Price': [16, 22, 48, 45, 120],
+    'Profit_Margin': [0.15, 0.10, 0.09, 0.12, 0.08]
+}
+
+price_data = pd.DataFrame(price_data)
+
+holidays = [8, 15, 22, 29, 14, 21]
+DC = ['X', 'Y', 'Z']
+SKU = ['A', 'B', 'C', 'D', 'E']
+days = [i for i in range(1, 6)]
+
+## Model Building
+
+model = Model(name='SCM_solver')
+prod_quantity_sku_day = {}
+prod_quantity_sku_day_flag = {}
+dispatch_quantity_sku_day_dc = {}
+for i in SKU:
+    max_prod = prod_rate[prod_rate["SKU"] == i]["Production_per_day"].item()
+    for j in days:
+        prod_quantity_sku_day[(i, j)] = model.continuous_var(name=f"prod_quantity_sku_day_{i}_{j}", lb=0, ub=max_prod)
+        prod_quantity_sku_day_flag[(i, j)] = model.binary_var(name=f"prod_quantity_sku_day_flag_{i}_{j}")
+        for k in DC:
+            dispatch_quantity_sku_day_dc[(i, j, k)] = model.continuous_var(name=f"dispatch_quantity_sku_day_dc_{i}_{j}_{k}", lb=0, ub=max_prod)
+
+# demand_day_level = {}
+# demand_day_level = model.parameters.
+
+# incoming_inv_dc_sku_day = {}
+# starting_stock_dc_sku_day = {}
+# sold_stock_dc_sku_day = {}
+# closing_stock_dc_sku_day = {}
+# for i in DC:
+#     for j in SKU:
+#         for k in days:
+#             incoming_inv_dc_sku_day[(i, j, k)] = model.continuous_var(name=f"incoming_inv_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+#             starting_stock_dc_sku_day[(i, j, k)] = model.continuous_var(name=f"starting_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+#             sold_stock_dc_sku_day[(i, j, k)] = model.continuous_var(name=f"sold_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+#             closing_stock_dc_sku_day[(i, j, k)] = model.continuous_var(name=f"closing_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+
+incoming_inv_dc_sku_day = {}
+starting_stock_dc_sku_day = {}
+starting_stock_dc_sku_day_flag = {}
+sold_stock_dc_sku_day = {}
+closing_stock_dc_sku_day = {}
+for i in DC:
+    for j in SKU:
+        for k in days:
+            incoming_inv_dc_sku_day[(i, j, k)] = model.continuous_var(name=f"incoming_inv_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+            starting_stock_dc_sku_day[(i, j, k)] = model.continuous_var(name=f"starting_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+            starting_stock_dc_sku_day_flag[(i, j, k)] = model.binary_var(name=f"starting_stock_dc_sku_day_flag_{i}_{j}_{k}")
+            sold_stock_dc_sku_day[(i, j, k)] = model.continuous_var(name=f"sold_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+            closing_stock_dc_sku_day[(i, j, k)] = model.continuous_var(name=f"closing_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+
+## Objective Function
+
+model.maximize(sum(sold_stock_dc_sku_day[(i, j, k)] * 
+                   price_data[price_data['SKU'] == j]["Selling_Price"].item() *
+                  price_data[price_data['SKU'] == j]["Profit_Margin"].item()
+                  for i in DC for j in SKU for k in days))
+
+## Constraints
+
+# Constraint 1: In a day only one SKU can be produced in the production plant.
+for i in days:
+    model.add_constraint(sum(prod_quantity_sku_day_flag[(j, i)] for j in SKU) == 1)
+
+# Constraint 2: If on a day an SKU is launched in the production plant then at the end of day 
+# the output should be equal to the rate of production per day
+for i in SKU:
+    max_prod = prod_rate[prod_rate["SKU"] == i]["Production_per_day"].item()
+    for j in days:
+        model.add_constraint(prod_quantity_sku_day[(i, j)] >= max_prod * prod_quantity_sku_day_flag[(i, j)])
+        model.add_constraint(prod_quantity_sku_day[(i, j)] <= max_prod - max_prod * (1 - prod_quantity_sku_day_flag[(i, j)]))
+
+# Constraint 3: The sum of dispatch quantity of a SKU from production plant to DCs is equal to the production quantity
+# of the SKU on the previous day.
+for i in SKU:
+    for j in days:
+        if j > 1:
+            model.add_constraint(sum(dispatch_quantity_sku_day_dc[(i, j, k)] for k in DC) == prod_quantity_sku_day[(i, j-1)])
+        else:
+            model.add_constraint(sum(dispatch_quantity_sku_day_dc[(i, j, k)] for k in DC) == 0)
+
+# Constraint 4: The incoming inventory at a DC for a SKU is equal to the dispatch quantity from production plant on the day
+# whose difference with the current day is equal to the lead time of the production plant to the DC.
+for i in DC:
+    for j in SKU:
+        for k in days:
+            dispatch_day = k - lead_time[lead_time["Distribution_Centre"] == i]["Lead_Time"].item()
+            if dispatch_day > 0:
+                model.add_constraint(incoming_inv_dc_sku_day[(i, j, k)] == dispatch_quantity_sku_day_dc[(j, k, i)])
+            else:
+                model.add_constraint(incoming_inv_dc_sku_day[(i, j, k)] == 0)
+
+# Constraint 5: The closing stock for a SKU at DC at day level is equal to (starting stock - sold stock) + incoming inventory
+# on that day.
+for i in DC:
+    for j in SKU:
+        for k in days:
+            model.add_constraint((starting_stock_dc_sku_day[(i, j, k)] - sold_stock_dc_sku_day[(i, j, k)]) + 
+                      incoming_inv_dc_sku_day[(i, j, k)] == closing_stock_dc_sku_day[(i, j, k)])
+
+# Constraint 6: The closing inventory of previous day is equal to the starting inventory of next day.
+for i in DC:
+    for j in SKU:
+        for k in days:
+            if k > 1:
+                p = k - 1 # previous day
+                model.add_constraint(starting_stock_dc_sku_day[(i, j, k)] == closing_stock_dc_sku_day[(i, j, p)])
+            else:
+                model.add_constraint(starting_stock_dc_sku_day[(i, j, k)] == 
+                          starting_inv[starting_inv['SKU'] == j][i].item())
+
+# Contraint 7: The units sold for a SKU on a day at a DC is equal to the demand or starting inventory whichever is minimum.
+# M = 100000
+# for i in DC:
+#     for j in SKU:
+#         demand_day_level = (demand[demand["SKU"] == j]['Demand'].item() / 3) / 30
+#         for k in days:
+#             model.add_constraint(sold_stock_dc_sku_day[(i, j, k)] == model.min(demand_day_level, starting_stock_dc_sku_day[(i, j, k)]))
+
+M = 100000
+for i in DC:
+    for j in SKU:
+        demand_day_level = (demand[demand["SKU"] == j]['Demand'].item() / 3) / 30
+        for k in days:
+#             model.add_constraint((demand_day_level - starting_stock_dc_sku_day[(i, j, k)]) <= M * starting_stock_dc_sku_day_flag[(i, j, k)])
+#             model.add_constraint((starting_stock_dc_sku_day[(i, j, k)] - demand_day_level) <= M * (1 - starting_stock_dc_sku_day_flag[(i, j, k)]))
+            model.add_constraint(sold_stock_dc_sku_day[(i, j, k)] <= demand_day_level)
+            model.add_constraint(sold_stock_dc_sku_day[(i, j, k)] <= starting_stock_dc_sku_day[(i, j, k)])
+            model.add_constraint(sold_stock_dc_sku_day[(i, j, k)] >= demand_day_level - M * (1 - starting_stock_dc_sku_day_flag[(i, j, k)]))
+            model.add_constraint(sold_stock_dc_sku_day[(i, j, k)] >= starting_stock_dc_sku_day[(i, j, k)] - 
+                      M * starting_stock_dc_sku_day_flag[(i, j, k)])
+
+print('Number of constraints =', model.number_of_constraints)
+print('Number of continuous variables =', model.number_of_continuous_variables)
+print('Number of integer variables =', model.number_of_binary_variables)
+
+## Solve Model
+
+#model.parameters.lpmethod = 4
+model.solve()
+solve_status = model.get_solve_status()
+if solve_status.name == 'INFEASIBLE_SOLUTION':  # or also 'INFEASIBLE_OR_UNBOUNDED_SOLUTION'
+    crr = ConflictRefiner().refine_conflict(model, display=True)
+    crr.display()
+
+model.print_solution()
