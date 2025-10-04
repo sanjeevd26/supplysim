@@ -255,13 +255,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = gameSetupSchema.parse({
         name: req.body.name,
         adminEmail: req.body.adminEmail,
-        totalTeams: req.body.totalTeams || 8,
-        humanTeams: req.body.humanTeams || 1,
-        totalRounds: req.body.totalRounds || 12,
-        roundDurationMinutes: req.body.roundDurationMinutes || 1440,
+        totalTeams: req.body.totalTeams ?? 8,
+        humanTeams: req.body.humanTeams ?? 0,
+        totalRounds: req.body.totalRounds ?? 12,
+        roundDurationMinutes: req.body.roundDurationMinutes ?? 1440,
         currentRound: 1,
         status: 'waiting',
-        humanTeamConfigs: req.body.humanTeamConfigs || [],
+        humanTeamConfigs: req.body.humanTeamConfigs ?? [],
       });
       
       // Validate that humanTeamConfigs count matches humanTeams
