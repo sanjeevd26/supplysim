@@ -50,11 +50,11 @@ Preferred communication style: Simple, everyday language.
 
 ### Authentication and Authorization
 
-**System**: Dual authentication system supporting individual user accounts and team-based shared credentials.
+**System**: Unified authentication system where all users (admins and players) have individual accounts with unique username/password credentials.
 **Security**: scrypt password hashing, httpOnly/secure cookies, server-side session storage.
 **User Roles**: Admin (full access) and Player (limited to assigned games/teams).
 **Access Control**: Protected API routes and frontend components using middleware and role checking; data filtering ensures players only see relevant game data.
-**Authentication Methods**: User authentication (admin creation, public registration) and team authentication (shared credentials for multiplayer collaboration).
+**User Creation**: All users are created with game and team assignments during game setup (via player management) or through the admin user management page. Every user must be tagged to a specific game and team.
 
 ## External Dependencies
 
