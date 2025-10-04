@@ -780,40 +780,49 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     console.log(`[TDP ${tdp}] Phase 2: Production`);
     
     // VALIDATION 9: Factory Inventory-Production Reconciliation
-    // Only validate for TDP > 1 (when we have prior production results)
-    if (tdp > 1) {
-      try {
-        const priorTDP = tdp - 1;
-        const priorProductionResults = productionResultsByTDP.get(priorTDP) || [];
-        
-        // Skip validation if no prior production results (shouldn't happen, but defensive)
-        if (priorProductionResults.length === 0) {
-          console.log(`[VALIDATION] ℹ Skipping factory inventory reconciliation for TDP ${tdp} (no prior production results)`);
-        } else {
-          // Get current factory inventory for all teams
-          const currentFactoryInv: FactoryInventory[] = [];
-          for (const team of teams) {
-            const teamFactoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, tdp);
-            currentFactoryInv.push(...teamFactoryInv);
-          }
-          
-          const factoryReconciliation = validateFactoryInventoryReconciliation(
-            currentFactoryInv,
-            priorProductionResults,
-            currentRound,
-            tdp
-          );
-          console.log(`[VALIDATION] ${factoryReconciliation.message}`);
-          if (!factoryReconciliation.passed && factoryReconciliation.details && factoryReconciliation.details.length > 0) {
-            // Limit error logging to first 5 discrepancies to avoid overwhelming logs
-            const limitedDetails = factoryReconciliation.details.slice(0, 5);
-            console.error(`[VALIDATION] Factory inventory discrepancies (showing first 5 of ${factoryReconciliation.details.length}):`, JSON.stringify(limitedDetails, null, 2));
-          }
+    // Validate factory inventory against prior TDP production (handles cross-round)
+    try {
+      // Get prior TDP production from database (handles round rollover automatically)
+      const priorProductionResults = await storage.getPreviousTDPProduction(gameId, currentRound, tdp);
+      
+      // Skip validation if no prior production results (Round 1 TDP 1)
+      if (priorProductionResults.length === 0) {
+        console.log(`[VALIDATION] ℹ Skipping factory inventory reconciliation for Round ${currentRound} TDP ${tdp} (no prior production)`);
+      } else {
+        // Get current factory inventory for all teams
+        const currentFactoryInv: FactoryInventory[] = [];
+        for (const team of teams) {
+          const teamFactoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, tdp);
+          currentFactoryInv.push(...teamFactoryInv);
         }
-      } catch (error) {
-        console.error(`[VALIDATION] Error in factory inventory reconciliation:`, error);
-        // Don't throw - continue processing
+        
+        // Map database ProductionResult to engine ProductionResult interface
+        const engineProductionResults = priorProductionResults.map(pr => ({
+          teamId: pr.teamId,
+          productionLineId: pr.productionLineId,
+          productId: pr.productId,
+          plannedQuantity: pr.plannedQuantity,
+          producedQuantity: pr.producedQuantity,
+          priority: 0, // Not needed for validation
+          fulfilled: pr.producedQuantity > 0
+        }));
+        
+        const factoryReconciliation = validateFactoryInventoryReconciliation(
+          currentFactoryInv,
+          engineProductionResults,
+          currentRound,
+          tdp
+        );
+        console.log(`[VALIDATION] ${factoryReconciliation.message}`);
+        if (!factoryReconciliation.passed && factoryReconciliation.details && factoryReconciliation.details.length > 0) {
+          // Limit error logging to first 5 discrepancies to avoid overwhelming logs
+          const limitedDetails = factoryReconciliation.details.slice(0, 5);
+          console.error(`[VALIDATION] Factory inventory discrepancies (showing first 5 of ${factoryReconciliation.details.length}):`, JSON.stringify(limitedDetails, null, 2));
+        }
       }
+    } catch (error) {
+      console.error(`[VALIDATION] Error in factory inventory reconciliation:`, error);
+      // Don't throw - continue processing
     }
     
     // Load production decisions for THIS TDP
@@ -846,6 +855,34 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     productionResultsByTDP.set(tdp, productionResults);
 
     console.log(`[TDP ${tdp}] Production: ${productionResults.length} plans processed`);
+    
+    // Persist production results to database for cross-round validation
+    for (const result of productionResults) {
+      const factoryId = lineToFactoryMap.get(result.productionLineId);
+      if (!factoryId) {
+        console.error(`[ERROR] No factory found for production line ${result.productionLineId}`);
+        continue;
+      }
+      
+      // Calculate efficiency loss percentage
+      const efficiencyLoss = result.plannedQuantity > 0 
+        ? ((result.plannedQuantity - result.producedQuantity) / result.plannedQuantity) * 100 
+        : 0;
+      
+      await storage.createProductionResult({
+        gameId,
+        teamId: result.teamId,
+        round: currentRound,
+        tdp,
+        productionLineId: result.productionLineId,
+        factoryId,
+        productId: result.productId,
+        plannedQuantity: result.plannedQuantity,
+        producedQuantity: result.producedQuantity,
+        efficiencyLoss,
+        changeoverApplied: false, // TODO: Track changeover in production engine
+      });
+    }
     
     // VALIDATION 6: Production Capacity Utilization
     const capacityValidation = validateProductionCapacityUtilization(
