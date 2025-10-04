@@ -156,9 +156,16 @@ export default function ProductionForm({ gameId, teamId, round }: ProductionForm
   const updatePlan = (index: number, field: keyof ProductionPlan, value: string) => {
     setPlans(prev => ({
       ...prev,
-      [selectedTdp]: prev[selectedTdp].map((plan, i) => 
-        i === index ? { ...plan, [field]: value } : plan
-      ),
+      [selectedTdp]: prev[selectedTdp].map((plan, i) => {
+        if (i === index) {
+          // If changing production line to a different value, clear the product selection
+          if (field === 'productionLineId' && value !== plan.productionLineId) {
+            return { ...plan, [field]: value, productId: '' };
+          }
+          return { ...plan, [field]: value };
+        }
+        return plan;
+      }),
     }));
   };
 
