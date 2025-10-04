@@ -26,8 +26,32 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Product>>({});
+  const [filters, setFilters] = useState({
+    name: '',
+    category: '',
+    basePrice: '',
+    unitCost: '',
+    palletSize: ''
+  });
+
+  const getCategoryName = (categoryId: string) => {
+    return categories.find(c => c.id === categoryId)?.name || 'Unknown';
+  };
+
+  // Apply filters before sorting
+  const filteredProducts = products.filter(product => {
+    if (filters.name && !product.name.toLowerCase().includes(filters.name.toLowerCase())) return false;
+    if (filters.category) {
+      const categoryName = getCategoryName(product.categoryId).toLowerCase();
+      if (!categoryName.includes(filters.category.toLowerCase())) return false;
+    }
+    if (filters.basePrice && !product.basePrice.toString().includes(filters.basePrice)) return false;
+    if (filters.unitCost && !product.unitCost.toString().includes(filters.unitCost)) return false;
+    if (filters.palletSize && !product.palletSize.toString().includes(filters.palletSize)) return false;
+    return true;
+  });
   
-  const { sortedData, handleSort, getSortIcon } = useTableSort(products);
+  const { sortedData, handleSort, getSortIcon } = useTableSort(filteredProducts);
 
   const updateProductMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<Product> }) => {
@@ -63,10 +87,6 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
   const handleCancel = () => {
     setEditingId(null);
     setEditForm({});
-  };
-
-  const getCategoryName = (categoryId: string) => {
-    return categories.find(c => c.id === categoryId)?.name || 'Unknown';
   };
 
   const SortIcon = ({ column }: { column: keyof Product }) => {
@@ -129,6 +149,55 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
               <SortableHeader column="palletSize">Pallet Size</SortableHeader>
               <TableHead>Margin (%)</TableHead>
               <TableHead className="w-[100px]">Actions</TableHead>
+            </TableRow>
+            <TableRow>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.name}
+                  onChange={(e) => setFilters({...filters, name: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-product-name"
+                />
+              </TableHead>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.category}
+                  onChange={(e) => setFilters({...filters, category: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-category"
+                />
+              </TableHead>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.basePrice}
+                  onChange={(e) => setFilters({...filters, basePrice: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-basePrice"
+                />
+              </TableHead>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.unitCost}
+                  onChange={(e) => setFilters({...filters, unitCost: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-unitCost"
+                />
+              </TableHead>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.palletSize}
+                  onChange={(e) => setFilters({...filters, palletSize: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-palletSize"
+                />
+              </TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

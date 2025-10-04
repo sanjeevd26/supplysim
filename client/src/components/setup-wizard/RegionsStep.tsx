@@ -33,8 +33,31 @@ export default function RegionsStep({ gameId, regions }: RegionsStepProps) {
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Region>>({});
+  const [filters, setFilters] = useState({
+    name: '',
+    capital: '',
+    area: '',
+    population: '',
+    gdp: '',
+    perCapitaIncome: '',
+    unemploymentRate: '',
+    marketType: ''
+  });
+
+  // Apply filters before sorting
+  const filteredRegions = regions.filter(region => {
+    if (filters.name && !region.name.toLowerCase().includes(filters.name.toLowerCase())) return false;
+    if (filters.capital && !region.capital.toLowerCase().includes(filters.capital.toLowerCase())) return false;
+    if (filters.area && !region.area.toString().includes(filters.area)) return false;
+    if (filters.population && !region.population.toString().includes(filters.population)) return false;
+    if (filters.gdp && !region.gdp.toString().includes(filters.gdp)) return false;
+    if (filters.perCapitaIncome && !region.perCapitaIncome.toString().includes(filters.perCapitaIncome)) return false;
+    if (filters.unemploymentRate && !region.unemploymentRate.toString().includes(filters.unemploymentRate)) return false;
+    if (filters.marketType && !region.marketType.toLowerCase().includes(filters.marketType.toLowerCase())) return false;
+    return true;
+  });
   
-  const { sortedData, handleSort, getSortIcon } = useTableSort(regions);
+  const { sortedData, handleSort, getSortIcon } = useTableSort(filteredRegions);
 
   const updateMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<Region> }) => {
@@ -115,6 +138,81 @@ export default function RegionsStep({ gameId, regions }: RegionsStepProps) {
             <SortableHeader column="unemploymentRate">Unemployment %</SortableHeader>
             <SortableHeader column="marketType">Market Type</SortableHeader>
             <TableHead className="w-[100px]">Actions</TableHead>
+          </TableRow>
+          <TableRow>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.name}
+                onChange={(e) => setFilters({...filters, name: e.target.value})}
+                className="h-8"
+                data-testid="filter-name"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.capital}
+                onChange={(e) => setFilters({...filters, capital: e.target.value})}
+                className="h-8"
+                data-testid="filter-capital"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.area}
+                onChange={(e) => setFilters({...filters, area: e.target.value})}
+                className="h-8"
+                data-testid="filter-area"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.population}
+                onChange={(e) => setFilters({...filters, population: e.target.value})}
+                className="h-8"
+                data-testid="filter-population"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.gdp}
+                onChange={(e) => setFilters({...filters, gdp: e.target.value})}
+                className="h-8"
+                data-testid="filter-gdp"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.perCapitaIncome}
+                onChange={(e) => setFilters({...filters, perCapitaIncome: e.target.value})}
+                className="h-8"
+                data-testid="filter-perCapitaIncome"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.unemploymentRate}
+                onChange={(e) => setFilters({...filters, unemploymentRate: e.target.value})}
+                className="h-8"
+                data-testid="filter-unemploymentRate"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.marketType}
+                onChange={(e) => setFilters({...filters, marketType: e.target.value})}
+                className="h-8"
+                data-testid="filter-marketType"
+              />
+            </TableHead>
+            <TableHead></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

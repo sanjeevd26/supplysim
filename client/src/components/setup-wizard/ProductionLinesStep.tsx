@@ -28,8 +28,37 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<ProductionLine>>({});
+  const [filters, setFilters] = useState({
+    factory: '',
+    name: '',
+    capacity: '',
+    products: ''
+  });
+
+  const getLocationName = (locationId: string) => {
+    return locations.find(l => l.id === locationId)?.name || 'Unknown';
+  };
+
+  const getProductNames = (productIds: string[]) => {
+    return productIds.map(id => products.find(p => p.id === id)?.name || 'Unknown').join(', ');
+  };
+
+  // Apply filters before sorting
+  const filteredProductionLines = productionLines.filter(line => {
+    if (filters.factory) {
+      const factoryName = getLocationName(line.factoryId).toLowerCase();
+      if (!factoryName.includes(filters.factory.toLowerCase())) return false;
+    }
+    if (filters.name && !line.name.toLowerCase().includes(filters.name.toLowerCase())) return false;
+    if (filters.capacity && !line.capacityPerTDP.toString().includes(filters.capacity)) return false;
+    if (filters.products) {
+      const productNames = getProductNames(line.productIds).toLowerCase();
+      if (!productNames.includes(filters.products.toLowerCase())) return false;
+    }
+    return true;
+  });
   
-  const { sortedData, handleSort, getSortIcon } = useTableSort(productionLines);
+  const { sortedData, handleSort, getSortIcon } = useTableSort(filteredProductionLines);
 
   const updateMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<ProductionLine> }) => {
@@ -65,14 +94,6 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
   const handleCancel = () => {
     setEditingId(null);
     setEditForm({});
-  };
-
-  const getLocationName = (locationId: string) => {
-    return locations.find(l => l.id === locationId)?.name || 'Unknown';
-  };
-
-  const getProductNames = (productIds: string[]) => {
-    return productIds.map(id => products.find(p => p.id === id)?.name || 'Unknown').join(', ');
   };
 
   const factories = locations.filter(l => l.type === 'factory');
@@ -137,6 +158,45 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
             <SortableHeader column="capacityPerTDP">Capacity/TDP (units)</SortableHeader>
             <TableHead>Products</TableHead>
             <TableHead className="w-[100px]">Actions</TableHead>
+          </TableRow>
+          <TableRow>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.factory}
+                onChange={(e) => setFilters({...filters, factory: e.target.value})}
+                className="h-8"
+                data-testid="filter-factory"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.name}
+                onChange={(e) => setFilters({...filters, name: e.target.value})}
+                className="h-8"
+                data-testid="filter-line-name"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.capacity}
+                onChange={(e) => setFilters({...filters, capacity: e.target.value})}
+                className="h-8"
+                data-testid="filter-capacity"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.products}
+                onChange={(e) => setFilters({...filters, products: e.target.value})}
+                className="h-8"
+                data-testid="filter-products"
+              />
+            </TableHead>
+            <TableHead></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

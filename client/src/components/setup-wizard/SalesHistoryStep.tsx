@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Download, Upload, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -36,6 +37,15 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
   const [selectedProduct, setSelectedProduct] = useState<string>("all");
   const [selectedDepot, setSelectedDepot] = useState<string>("all");
   const [selectedYear, setSelectedYear] = useState<string>("all");
+  const [columnFilters, setColumnFilters] = useState({
+    year: '',
+    month: '',
+    tdp: '',
+    product: '',
+    depot: '',
+    units: '',
+    revenue: ''
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -48,15 +58,47 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
     return Array.from(yearSet).sort((a, b) => b - a);
   }, [salesHistory]);
 
-  // Filter sales history
+  const getProductName = (productId: string) => {
+    return products.find(p => p.id === productId)?.name || 'Unknown';
+  };
+
+  const getDepotName = (depotId: string) => {
+    return locations.find(l => l.id === depotId)?.name || 'Unknown';
+  };
+
+  const calculateTDP = (month: number, tdp: number) => {
+    return (month - 1) * 3 + tdp;
+  };
+
+  // Filter sales history (dropdown filters + column filters)
   const filteredHistory = useMemo(() => {
     return salesHistory.filter(h => {
+      // Dropdown filters
       if (selectedProduct !== "all" && h.productId !== selectedProduct) return false;
       if (selectedDepot !== "all" && h.depotId !== selectedDepot) return false;
       if (selectedYear !== "all" && h.year.toString() !== selectedYear) return false;
+      
+      // Column filters
+      if (columnFilters.year && !h.year.toString().includes(columnFilters.year)) return false;
+      if (columnFilters.month && !h.month.toString().includes(columnFilters.month)) return false;
+      if (columnFilters.tdp) {
+        const tdpValue = calculateTDP(h.month, h.tdp).toString();
+        if (!tdpValue.includes(columnFilters.tdp)) return false;
+      }
+      if (columnFilters.product) {
+        const productName = getProductName(h.productId).toLowerCase();
+        if (!productName.includes(columnFilters.product.toLowerCase())) return false;
+      }
+      if (columnFilters.depot) {
+        const depotName = getDepotName(h.depotId).toLowerCase();
+        if (!depotName.includes(columnFilters.depot.toLowerCase())) return false;
+      }
+      if (columnFilters.units && !h.units.toString().includes(columnFilters.units)) return false;
+      if (columnFilters.revenue && !h.revenue.toString().includes(columnFilters.revenue)) return false;
+      
       return true;
     });
-  }, [salesHistory, selectedProduct, selectedDepot, selectedYear]);
+  }, [salesHistory, selectedProduct, selectedDepot, selectedYear, columnFilters]);
 
   // Calculate statistics
   const stats = useMemo(() => {
@@ -67,19 +109,6 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
     
     return { totalUnits, totalRevenue, avgUnits, avgRevenue };
   }, [filteredHistory]);
-
-  const getProductName = (productId: string) => {
-    return products.find(p => p.id === productId)?.name || 'Unknown';
-  };
-
-  const getDepotName = (depotId: string) => {
-    return locations.find(l => l.id === depotId)?.name || 'Unknown';
-  };
-
-  const calculateTDP = (month: number, tdp: number) => {
-    // Calculate TDP as 1-36 within the year: TDP = (month - 1) * 3 + tdp
-    return (month - 1) * 3 + tdp;
-  };
 
   const { sortedData, handleSort, getSortIcon } = useTableSort(filteredHistory);
 
@@ -474,6 +503,72 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
                 <SortableHeader column="units">Units</SortableHeader>
                 <SortableHeader column="revenue">Revenue</SortableHeader>
                 <TableHead>Avg Price</TableHead>
+              </TableRow>
+              <TableRow className="sticky top-[40px] bg-background">
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
+                    value={columnFilters.year}
+                    onChange={(e) => setColumnFilters({...columnFilters, year: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-history-year"
+                  />
+                </TableHead>
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
+                    value={columnFilters.month}
+                    onChange={(e) => setColumnFilters({...columnFilters, month: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-month"
+                  />
+                </TableHead>
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
+                    value={columnFilters.tdp}
+                    onChange={(e) => setColumnFilters({...columnFilters, tdp: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-tdp"
+                  />
+                </TableHead>
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
+                    value={columnFilters.product}
+                    onChange={(e) => setColumnFilters({...columnFilters, product: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-history-product"
+                  />
+                </TableHead>
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
+                    value={columnFilters.depot}
+                    onChange={(e) => setColumnFilters({...columnFilters, depot: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-history-depot"
+                  />
+                </TableHead>
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
+                    value={columnFilters.units}
+                    onChange={(e) => setColumnFilters({...columnFilters, units: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-units"
+                  />
+                </TableHead>
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
+                    value={columnFilters.revenue}
+                    onChange={(e) => setColumnFilters({...columnFilters, revenue: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-revenue"
+                  />
+                </TableHead>
+                <TableHead></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

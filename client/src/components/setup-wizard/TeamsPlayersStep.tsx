@@ -35,6 +35,8 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   const { toast } = useToast();
   const [showAddPlayerDialog, setShowAddPlayerDialog] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [teamFilter, setTeamFilter] = useState('');
+  const [playerFilter, setPlayerFilter] = useState('');
   const [newPlayer, setNewPlayer] = useState({
     username: "",
     password: "",
@@ -185,7 +187,24 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
     updateUserMutation.mutate({ id: user.id, password: newPassword });
   };
 
+  // Apply filters
   const humanTeams = teams.filter(t => !t.isAI);
+  const filteredTeams = humanTeams.filter(team => {
+    if (teamFilter && !team.teamName.toLowerCase().includes(teamFilter.toLowerCase())) return false;
+    
+    // Check if any players in this team match the player filter
+    if (playerFilter) {
+      const teamParticipants = participants.filter(p => p.teamId === team.id);
+      const teamUsers = gameUsers.filter(u => teamParticipants.some(p => p.userId === u.id));
+      const hasMatchingPlayer = teamUsers.some(u => 
+        u.username.toLowerCase().includes(playerFilter.toLowerCase()) ||
+        (u.email && u.email.toLowerCase().includes(playerFilter.toLowerCase()))
+      );
+      if (!hasMatchingPlayer) return false;
+    }
+    
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -202,9 +221,35 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
         </Button>
       </div>
 
+      {/* Filters */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="team-filter">Filter by Team</Label>
+          <Input
+            id="team-filter"
+            placeholder="Search teams..."
+            value={teamFilter}
+            onChange={(e) => setTeamFilter(e.target.value)}
+            className="mt-1"
+            data-testid="filter-team"
+          />
+        </div>
+        <div>
+          <Label htmlFor="player-filter">Filter by Player</Label>
+          <Input
+            id="player-filter"
+            placeholder="Search players..."
+            value={playerFilter}
+            onChange={(e) => setPlayerFilter(e.target.value)}
+            className="mt-1"
+            data-testid="filter-player"
+          />
+        </div>
+      </div>
+
       {/* Teams and their players */}
       <div className="grid gap-4">
-        {humanTeams.map((team) => {
+        {filteredTeams.map((team) => {
           const teamParticipants = participants.filter(p => p.teamId === team.id);
           const teamUsers = gameUsers.filter(u => 
             teamParticipants.some(p => p.userId === u.id)

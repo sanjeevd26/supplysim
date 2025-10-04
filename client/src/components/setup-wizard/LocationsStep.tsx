@@ -27,8 +27,30 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Location>>({});
+  const [filters, setFilters] = useState({
+    name: '',
+    type: '',
+    region: '',
+    storageCost: ''
+  });
+
+  const getRegionName = (regionId: string) => {
+    return regions.find(r => r.id === regionId)?.name || 'Unknown';
+  };
+
+  // Apply filters before sorting
+  const filteredLocations = locations.filter(location => {
+    if (filters.name && !location.name.toLowerCase().includes(filters.name.toLowerCase())) return false;
+    if (filters.type && !location.type.toLowerCase().includes(filters.type.toLowerCase())) return false;
+    if (filters.region) {
+      const regionName = getRegionName(location.regionId).toLowerCase();
+      if (!regionName.includes(filters.region.toLowerCase())) return false;
+    }
+    if (filters.storageCost && !location.storageCostPerPalletPerTDP.toString().includes(filters.storageCost)) return false;
+    return true;
+  });
   
-  const { sortedData, handleSort, getSortIcon } = useTableSort(locations);
+  const { sortedData, handleSort, getSortIcon } = useTableSort(filteredLocations);
 
   const updateMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<Location> }) => {
@@ -64,10 +86,6 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
   const handleCancel = () => {
     setEditingId(null);
     setEditForm({});
-  };
-
-  const getRegionName = (regionId: string) => {
-    return regions.find(r => r.id === regionId)?.name || 'Unknown';
   };
 
   const getLocationIcon = (type: string) => {
@@ -151,6 +169,45 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
             <TableHead>Region</TableHead>
             <SortableHeader column="storageCostPerPalletPerTDP">Storage Cost ($/pallet/TDP)</SortableHeader>
             <TableHead className="w-[100px]">Actions</TableHead>
+          </TableRow>
+          <TableRow>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.name}
+                onChange={(e) => setFilters({...filters, name: e.target.value})}
+                className="h-8"
+                data-testid="filter-location-name"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.type}
+                onChange={(e) => setFilters({...filters, type: e.target.value})}
+                className="h-8"
+                data-testid="filter-type"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.region}
+                onChange={(e) => setFilters({...filters, region: e.target.value})}
+                className="h-8"
+                data-testid="filter-region"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.storageCost}
+                onChange={(e) => setFilters({...filters, storageCost: e.target.value})}
+                className="h-8"
+                data-testid="filter-storageCost"
+              />
+            </TableHead>
+            <TableHead></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
