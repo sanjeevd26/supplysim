@@ -828,6 +828,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Alias for advance-round (frontend uses this endpoint)
+  app.post('/api/games/:gameId/process-round', async (req, res) => {
+    try {
+      await advanceRoundTDPbyTDP(req.params.gameId);
+      
+      const game = await storage.getGame(req.params.gameId);
+      res.json(game);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
   // Get round results for a team and round
   app.get('/api/teams/:teamId/results', async (req, res) => {
     try {
