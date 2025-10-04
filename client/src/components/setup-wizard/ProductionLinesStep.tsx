@@ -11,23 +11,48 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Save, X, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Pencil, Save, X, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useTableSort } from "@/hooks/use-table-sort";
-import type { ProductionLine, Location, Product } from "@shared/schema";
+import type { ProductionLine, Location, Product, Category } from "@shared/schema";
 
 interface ProductionLinesStepProps {
   gameId: string;
   productionLines: ProductionLine[];
   locations: Location[];
   products: Product[];
+  categories: Category[];
 }
 
-export default function ProductionLinesStep({ gameId, productionLines, locations, products }: ProductionLinesStepProps) {
+export default function ProductionLinesStep({ gameId, productionLines, locations, products, categories }: ProductionLinesStepProps) {
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<ProductionLine>>({});
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [newLine, setNewLine] = useState({
+    name: '',
+    factoryId: '',
+    capacityPerTDP: 0,
+    productIds: [] as string[],
+  });
   const [filters, setFilters] = useState({
     factory: '',
     name: '',
@@ -41,6 +66,42 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
 
   const getProductNames = (productIds: string[]) => {
     return productIds.map(id => products.find(p => p.id === id)?.name || 'Unknown').join(', ');
+  };
+
+  const getCategoryForProduct = (productId: string) => {
+    const product = products.find(p => p.id === productId);
+    return product ? categories.find(c => c.id === product.categoryId) : undefined;
+  };
+
+  const validateCategoryExclusivity = (factoryId: string, proposedProductIds: string[], excludeLineId?: string): { valid: boolean; message?: string } => {
+    const proposedCategories = new Set(
+      proposedProductIds.map(pid => getCategoryForProduct(pid)?.name).filter(Boolean)
+    );
+    
+    const existingLinesAtFactory = productionLines.filter(l => l.factoryId === factoryId && l.id !== excludeLineId);
+    const existingCategories = new Set<string>();
+    
+    for (const line of existingLinesAtFactory) {
+      for (const pid of line.productIds) {
+        const categoryName = getCategoryForProduct(pid)?.name;
+        if (categoryName) {
+          existingCategories.add(categoryName);
+        }
+      }
+    }
+    
+    const allCategories = new Set([...existingCategories, ...proposedCategories]);
+    const hasNutrition = allCategories.has('Nutrition');
+    const hasPersonalCare = allCategories.has('Personal Care');
+    
+    if (hasNutrition && hasPersonalCare) {
+      return {
+        valid: false,
+        message: 'Factories cannot produce both Nutrition and Personal Care products. This factory already produces products from one category.',
+      };
+    }
+    
+    return { valid: true };
   };
 
   // Apply filters before sorting
@@ -59,6 +120,28 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
   });
   
   const { sortedData, handleSort, getSortIcon } = useTableSort(filteredProductionLines);
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof newLine) => {
+      return apiRequest('POST', `/api/games/${gameId}/production-lines`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'production-lines'] });
+      setIsAddDialogOpen(false);
+      setNewLine({ name: '', factoryId: '', capacityPerTDP: 0, productIds: [] });
+      toast({
+        title: "Production line created",
+        description: "New production line added successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const updateMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<ProductionLine> }) => {
@@ -82,18 +165,92 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest('DELETE', `/api/production-lines/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'production-lines'] });
+      toast({
+        title: "Production line deleted",
+        description: "Production line removed successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleEdit = (line: ProductionLine) => {
     setEditingId(line.id);
     setEditForm(line);
   };
 
   const handleSave = (id: string) => {
+    const currentLine = productionLines.find(l => l.id === id);
+    if (!currentLine) return;
+    
+    const updatedFactoryId = editForm.factoryId || currentLine.factoryId;
+    const updatedProductIds = editForm.productIds || currentLine.productIds;
+    
+    const validation = validateCategoryExclusivity(updatedFactoryId, updatedProductIds, id);
+    if (!validation.valid) {
+      toast({
+        title: "Category conflict",
+        description: validation.message,
+        variant: "destructive",
+      });
+      return;
+    }
+    
     updateMutation.mutate({ id, updates: editForm });
   };
 
   const handleCancel = () => {
     setEditingId(null);
     setEditForm({});
+  };
+
+  const handleCreate = () => {
+    if (!newLine.name || !newLine.factoryId || newLine.productIds.length === 0) {
+      toast({
+        title: "Validation error",
+        description: "Please fill in all required fields and select at least one product",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const validation = validateCategoryExclusivity(newLine.factoryId, newLine.productIds);
+    if (!validation.valid) {
+      toast({
+        title: "Category conflict",
+        description: validation.message,
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    createMutation.mutate(newLine);
+  };
+
+  const handleDelete = (id: string) => {
+    if (confirm('Are you sure you want to delete this production line? This action cannot be undone.')) {
+      deleteMutation.mutate(id);
+    }
+  };
+
+  const toggleProductSelection = (productId: string) => {
+    setNewLine(prev => ({
+      ...prev,
+      productIds: prev.productIds.includes(productId)
+        ? prev.productIds.filter(id => id !== productId)
+        : [...prev.productIds, productId]
+    }));
   };
 
   const factories = locations.filter(l => l.type === 'factory');
@@ -123,10 +280,20 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
 
   return (
     <div className="space-y-6">
-      <div className="bg-muted/50 p-4 rounded-lg">
-        <p className="text-sm text-muted-foreground">
-          Review and customize production lines at each factory. Each line has specific production capacity and can manufacture certain products.
-        </p>
+      <div className="flex items-center justify-between">
+        <div className="bg-muted/50 p-4 rounded-lg flex-1">
+          <p className="text-sm text-muted-foreground">
+            Review and customize production lines at each factory. Each line has specific production capacity and can manufacture certain products. <strong>Note: Factories can only produce Nutrition OR Personal Care products, not both.</strong>
+          </p>
+        </div>
+        <Button
+          onClick={() => setIsAddDialogOpen(true)}
+          className="ml-4"
+          data-testid="button-add-production-line"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Line
+        </Button>
       </div>
 
       {/* Summary */}
@@ -253,14 +420,25 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
                     </Button>
                   </div>
                 ) : (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => handleEdit(line)}
-                    data-testid={`button-edit-line-${line.id}`}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
+                  <div className="flex gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleEdit(line)}
+                      data-testid={`button-edit-line-${line.id}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleDelete(line.id)}
+                      disabled={deleteMutation.isPending}
+                      data-testid={`button-delete-line-${line.id}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 )}
               </TableCell>
             </TableRow>
@@ -273,6 +451,100 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
           No production lines configured yet. Supply chain seeding may be in progress.
         </div>
       )}
+
+      {/* Add Production Line Dialog */}
+      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Add New Production Line</DialogTitle>
+            <DialogDescription>
+              Create a new production line at a factory. Remember: factories can only produce Nutrition OR Personal Care products, not both.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="line-name">Line Name *</Label>
+              <Input
+                id="line-name"
+                value={newLine.name}
+                onChange={(e) => setNewLine({ ...newLine, name: e.target.value })}
+                placeholder="e.g., Line A"
+                data-testid="input-line-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="line-factory">Factory *</Label>
+              <Select
+                value={newLine.factoryId}
+                onValueChange={(value) => setNewLine({ ...newLine, factoryId: value })}
+              >
+                <SelectTrigger id="line-factory" data-testid="select-line-factory">
+                  <SelectValue placeholder="Select a factory" />
+                </SelectTrigger>
+                <SelectContent>
+                  {factories.map((factory) => (
+                    <SelectItem key={factory.id} value={factory.id}>
+                      {factory.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="line-capacity">Capacity per TDP (units)</Label>
+              <Input
+                id="line-capacity"
+                type="number"
+                value={newLine.capacityPerTDP}
+                onChange={(e) => setNewLine({ ...newLine, capacityPerTDP: parseInt(e.target.value) || 0 })}
+                data-testid="input-line-capacity"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Products * (Select at least one)</Label>
+              <div className="border rounded-lg p-4 max-h-64 overflow-y-auto space-y-3">
+                {categories.map((category) => {
+                  const categoryProducts = products.filter(p => p.categoryId === category.id);
+                  return (
+                    <div key={category.id} className="space-y-2">
+                      <div className="font-semibold text-sm">{category.name}</div>
+                      {categoryProducts.map((product) => (
+                        <div key={product.id} className="flex items-center gap-2 pl-4">
+                          <Checkbox
+                            id={`product-${product.id}`}
+                            checked={newLine.productIds.includes(product.id)}
+                            onCheckedChange={() => toggleProductSelection(product.id)}
+                            data-testid={`checkbox-product-${product.id}`}
+                          />
+                          <label htmlFor={`product-${product.id}`} className="text-sm cursor-pointer">
+                            {product.name}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsAddDialogOpen(false)}
+              data-testid="button-cancel-add-line"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCreate}
+              disabled={createMutation.isPending}
+              data-testid="button-confirm-add-line"
+            >
+              {createMutation.isPending ? "Creating..." : "Create Line"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

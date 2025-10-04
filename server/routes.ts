@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { db } from "./db";
-import { teams, participants } from "@shared/schema";
+import { teams, participants, productionLines } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { 
   insertGameSchema, 
@@ -1825,12 +1825,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  async function validateProductionLineCategoryExclusivity(
+    gameId: string, 
+    factoryId: string, 
+    productIds: string[], 
+    excludeLineId?: string
+  ): Promise<{ valid: boolean; message?: string }> {
+    const products = await storage.getProductsByGame(gameId);
+    const categories = await storage.getCategoriesByGame(gameId);
+    const allLines = await storage.getProductionLinesByGame(gameId);
+    
+    const getCategoryName = (productId: string) => {
+      const product = products.find(p => p.id === productId);
+      if (!product) return undefined;
+      const category = categories.find(c => c.id === product.categoryId);
+      return category?.name;
+    };
+    
+    const proposedCategories = new Set(
+      productIds.map(pid => getCategoryName(pid)).filter(Boolean)
+    );
+    
+    const existingLinesAtFactory = allLines.filter(
+      l => l.factoryId === factoryId && l.id !== excludeLineId
+    );
+    const existingCategories = new Set<string>();
+    
+    for (const line of existingLinesAtFactory) {
+      for (const pid of line.productIds) {
+        const categoryName = getCategoryName(pid);
+        if (categoryName) {
+          existingCategories.add(categoryName);
+        }
+      }
+    }
+    
+    const allCategories = new Set([...Array.from(existingCategories), ...Array.from(proposedCategories)]);
+    const hasNutrition = allCategories.has('Nutrition');
+    const hasPersonalCare = allCategories.has('Personal Care');
+    
+    if (hasNutrition && hasPersonalCare) {
+      return {
+        valid: false,
+        message: 'Factories cannot produce both Nutrition and Personal Care products. This factory already produces products from one category.',
+      };
+    }
+    
+    return { valid: true };
+  }
+
   app.post('/api/games/:gameId/production-lines', requireAdmin, async (req, res) => {
     try {
       const validated = insertProductionLineSchema.parse({
         gameId: req.params.gameId,
         ...req.body
       });
+      
+      const validation = await validateProductionLineCategoryExclusivity(
+        req.params.gameId,
+        validated.factoryId,
+        validated.productIds
+      );
+      
+      if (!validation.valid) {
+        return res.status(400).json({ message: validation.message });
+      }
+      
       const line = await storage.createProductionLine(validated);
       res.json(line);
     } catch (error: any) {
@@ -1843,9 +1903,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch('/api/production-lines/:id', requireAdmin, async (req, res) => {
     try {
-      // Validate update payload (partial schema, no gameId/id changes)
       const updateSchema = insertProductionLineSchema.partial().omit({ gameId: true });
       const validated = updateSchema.parse(req.body);
+      
+      const [currentLine] = await db.select().from(productionLines).where(eq(productionLines.id, req.params.id));
+      if (!currentLine) {
+        return res.status(404).json({ message: 'Production line not found' });
+      }
+      
+      const updatedFactoryId = validated.factoryId || currentLine.factoryId;
+      const updatedProductIds = validated.productIds || currentLine.productIds;
+      
+      const validation = await validateProductionLineCategoryExclusivity(
+        currentLine.gameId,
+        updatedFactoryId,
+        updatedProductIds,
+        req.params.id
+      );
+      
+      if (!validation.valid) {
+        return res.status(400).json({ message: validation.message });
+      }
       
       const updated = await storage.updateProductionLine(req.params.id, validated);
       if (!updated) {
