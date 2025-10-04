@@ -60,7 +60,7 @@ export const insertGameSchema = createInsertSchema(games).omit({
     z.string().email("Invalid admin email").optional()
   ),
   totalTeams: z.number().min(4, "Must have at least 4 teams").max(8, "Maximum 8 teams"),
-  humanTeams: z.number().min(1, "Must have at least 1 human team"),
+  humanTeams: z.number().min(0, "Human teams must be 0 or more").max(8, "Cannot exceed total teams"),
   totalRounds: z.number().refine((val) => [3, 6, 9, 12].includes(val), {
     message: "Total rounds must be 3, 6, 9, or 12",
   }).optional(),
