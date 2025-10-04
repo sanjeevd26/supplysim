@@ -1233,51 +1233,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get round analytics (market view + company view data)
-  app.get('/api/games/:gameId/analytics', async (req, res) => {
-    try {
-      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
-      if (!round) {
-        return res.status(400).json({ message: 'Round number is required' });
-      }
-
-      const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
-      const teams = await storage.getTeamsByGame(req.params.gameId);
-      
-      // Calculate market-wide aggregates
-      const marketData = {
-        totalRevenue: results.reduce((sum, r) => sum + r.revenue, 0),
-        totalDemand: 0, // Will need to fetch from sales results
-        avgServiceLevel: results.reduce((sum, r) => sum + r.serviceLevel, 0) / results.length,
-        avgForecastAccuracy: results.reduce((sum, r) => sum + r.forecastAccuracy, 0) / results.length,
-        avgGrossMargin: results.reduce((sum, r) => sum + r.grossMargin, 0) / results.length,
-        avgDaysOnHand: results.reduce((sum, r) => sum + r.daysOnHand, 0) / results.length,
-        avgCapacityUtilization: results.reduce((sum, r) => sum + r.capacityUtilization, 0) / results.length,
-        avgCostToServe: results.reduce((sum, r) => sum + r.costToServe, 0) / results.length,
-        avgPriceRealization: results.reduce((sum, r) => sum + r.priceRealization, 0) / results.length,
-        avgSpotReliance: results.reduce((sum, r) => sum + r.spotReliance, 0) / results.length,
-        teamCount: results.length,
-      };
-
-      // Enrich results with team names
-      const teamResultsWithNames = results.map(result => {
-        const team = teams.find(t => t.id === result.teamId);
-        return {
-          ...result,
-          teamName: team?.teamName || 'Unknown',
-          isAI: team?.isAI || false,
-        };
-      });
-
-      res.json({
-        round,
-        marketData,
-        teamResults: teamResultsWithNames,
-      });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
-    }
-  });
 
   // Get team comparison data for a specific round
   app.get('/api/games/:gameId/comparison', requireAuth, async (req, res) => {

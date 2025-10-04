@@ -86,6 +86,8 @@ export interface IStorage {
   createRoundResult(result: InsertRoundResult): Promise<RoundResult>;
   getRoundResultsByTeamAndRound(teamId: string, round: number): Promise<RoundResult | undefined>;
   getRoundResultsByGameAndRound(gameId: string, round: number): Promise<RoundResult[]>;
+  getRoundResultsByTeam(teamId: string): Promise<RoundResult[]>;
+  getRoundResultsByGame(gameId: string): Promise<RoundResult[]>;
 
   // Supply Chain Configuration
   createRegion(region: InsertRegion): Promise<Region>;
@@ -688,6 +690,18 @@ export class MemStorage implements IStorage {
     return Array.from(this.roundResults.values()).filter(
       r => r.gameId === gameId && r.round === round
     );
+  }
+
+  async getRoundResultsByTeam(teamId: string): Promise<RoundResult[]> {
+    return Array.from(this.roundResults.values())
+      .filter(r => r.teamId === teamId)
+      .sort((a, b) => a.round - b.round);
+  }
+
+  async getRoundResultsByGame(gameId: string): Promise<RoundResult[]> {
+    return Array.from(this.roundResults.values())
+      .filter(r => r.gameId === gameId)
+      .sort((a, b) => a.round - b.round);
   }
 
   // Supply Chain Configuration Methods
