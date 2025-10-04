@@ -205,7 +205,7 @@ export default function Users() {
       username: u.username,
       email: u.email || "",
       password: "", // Don't pre-fill password
-      role: u.role,
+      role: u.role as "player" | "admin",
     });
     setShowCreateForm(true);
   };
