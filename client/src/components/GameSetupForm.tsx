@@ -139,7 +139,7 @@ export default function GameSetupForm() {
       // If team credentials were returned, show them to the admin
       if (response.teamCredentials && response.teamCredentials.length > 0) {
         setTeamCredentials(response.teamCredentials);
-        setCreatedGameId(response.game.id);
+        setCreatedGameId(response.id);
         setCredentialsDialogOpen(true);
       } else {
         // No team credentials, redirect immediately
@@ -147,7 +147,7 @@ export default function GameSetupForm() {
           title: 'Game created successfully!',
           description: 'Configure your supply chain before starting the game.'
         });
-        setLocation(`/game-setup?gameId=${response.game?.id || response.id}`);
+        setLocation(`/game-setup?gameId=${response.id}`);
       }
     },
     onError: (error: Error) => {
