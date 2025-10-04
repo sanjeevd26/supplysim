@@ -48,7 +48,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create a new user (Admin only)
   app.post('/api/users', requireAdmin, async (req, res) => {
     try {
-      const validated = insertUserSchema.parse(req.body);
+      const { gameId, teamId, ...userData } = req.body;
+      
+      // Validate required game and team assignment
+      if (!gameId || !teamId) {
+        return res.status(400).json({ message: 'Game and team assignment are required for all users' });
+      }
+      
+      const validated = insertUserSchema.parse(userData);
+      
+      // Verify that the team belongs to the specified game
+      const team = await storage.getTeam(teamId);
+      if (!team || team.gameId !== gameId) {
+        return res.status(400).json({ message: 'Invalid team selection for the specified game' });
+      }
       
       // Check if username or email already exists
       const existingUsername = await storage.getUserByUsername(validated.username);
@@ -68,6 +81,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.createUser({
         ...validated,
         password: hashedPassword,
+      });
+
+      // Create participant record linking user to game and team
+      await storage.createParticipant({
+        gameId,
+        userId: user.id,
+        teamId,
+        playerName: user.username,
+        ready: false,
       });
 
       // Don't send password to client

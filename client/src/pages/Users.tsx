@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { User, InsertUser, insertUserSchema } from "@shared/schema";
+import { User, InsertUser, insertUserSchema, Game, Team } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -31,15 +32,21 @@ type UserWithParticipation = Omit<User, 'password'> & {
   teamName?: string;
 };
 
-type CreateUserFormData = Pick<InsertUser, "username" | "email" | "role"> & { password?: string };
+type CreateUserFormData = Pick<InsertUser, "username" | "email" | "role"> & { 
+  password?: string;
+  gameId?: string;
+  teamId?: string;
+};
 
-const createUserSchema = insertUserSchema.pick({
+const createUserSchema = (isEditing: boolean) => insertUserSchema.pick({
   username: true,
   email: true,
   password: true,
   role: true,
 }).extend({
   password: insertUserSchema.shape.password.optional(),
+  gameId: isEditing ? z.string().optional() : z.string().min(1, "Game assignment is required"),
+  teamId: isEditing ? z.string().optional() : z.string().min(1, "Team assignment is required"),
 });
 
 export default function Users() {
@@ -51,13 +58,21 @@ export default function Users() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<UserWithParticipation | null>(null);
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set());
+  const [selectedGameForUser, setSelectedGameForUser] = useState<string>("");
+
+  const formSchema = useMemo(() => createUserSchema(!!editingUser), [editingUser]);
 
   const { data: users = [], isLoading } = useQuery<UserWithParticipation[]>({
     queryKey: ["/api/users"],
   });
 
-  const { data: games = [] } = useQuery({
+  const { data: games = [] } = useQuery<Game[]>({
     queryKey: ["/api/games"],
+  });
+
+  const { data: teamsForGame = [] } = useQuery<Team[]>({
+    queryKey: [`/api/games/${selectedGameForUser}/teams`],
+    enabled: !!selectedGameForUser,
   });
 
   const createUserMutation = useMutation({
@@ -175,24 +190,43 @@ export default function Users() {
     handleSubmit,
     control,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<CreateUserFormData>({
-    resolver: zodResolver(createUserSchema),
+    resolver: zodResolver(formSchema),
     defaultValues: {
       username: "",
       email: "",
       password: "",
       role: "player",
+      gameId: "",
+      teamId: "",
     },
   });
+
+  const watchGameId = watch("gameId");
+
+  // Sync selected game and reset team when game changes (only in create mode)
+  useEffect(() => {
+    if (!editingUser) {
+      setSelectedGameForUser(watchGameId || "");
+      if (watchGameId) {
+        setValue("teamId", ""); // Reset team when game changes
+      }
+    }
+  }, [watchGameId, setValue, editingUser]);
 
   const onSubmit = async (data: CreateUserFormData) => {
     if (editingUser) {
       // Remove password if it's empty (keeping current password)
+      // Also remove gameId/teamId as they can't be changed when editing
       const updates = { ...data };
       if (!updates.password) {
         delete (updates as any).password;
       }
+      delete (updates as any).gameId;
+      delete (updates as any).teamId;
       await updateUserMutation.mutateAsync({ ...updates, id: editingUser.id });
     } else {
       await createUserMutation.mutateAsync(data);
@@ -206,6 +240,8 @@ export default function Users() {
       email: u.email || "",
       password: "", // Don't pre-fill password
       role: u.role as "player" | "admin",
+      gameId: "placeholder", // Placeholder for edit mode (won't be changed)
+      teamId: "placeholder", // Placeholder for edit mode (won't be changed)
     });
     setShowCreateForm(true);
   };
@@ -213,11 +249,14 @@ export default function Users() {
   const handleCancelEdit = () => {
     setEditingUser(null);
     setShowCreateForm(false);
+    setSelectedGameForUser("");
     reset({
       username: "",
       email: "",
       password: "",
       role: "player",
+      gameId: "",
+      teamId: "",
     });
   };
 
@@ -382,6 +421,66 @@ export default function Users() {
                       <p className="text-sm text-destructive">{errors.role.message}</p>
                     )}
                   </div>
+                  {!editingUser && (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="game">Game Assignment</Label>
+                        <Controller
+                          name="gameId"
+                          control={control}
+                          render={({ field }) => (
+                            <Select
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              disabled={createUserMutation.isPending || updateUserMutation.isPending}
+                            >
+                              <SelectTrigger data-testid="select-user-game">
+                                <SelectValue placeholder="Select game" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {games.map((game) => (
+                                  <SelectItem key={game.id} value={game.id}>
+                                    {game.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        />
+                        {errors.gameId && (
+                          <p className="text-sm text-destructive">{errors.gameId.message}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="team">Team Assignment</Label>
+                        <Controller
+                          name="teamId"
+                          control={control}
+                          render={({ field }) => (
+                            <Select
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              disabled={createUserMutation.isPending || updateUserMutation.isPending || !watchGameId}
+                            >
+                              <SelectTrigger data-testid="select-user-team">
+                                <SelectValue placeholder={watchGameId ? "Select team" : "Select a game first"} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {teamsForGame.map((team) => (
+                                  <SelectItem key={team.id} value={team.id}>
+                                    {team.teamName}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        />
+                        {errors.teamId && (
+                          <p className="text-sm text-destructive">{errors.teamId.message}</p>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <Button 
