@@ -270,6 +270,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create human teams with cryptographically secure random passwords
       const teamCredentials: Array<{ teamName: string; password: string }> = [];
+      const teamIdMap = new Map<string, string>(); // Map temp IDs to actual team IDs
+      const teamNameMap = new Map<string, string>(); // Map actual team IDs to team names
       
       for (const teamConfig of validated.humanTeamConfigs) {
         // Generate a cryptographically secure random password (16 characters, alphanumeric)
@@ -281,7 +283,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ).join('');
         const hashedPassword = await hashPassword(randomPassword);
         
-        await storage.createTeam({
+        const team = await storage.createTeam({
           gameId: game.id,
           teamName: teamConfig.teamName,
           email: teamConfig.email,
@@ -289,10 +291,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
           isAI: false,
         });
         
+        // Map temp ID to actual team ID for player assignment
+        if (teamConfig.tempId) {
+          teamIdMap.set(teamConfig.tempId, team.id);
+        }
+        teamNameMap.set(team.id, teamConfig.teamName);
+        
         // Store credentials to return to admin
         teamCredentials.push({
           teamName: teamConfig.teamName,
           password: randomPassword
+        });
+      }
+
+      // Create player accounts if provided
+      const players = req.body.players || [];
+      const playerCredentials: Array<{ username: string; password: string; teamName: string }> = [];
+      
+      for (const playerData of players) {
+        // Find the team ID using temp team ID
+        const teamId = teamIdMap.get(playerData.tempTeamId);
+        if (!teamId) {
+          console.error(`[Player Creation] Team not found for player ${playerData.username}, temp ID: ${playerData.tempTeamId}`);
+          continue;
+        }
+        
+        const teamName = teamNameMap.get(teamId) || 'Unknown Team';
+
+        // Hash the player's password
+        const hashedPassword = await hashPassword(playerData.password);
+        
+        // Create the user account
+        const user = await storage.createUser({
+          username: playerData.username,
+          email: playerData.email,
+          password: hashedPassword,
+          role: 'player',
+        });
+        
+        // Create participant record to link player to team
+        await storage.createParticipant({
+          gameId: game.id,
+          userId: user.id,
+          teamId: teamId,
+          playerName: playerData.username,
+          ready: false,
+        });
+        
+        // Store credentials to return to admin
+        playerCredentials.push({
+          username: playerData.username,
+          password: playerData.password, // Store plain password for display
+          teamName: teamName
         });
       }
 
@@ -315,11 +365,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const updatedGame = await storage.getGame(game.id);
         console.log('[Game Creation] Game fetched, preparing response...');
         if (updatedGame) {
-          // Include team credentials in response for admin to distribute
+          // Include player or team credentials in response for admin to distribute
           console.log('[Game Creation] Sending response with credentials...');
           res.json({ 
             ...updatedGame, 
-            teamCredentials: teamCredentials.length > 0 ? teamCredentials : undefined 
+            playerCredentials: playerCredentials.length > 0 ? playerCredentials : undefined,
+            teamCredentials: teamCredentials.length > 0 && playerCredentials.length === 0 ? teamCredentials : undefined 
           });
           console.log('[Game Creation] Response sent, broadcasting...');
           // Broadcast game update to all connected clients

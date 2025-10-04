@@ -20,7 +20,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Plus, Trash2, Play, Save } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Plus, Trash2, Play, Save, Users } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -28,6 +29,14 @@ interface HumanTeam {
   id: string;
   teamName: string;
   email: string;
+}
+
+interface Player {
+  id: string;
+  username: string;
+  password: string;
+  email: string;
+  teamId: string;
 }
 
 interface GameTemplate {
@@ -67,6 +76,11 @@ export default function GameSetupForm() {
   const [credentialsDialogOpen, setCredentialsDialogOpen] = useState(false);
   const [teamCredentials, setTeamCredentials] = useState<Array<{teamName: string; password: string}>>([]);
   const [createdGameId, setCreatedGameId] = useState<string>("");
+  
+  // Player management state
+  const [activeTab, setActiveTab] = useState("config");
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [playerCredentials, setPlayerCredentials] = useState<Array<{username: string; password: string; teamName: string}>>([]);
 
   const { data: templates = [] } = useQuery<GameTemplate[]>({
     queryKey: ['/api/templates'],
@@ -117,6 +131,7 @@ export default function GameSetupForm() {
   const createGameMutation = useMutation({
     mutationFn: async () => {
       const humanTeamConfigs = humanTeams.map(team => ({
+        tempId: team.id, // Include temp ID for mapping
         teamName: team.teamName,
         email: team.email,
       }));
@@ -129,6 +144,12 @@ export default function GameSetupForm() {
         totalRounds: parseInt(totalRounds),
         roundDurationMinutes: parseInt(roundDuration),
         humanTeamConfigs,
+        players: players.map(p => ({
+          username: p.username,
+          password: p.password,
+          email: p.email || undefined,
+          tempTeamId: p.teamId // Send temp team ID for mapping
+        }))
       });
       
       return await res.json();
@@ -136,13 +157,18 @@ export default function GameSetupForm() {
     onSuccess: (response: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/games'] });
       
-      // If team credentials were returned, show them to the admin
-      if (response.teamCredentials && response.teamCredentials.length > 0) {
+      // If player credentials were returned, show them to the admin
+      if (response.playerCredentials && response.playerCredentials.length > 0) {
+        setPlayerCredentials(response.playerCredentials);
+        setCreatedGameId(response.id);
+        setCredentialsDialogOpen(true);
+      } else if (response.teamCredentials && response.teamCredentials.length > 0) {
+        // Fallback to team credentials if no players
         setTeamCredentials(response.teamCredentials);
         setCreatedGameId(response.id);
         setCredentialsDialogOpen(true);
       } else {
-        // No team credentials, redirect immediately
+        // No credentials, redirect immediately
         toast({ 
           title: 'Game created successfully!',
           description: 'Configure your supply chain before starting the game.'
@@ -174,6 +200,27 @@ export default function GameSetupForm() {
   const updateHumanTeam = (id: string, field: 'teamName' | 'email', value: string) => {
     setHumanTeams(humanTeams.map(team => 
       team.id === id ? { ...team, [field]: value } : team
+    ));
+  };
+
+  // Player management functions
+  const addPlayer = () => {
+    setPlayers([...players, { 
+      id: crypto.randomUUID(), 
+      username: "", 
+      password: "",
+      email: "",
+      teamId: humanTeams[0]?.id || ""
+    }]);
+  };
+
+  const removePlayer = (id: string) => {
+    setPlayers(players.filter(player => player.id !== id));
+  };
+
+  const updatePlayer = (id: string, field: keyof Player, value: string) => {
+    setPlayers(players.map(player => 
+      player.id === id ? { ...player, [field]: value } : player
     ));
   };
 
@@ -294,7 +341,19 @@ export default function GameSetupForm() {
             </div>
           )}
 
-          {/* Basic Game Settings */}
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="config" data-testid="tab-config">
+                Game Configuration
+              </TabsTrigger>
+              <TabsTrigger value="players" data-testid="tab-players">
+                <Users className="mr-2 h-4 w-4" />
+                Players
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="config" className="space-y-6 mt-6">
+              {/* Basic Game Settings */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold">Game Settings</h3>
@@ -440,6 +499,102 @@ export default function GameSetupForm() {
               </p>
             </div>
           )}
+            </TabsContent>
+
+            <TabsContent value="players" className="space-y-6 mt-6">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-semibold">Player Accounts</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Create individual player accounts and assign them to teams
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={addPlayer}
+                    disabled={humanTeams.length === 0}
+                    data-testid="button-add-player"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Player
+                  </Button>
+                </div>
+
+                {humanTeams.length === 0 ? (
+                  <div className="bg-muted p-6 rounded-lg text-center">
+                    <p className="text-sm text-muted-foreground">
+                      Please create at least one human team in the Game Configuration tab before adding players.
+                    </p>
+                  </div>
+                ) : players.length === 0 ? (
+                  <div className="bg-muted p-6 rounded-lg text-center">
+                    <p className="text-sm text-muted-foreground">
+                      No players added yet. Click "Add Player" to create player accounts.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {players.map((player, index) => (
+                      <div key={player.id} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end p-3 bg-muted/50 rounded-lg">
+                        <div className="space-y-2">
+                          <Label htmlFor={`player-username-${player.id}`}>Username</Label>
+                          <Input
+                            id={`player-username-${player.id}`}
+                            value={player.username}
+                            onChange={(e) => updatePlayer(player.id, 'username', e.target.value)}
+                            placeholder="player123"
+                            data-testid={`input-player-username-${index}`}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`player-password-${player.id}`}>Password</Label>
+                          <Input
+                            id={`player-password-${player.id}`}
+                            type="text"
+                            value={player.password}
+                            onChange={(e) => updatePlayer(player.id, 'password', e.target.value)}
+                            placeholder="password123"
+                            data-testid={`input-player-password-${index}`}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`player-team-${player.id}`}>Team Assignment</Label>
+                          <Select 
+                            value={player.teamId} 
+                            onValueChange={(value) => updatePlayer(player.id, 'teamId', value)}
+                          >
+                            <SelectTrigger id={`player-team-${player.id}`} data-testid={`select-player-team-${index}`}>
+                              <SelectValue placeholder="Select team" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {humanTeams.map((team) => (
+                                <SelectItem key={team.id} value={team.id}>
+                                  {team.teamName || `Team ${humanTeams.indexOf(team) + 1}`}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          onClick={() => removePlayer(player.id)}
+                          data-testid={`button-remove-player-${index}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
         </form>
       </CardContent>
       <CardFooter>
@@ -505,36 +660,57 @@ export default function GameSetupForm() {
         </DialogContent>
       </Dialog>
 
-      {/* Team Credentials Dialog */}
+      {/* Player/Team Credentials Dialog */}
       <Dialog open={credentialsDialogOpen} onOpenChange={setCredentialsDialogOpen}>
-        <DialogContent className="max-w-2xl" data-testid="dialog-team-credentials">
+        <DialogContent className="max-w-2xl" data-testid="dialog-credentials">
           <DialogHeader>
-            <DialogTitle>Team Login Credentials</DialogTitle>
+            <DialogTitle>
+              {playerCredentials.length > 0 ? 'Player Login Credentials' : 'Team Login Credentials'}
+            </DialogTitle>
             <DialogDescription>
-              Share these credentials with your teams so they can login and play the game. 
-              Players should use the "Team Login" tab on the login page.
+              {playerCredentials.length > 0 
+                ? 'Share these credentials with your players so they can login and play the game.'
+                : 'Share these credentials with your teams so they can login and play the game. Players should use the "Team Login" tab on the login page.'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="rounded-lg border p-4 bg-muted">
               <p className="text-sm font-medium mb-3">Copy and share these credentials:</p>
               <div className="space-y-3">
-                {teamCredentials.map((cred, index) => (
-                  <div key={index} className="bg-background p-3 rounded border">
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div>
-                        <span className="font-medium">Team:</span> {cred.teamName}
-                      </div>
-                      <div>
-                        <span className="font-medium">Password:</span> <code className="bg-muted px-2 py-1 rounded">{cred.password}</code>
+                {playerCredentials.length > 0 ? (
+                  playerCredentials.map((cred, index) => (
+                    <div key={index} className="bg-background p-3 rounded border">
+                      <div className="grid grid-cols-3 gap-2 text-sm">
+                        <div>
+                          <span className="font-medium">Username:</span> {cred.username}
+                        </div>
+                        <div>
+                          <span className="font-medium">Password:</span> <code className="bg-muted px-2 py-1 rounded">{cred.password}</code>
+                        </div>
+                        <div>
+                          <span className="font-medium">Team:</span> {cred.teamName}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  teamCredentials.map((cred, index) => (
+                    <div key={index} className="bg-background p-3 rounded border">
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <span className="font-medium">Team:</span> {cred.teamName}
+                        </div>
+                        <div>
+                          <span className="font-medium">Password:</span> <code className="bg-muted px-2 py-1 rounded">{cred.password}</code>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
             <div className="text-sm text-muted-foreground">
-              <p>⚠️ <strong>Important:</strong> These passwords are only shown once. Make sure to save them or share them with your teams now.</p>
+              <p>⚠️ <strong>Important:</strong> These passwords are only shown once. Make sure to save them or share them with your {playerCredentials.length > 0 ? 'players' : 'teams'} now.</p>
             </div>
           </div>
           <DialogFooter>

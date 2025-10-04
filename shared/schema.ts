@@ -71,6 +71,7 @@ export type Game = typeof games.$inferSelect;
 
 // Schema for human team configuration during game setup
 export const humanTeamConfigSchema = z.object({
+  tempId: z.string().optional(), // Temporary ID from frontend for player-team mapping
   teamName: z.string().min(1, "Team name is required"),
   email: z.preprocess(
     (val) => (val === "" ? undefined : val),
