@@ -24,16 +24,18 @@ import { apiRequest } from "@/lib/queryClient";
 import { useTableSort } from "@/hooks/use-table-sort";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
-import type { SalesHistory, Product, Location } from "@shared/schema";
+import type { SalesHistory, Product, Location, Region, Category } from "@shared/schema";
 
 interface SalesHistoryStepProps {
   gameId: string;
   salesHistory: SalesHistory[];
   products: Product[];
   locations: Location[];
+  regions: Region[];
+  categories: Category[];
 }
 
-export default function SalesHistoryStep({ gameId, salesHistory, products, locations }: SalesHistoryStepProps) {
+export default function SalesHistoryStep({ gameId, salesHistory, products, locations, regions, categories }: SalesHistoryStepProps) {
   const [selectedProduct, setSelectedProduct] = useState<string>("all");
   const [selectedDepot, setSelectedDepot] = useState<string>("all");
   const [selectedYear, setSelectedYear] = useState<string>("all");
@@ -43,8 +45,9 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
     tdp: '',
     product: '',
     depot: '',
-    units: '',
-    revenue: ''
+    region: '',
+    category: '',
+    units: ''
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -64,6 +67,18 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
 
   const getDepotName = (depotId: string) => {
     return locations.find(l => l.id === depotId)?.name || 'Unknown';
+  };
+
+  const getRegionName = (depotId: string) => {
+    const depot = locations.find(l => l.id === depotId);
+    if (!depot) return 'Unknown';
+    return regions.find(r => r.id === depot.regionId)?.name || 'Unknown';
+  };
+
+  const getCategoryName = (productId: string) => {
+    const product = products.find(p => p.id === productId);
+    if (!product) return 'Unknown';
+    return categories.find(c => c.id === product.categoryId)?.name || 'Unknown';
   };
 
   const calculateTDP = (month: number, tdp: number) => {
@@ -93,8 +108,15 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
         const depotName = getDepotName(h.depotId).toLowerCase();
         if (!depotName.includes(columnFilters.depot.toLowerCase())) return false;
       }
+      if (columnFilters.region) {
+        const regionName = getRegionName(h.depotId).toLowerCase();
+        if (!regionName.includes(columnFilters.region.toLowerCase())) return false;
+      }
+      if (columnFilters.category) {
+        const categoryName = getCategoryName(h.productId).toLowerCase();
+        if (!categoryName.includes(columnFilters.category.toLowerCase())) return false;
+      }
       if (columnFilters.units && !h.units.toString().includes(columnFilters.units)) return false;
-      if (columnFilters.revenue && !h.revenue.toString().includes(columnFilters.revenue)) return false;
       
       return true;
     });
@@ -103,11 +125,9 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
   // Calculate statistics
   const stats = useMemo(() => {
     const totalUnits = filteredHistory.reduce((sum, h) => sum + h.units, 0);
-    const totalRevenue = filteredHistory.reduce((sum, h) => sum + h.revenue, 0);
     const avgUnits = filteredHistory.length > 0 ? totalUnits / filteredHistory.length : 0;
-    const avgRevenue = filteredHistory.length > 0 ? totalRevenue / filteredHistory.length : 0;
     
-    return { totalUnits, totalRevenue, avgUnits, avgRevenue };
+    return { totalUnits, avgUnits };
   }, [filteredHistory]);
 
   const { sortedData, handleSort, getSortIcon } = useTableSort(filteredHistory);
@@ -142,12 +162,10 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
       Month: h.month,
       TDP: calculateTDP(h.month, h.tdp),
       Product: getProductName(h.productId),
-      ProductId: h.productId,
+      Category: getCategoryName(h.productId),
       Depot: getDepotName(h.depotId),
-      DepotId: h.depotId,
-      Units: h.units,
-      Revenue: h.revenue,
-      AvgPrice: (h.revenue / h.units).toFixed(2)
+      Region: getRegionName(h.depotId),
+      Units: h.units
     }));
   }, [filteredHistory]);
 
@@ -470,7 +488,7 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
       </div>
 
       {/* Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="border rounded-lg p-4">
           <p className="text-sm text-muted-foreground mb-1">Records</p>
           <p className="text-2xl font-bold">{filteredHistory.length}</p>
@@ -478,10 +496,6 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
         <div className="border rounded-lg p-4">
           <p className="text-sm text-muted-foreground mb-1">Total Units</p>
           <p className="text-2xl font-bold">{stats.totalUnits.toLocaleString()}</p>
-        </div>
-        <div className="border rounded-lg p-4">
-          <p className="text-sm text-muted-foreground mb-1">Total Revenue</p>
-          <p className="text-2xl font-bold">${(stats.totalRevenue / 1000000).toFixed(1)}M</p>
         </div>
         <div className="border rounded-lg p-4">
           <p className="text-sm text-muted-foreground mb-1">Avg Units/TDP</p>
@@ -499,10 +513,10 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
                 <SortableHeader column="month">Month</SortableHeader>
                 <SortableHeader column="tdp">TDP</SortableHeader>
                 <SortableHeader column="productId">Product</SortableHeader>
+                <TableHead>Category</TableHead>
                 <SortableHeader column="depotId">Depot</SortableHeader>
+                <TableHead>Region</TableHead>
                 <SortableHeader column="units">Units</SortableHeader>
-                <SortableHeader column="revenue">Revenue</SortableHeader>
-                <TableHead>Avg Price</TableHead>
               </TableRow>
               <TableRow className="sticky top-[40px] bg-background">
                 <TableHead>
@@ -544,10 +558,28 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
                 <TableHead>
                   <Input
                     placeholder="Filter..."
+                    value={columnFilters.category}
+                    onChange={(e) => setColumnFilters({...columnFilters, category: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-category"
+                  />
+                </TableHead>
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
                     value={columnFilters.depot}
                     onChange={(e) => setColumnFilters({...columnFilters, depot: e.target.value})}
                     className="h-8"
                     data-testid="filter-history-depot"
+                  />
+                </TableHead>
+                <TableHead>
+                  <Input
+                    placeholder="Filter..."
+                    value={columnFilters.region}
+                    onChange={(e) => setColumnFilters({...columnFilters, region: e.target.value})}
+                    className="h-8"
+                    data-testid="filter-region"
                   />
                 </TableHead>
                 <TableHead>
@@ -559,16 +591,6 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
                     data-testid="filter-units"
                   />
                 </TableHead>
-                <TableHead>
-                  <Input
-                    placeholder="Filter..."
-                    value={columnFilters.revenue}
-                    onChange={(e) => setColumnFilters({...columnFilters, revenue: e.target.value})}
-                    className="h-8"
-                    data-testid="filter-revenue"
-                  />
-                </TableHead>
-                <TableHead></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -582,7 +604,6 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
                 sortedData
                   .slice(0, 100) // Show first 100 records
                   .map((history, idx) => {
-                    const avgPrice = history.revenue / history.units;
                     return (
                       <TableRow key={`${history.id}-${idx}`}>
                         <TableCell>{history.year}</TableCell>
@@ -596,11 +617,15 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
                           <span className="font-medium">{getProductName(history.productId)}</span>
                         </TableCell>
                         <TableCell>
+                          <span className="text-sm text-muted-foreground">{getCategoryName(history.productId)}</span>
+                        </TableCell>
+                        <TableCell>
                           <span className="text-sm text-muted-foreground">{getDepotName(history.depotId)}</span>
                         </TableCell>
+                        <TableCell>
+                          <span className="text-sm text-muted-foreground">{getRegionName(history.depotId)}</span>
+                        </TableCell>
                         <TableCell>{history.units.toLocaleString()}</TableCell>
-                        <TableCell>${history.revenue.toLocaleString()}</TableCell>
-                        <TableCell className="text-muted-foreground">${avgPrice.toFixed(2)}</TableCell>
                       </TableRow>
                     );
                   })

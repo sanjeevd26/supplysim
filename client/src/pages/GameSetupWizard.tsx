@@ -226,7 +226,7 @@ export default function GameSetupWizard() {
             {currentStep === 5 && <LocationsStep gameId={gameId} locations={locations} regions={regions} />}
             {currentStep === 6 && <ProductionLinesStep gameId={gameId} productionLines={productionLines} locations={locations} products={products} categories={categories} />}
             {currentStep === 7 && <NetworkDiagram locations={locations} routes={routes} products={products} productionLines={productionLines} categories={categories} regions={regions} />}
-            {currentStep === 8 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} />}
+            {currentStep === 8 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} regions={regions} categories={categories} />}
             {currentStep === 9 && <FinalizeStep game={game} regions={regions} products={products} locations={locations} productionLines={productionLines} routes={routes} salesHistory={salesHistory} />}
           </CardContent>
         </Card>
