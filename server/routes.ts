@@ -308,6 +308,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const players = req.body.players || [];
       const playerCredentials: Array<{ username: string; password: string; teamName: string }> = [];
       
+      // Validate player data
+      if (players.length > 0) {
+        // Check for empty usernames or passwords
+        const invalidPlayer = players.find((p: any) => !p.username?.trim() || !p.password?.trim() || !p.tempTeamId);
+        if (invalidPlayer) {
+          return res.status(400).json({ 
+            message: 'All players must have a username, password, and team assignment' 
+          });
+        }
+      }
+      
       for (const playerData of players) {
         // Find the team ID using temp team ID
         const teamId = teamIdMap.get(playerData.tempTeamId);

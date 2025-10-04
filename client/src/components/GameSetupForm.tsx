@@ -273,6 +273,19 @@ export default function GameSetupForm() {
       toast({ title: 'Number of human teams cannot exceed total teams', variant: 'destructive' });
       return;
     }
+    
+    // Validate player accounts if any exist
+    if (players.length > 0) {
+      const invalidPlayer = players.find(p => !p.username.trim() || !p.password.trim() || !p.teamId);
+      if (invalidPlayer) {
+        toast({ 
+          title: 'Invalid player data', 
+          description: 'All players must have a username, password, and team assignment',
+          variant: 'destructive' 
+        });
+        return;
+      }
+    }
 
     createGameMutation.mutate();
   };
