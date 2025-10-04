@@ -145,7 +145,7 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
               <SortableHeader column="name">Product Name</SortableHeader>
               <TableHead>Category</TableHead>
               <SortableHeader column="basePrice">Base Price ($)</SortableHeader>
-              <SortableHeader column="unitCost">Unit Cost ($)</SortableHeader>
+              <SortableHeader column="unitCost">Unit Production Cost ($)</SortableHeader>
               <SortableHeader column="palletSize">Pallet Size</SortableHeader>
               <TableHead className="w-[100px]">Actions</TableHead>
             </TableRow>
