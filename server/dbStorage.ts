@@ -19,9 +19,12 @@ import {
   type FactoryInventory, type InsertFactoryInventory,
   type LocationInventory, type InsertLocationInventory,
   type ProductionResult, type InsertProductionResult,
+  type TruckBooking, type InsertTruckBooking,
+  type RoundSubmission, type InsertRoundSubmission,
   users, games, gameTemplates, teams, participants, forecasts, pricing, distribution,
   roundResults, regions, categories, products, locations, productionLines,
-  routes, salesHistory, productionDecisions, factoryInventory, locationInventory, productionResults
+  routes, salesHistory, productionDecisions, factoryInventory, locationInventory, productionResults,
+  truckBookings, roundSubmissions
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -1286,5 +1289,94 @@ export class DbStorage implements IStorage {
     );
     
     console.log(`[Game Setup] Created ${inventoryRecords.length} initial inventory records (${inventoryRecords.length / teams.length} per team)`);
+  }
+
+  // Truck Bookings
+  async upsertTruckBooking(booking: InsertTruckBooking): Promise<TruckBooking> {
+    const existing = await db.query.truckBookings.findFirst({
+      where: and(
+        eq(truckBookings.teamId, booking.teamId),
+        eq(truckBookings.round, booking.round),
+        eq(truckBookings.tdp, booking.tdp),
+        eq(truckBookings.fromLocationId, booking.fromLocationId),
+        eq(truckBookings.toLocationId, booking.toLocationId),
+        eq(truckBookings.truckType, booking.truckType)
+      ),
+    });
+
+    if (existing) {
+      const [updated] = await db
+        .update(truckBookings)
+        .set(booking)
+        .where(eq(truckBookings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(truckBookings)
+        .values(booking)
+        .returning();
+      return created;
+    }
+  }
+
+  async getTruckBookingsByTeamAndRound(teamId: string, round: number): Promise<TruckBooking[]> {
+    return db
+      .select()
+      .from(truckBookings)
+      .where(and(eq(truckBookings.teamId, teamId), eq(truckBookings.round, round)));
+  }
+
+  async getTruckBookingsByGameAndRound(gameId: string, round: number): Promise<TruckBooking[]> {
+    return db
+      .select()
+      .from(truckBookings)
+      .where(and(eq(truckBookings.gameId, gameId), eq(truckBookings.round, round)));
+  }
+
+  // Round Submissions
+  async upsertRoundSubmission(submission: InsertRoundSubmission): Promise<RoundSubmission> {
+    const existing = await db.query.roundSubmissions.findFirst({
+      where: and(
+        eq(roundSubmissions.teamId, submission.teamId),
+        eq(roundSubmissions.round, submission.round)
+      ),
+    });
+
+    if (existing) {
+      const [updated] = await db
+        .update(roundSubmissions)
+        .set({
+          ...submission,
+          submittedAt: submission.submitted ? new Date() : existing.submittedAt
+        })
+        .where(eq(roundSubmissions.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(roundSubmissions)
+        .values({
+          ...submission,
+          submittedAt: submission.submitted ? new Date() : null
+        })
+        .returning();
+      return created;
+    }
+  }
+
+  async getRoundSubmissionByTeamAndRound(teamId: string, round: number): Promise<RoundSubmission | undefined> {
+    const result = await db
+      .select()
+      .from(roundSubmissions)
+      .where(and(eq(roundSubmissions.teamId, teamId), eq(roundSubmissions.round, round)));
+    return result[0];
+  }
+
+  async getRoundSubmissionsByGameAndRound(gameId: string, round: number): Promise<RoundSubmission[]> {
+    return db
+      .select()
+      .from(roundSubmissions)
+      .where(and(eq(roundSubmissions.gameId, gameId), eq(roundSubmissions.round, round)));
   }
 }

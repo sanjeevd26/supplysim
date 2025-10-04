@@ -18,7 +18,9 @@ import {
   type ProductionDecision, type InsertProductionDecision,
   type FactoryInventory, type InsertFactoryInventory,
   type LocationInventory, type InsertLocationInventory,
-  type ProductionResult, type InsertProductionResult
+  type ProductionResult, type InsertProductionResult,
+  type TruckBooking, type InsertTruckBooking,
+  type RoundSubmission, type InsertRoundSubmission
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import session from "express-session";
@@ -150,6 +152,16 @@ export interface IStorage {
 
   // Seed supply chain configuration for a game
   seedSupplyChainForGame(gameId: string): Promise<void>;
+
+  // Truck Bookings (upsert by team + round + tdp + fromLocation + toLocation + truckType)
+  upsertTruckBooking(booking: InsertTruckBooking): Promise<TruckBooking>;
+  getTruckBookingsByTeamAndRound(teamId: string, round: number): Promise<TruckBooking[]>;
+  getTruckBookingsByGameAndRound(gameId: string, round: number): Promise<TruckBooking[]>;
+
+  // Round Submissions
+  upsertRoundSubmission(submission: InsertRoundSubmission): Promise<RoundSubmission>;
+  getRoundSubmissionByTeamAndRound(teamId: string, round: number): Promise<RoundSubmission | undefined>;
+  getRoundSubmissionsByGameAndRound(gameId: string, round: number): Promise<RoundSubmission[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -170,6 +182,8 @@ export class MemStorage implements IStorage {
   private productionLines: Map<string, ProductionLine>;
   private routes: Map<string, Route>;
   private salesHistory: Map<string, SalesHistory>;
+  private truckBookings: Map<string, TruckBooking>;
+  private roundSubmissions: Map<string, RoundSubmission>;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -191,6 +205,8 @@ export class MemStorage implements IStorage {
     this.productionLines = new Map();
     this.routes = new Map();
     this.salesHistory = new Map();
+    this.truckBookings = new Map();
+    this.roundSubmissions = new Map();
   }
 
   // Users
@@ -1522,6 +1538,101 @@ export class MemStorage implements IStorage {
 
     // Update game configuration status
     await this.updateGame(gameId, { configurationStatus: 'configured' });
+  }
+
+  // Truck Bookings
+  async upsertTruckBooking(insertBooking: InsertTruckBooking): Promise<TruckBooking> {
+    const team = await this.getTeam(insertBooking.teamId);
+    if (!team) {
+      throw new Error('Team does not exist');
+    }
+    if (team.gameId !== insertBooking.gameId) {
+      throw new Error('Team does not belong to the specified game');
+    }
+
+    const existing = Array.from(this.truckBookings.values()).find(
+      b => b.teamId === insertBooking.teamId && 
+           b.round === insertBooking.round &&
+           b.tdp === insertBooking.tdp &&
+           b.fromLocationId === insertBooking.fromLocationId &&
+           b.toLocationId === insertBooking.toLocationId &&
+           b.truckType === insertBooking.truckType
+    );
+
+    if (existing) {
+      const updated = { ...existing, ...insertBooking };
+      this.truckBookings.set(existing.id, updated);
+      return updated;
+    } else {
+      const booking: TruckBooking = {
+        id: randomUUID(),
+        ...insertBooking,
+        createdAt: new Date(),
+      };
+      this.truckBookings.set(booking.id, booking);
+      return booking;
+    }
+  }
+
+  async getTruckBookingsByTeamAndRound(teamId: string, round: number): Promise<TruckBooking[]> {
+    return Array.from(this.truckBookings.values()).filter(
+      b => b.teamId === teamId && b.round === round
+    );
+  }
+
+  async getTruckBookingsByGameAndRound(gameId: string, round: number): Promise<TruckBooking[]> {
+    return Array.from(this.truckBookings.values()).filter(
+      b => b.gameId === gameId && b.round === round
+    );
+  }
+
+  // Round Submissions
+  async upsertRoundSubmission(insertSubmission: InsertRoundSubmission): Promise<RoundSubmission> {
+    const team = await this.getTeam(insertSubmission.teamId);
+    if (!team) {
+      throw new Error('Team does not exist');
+    }
+    if (team.gameId !== insertSubmission.gameId) {
+      throw new Error('Team does not belong to the specified game');
+    }
+
+    const existing = Array.from(this.roundSubmissions.values()).find(
+      s => s.teamId === insertSubmission.teamId && s.round === insertSubmission.round
+    );
+
+    if (existing) {
+      const updated = { 
+        ...existing, 
+        ...insertSubmission,
+        submittedAt: insertSubmission.submitted ? new Date() : existing.submittedAt
+      };
+      this.roundSubmissions.set(existing.id, updated);
+      return updated;
+    } else {
+      const submission: RoundSubmission = {
+        id: randomUUID(),
+        teamId: insertSubmission.teamId,
+        gameId: insertSubmission.gameId,
+        round: insertSubmission.round,
+        submitted: insertSubmission.submitted ?? false,
+        submittedAt: insertSubmission.submitted ? new Date() : null,
+        createdAt: new Date(),
+      };
+      this.roundSubmissions.set(submission.id, submission);
+      return submission;
+    }
+  }
+
+  async getRoundSubmissionByTeamAndRound(teamId: string, round: number): Promise<RoundSubmission | undefined> {
+    return Array.from(this.roundSubmissions.values()).find(
+      s => s.teamId === teamId && s.round === round
+    );
+  }
+
+  async getRoundSubmissionsByGameAndRound(gameId: string, round: number): Promise<RoundSubmission[]> {
+    return Array.from(this.roundSubmissions.values()).filter(
+      s => s.gameId === gameId && s.round === round
+    );
   }
 }
 
