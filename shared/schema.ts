@@ -20,7 +20,10 @@ export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
 }).extend({
   role: userRoleEnum.optional(),
-  email: z.string().email("Invalid email address").optional(),
+  email: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z.string().email("Invalid email address").optional()
+  ),
   username: z.string().min(3, "Username must be at least 3 characters"),
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
@@ -52,7 +55,10 @@ export const insertGameSchema = createInsertSchema(games).omit({
 }).extend({
   status: gameStatusEnum.optional(),
   roundDurationMinutes: z.number().min(120, "Minimum round duration is 2 hours").max(10080, "Maximum round duration is 7 days").optional(),
-  adminEmail: z.string().email("Invalid admin email").optional(),
+  adminEmail: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z.string().email("Invalid admin email").optional()
+  ),
   totalTeams: z.number().min(4, "Must have at least 4 teams").max(8, "Maximum 8 teams"),
   humanTeams: z.number().min(1, "Must have at least 1 human team"),
   totalRounds: z.number().refine((val) => [3, 6, 9, 12].includes(val), {
