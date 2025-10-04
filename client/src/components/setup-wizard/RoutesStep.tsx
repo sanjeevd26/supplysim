@@ -69,7 +69,7 @@ export default function RoutesStep({ gameId, routes, locations }: RoutesStepProp
       return apiRequest('POST', `/api/games/${gameId}/routes`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}/routes`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'routes'] });
       setIsCreateDialogOpen(false);
       form.reset();
       toast({
@@ -113,7 +113,7 @@ export default function RoutesStep({ gameId, routes, locations }: RoutesStepProp
       return apiRequest('DELETE', `/api/routes/${routeId}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}/routes`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'routes'] });
       setIsDeleteDialogOpen(false);
       setSelectedRoute(null);
       toast({
