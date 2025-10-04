@@ -16,10 +16,11 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Download, Upload } from "lucide-react";
+import { Download, Upload, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useTableSort } from "@/hooks/use-table-sort";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import type { SalesHistory, Product, Location } from "@shared/schema";
@@ -79,6 +80,31 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
     // Calculate TDP as 1-36 within the year: TDP = (month - 1) * 3 + tdp
     return (month - 1) * 3 + tdp;
   };
+
+  const { sortedData, handleSort, getSortIcon } = useTableSort(filteredHistory);
+
+  const SortIcon = ({ column }: { column: keyof SalesHistory }) => {
+    const sortIcon = getSortIcon(column);
+    if (!sortIcon) return <ArrowUpDown className="h-4 w-4 ml-1 opacity-30" />;
+    return sortIcon === 'asc' ? (
+      <ArrowUp className="h-4 w-4 ml-1" />
+    ) : (
+      <ArrowDown className="h-4 w-4 ml-1" />
+    );
+  };
+
+  const SortableHeader = ({ column, children }: { column: keyof SalesHistory; children: React.ReactNode }) => (
+    <TableHead>
+      <button
+        onClick={() => handleSort(column)}
+        className="flex items-center hover:text-foreground transition-colors"
+        data-testid={`sort-${String(column)}`}
+      >
+        {children}
+        <SortIcon column={column} />
+      </button>
+    </TableHead>
+  );
 
   // Prepare data for export
   const exportData = useMemo(() => {
@@ -440,31 +466,25 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
           <Table>
             <TableHeader className="sticky top-0 bg-background">
               <TableRow>
-                <TableHead>Year</TableHead>
-                <TableHead>Month</TableHead>
-                <TableHead>TDP</TableHead>
-                <TableHead>Product</TableHead>
-                <TableHead>Depot</TableHead>
-                <TableHead>Units</TableHead>
-                <TableHead>Revenue</TableHead>
+                <SortableHeader column="year">Year</SortableHeader>
+                <SortableHeader column="month">Month</SortableHeader>
+                <SortableHeader column="tdp">TDP</SortableHeader>
+                <SortableHeader column="productId">Product</SortableHeader>
+                <SortableHeader column="depotId">Depot</SortableHeader>
+                <SortableHeader column="units">Units</SortableHeader>
+                <SortableHeader column="revenue">Revenue</SortableHeader>
                 <TableHead>Avg Price</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredHistory.length === 0 ? (
+              {sortedData.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     No sales history data available with current filters
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredHistory
-                  .sort((a, b) => {
-                    if (a.year !== b.year) return b.year - a.year;
-                    if (a.month !== b.month) return b.month - a.month;
-                    if (a.tdp !== b.tdp) return b.tdp - a.tdp;
-                    return 0;
-                  })
+                sortedData
                   .slice(0, 100) // Show first 100 records
                   .map((history, idx) => {
                     const avgPrice = history.revenue / history.units;
@@ -493,9 +513,9 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
             </TableBody>
           </Table>
         </div>
-        {filteredHistory.length > 100 && (
+        {sortedData.length > 100 && (
           <div className="border-t p-3 text-center text-sm text-muted-foreground">
-            Showing first 100 of {filteredHistory.length} records. Use filters to narrow results.
+            Showing first 100 of {sortedData.length} records. Use filters to narrow results.
           </div>
         )}
       </div>

@@ -10,9 +10,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Pencil, Save, X } from "lucide-react";
+import { Pencil, Save, X, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useTableSort } from "@/hooks/use-table-sort";
 import type { Category, Product } from "@shared/schema";
 
 interface ProductsStepProps {
@@ -25,6 +26,8 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Product>>({});
+  
+  const { sortedData, handleSort, getSortIcon } = useTableSort(products);
 
   const updateProductMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<Product> }) => {
@@ -66,6 +69,29 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
     return categories.find(c => c.id === categoryId)?.name || 'Unknown';
   };
 
+  const SortIcon = ({ column }: { column: keyof Product }) => {
+    const sortIcon = getSortIcon(column);
+    if (!sortIcon) return <ArrowUpDown className="h-4 w-4 ml-1 opacity-30" />;
+    return sortIcon === 'asc' ? (
+      <ArrowUp className="h-4 w-4 ml-1" />
+    ) : (
+      <ArrowDown className="h-4 w-4 ml-1" />
+    );
+  };
+
+  const SortableHeader = ({ column, children }: { column: keyof Product; children: React.ReactNode }) => (
+    <TableHead>
+      <button
+        onClick={() => handleSort(column)}
+        className="flex items-center hover:text-foreground transition-colors"
+        data-testid={`sort-${String(column)}`}
+      >
+        {children}
+        <SortIcon column={column} />
+      </button>
+    </TableHead>
+  );
+
   return (
     <div className="space-y-6">
       <div className="bg-muted/50 p-4 rounded-lg">
@@ -96,17 +122,17 @@ export default function ProductsStep({ gameId, categories, products }: ProductsS
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Product Name</TableHead>
+              <SortableHeader column="name">Product Name</SortableHeader>
               <TableHead>Category</TableHead>
-              <TableHead>Base Price ($)</TableHead>
-              <TableHead>Unit Cost ($)</TableHead>
-              <TableHead>Pallet Size</TableHead>
+              <SortableHeader column="basePrice">Base Price ($)</SortableHeader>
+              <SortableHeader column="unitCost">Unit Cost ($)</SortableHeader>
+              <SortableHeader column="palletSize">Pallet Size</SortableHeader>
               <TableHead>Margin (%)</TableHead>
               <TableHead className="w-[100px]">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {products.map((product) => {
+            {sortedData.map((product) => {
               const margin = ((product.basePrice - product.unitCost) / product.basePrice * 100).toFixed(1);
               return (
                 <TableRow key={product.id}>

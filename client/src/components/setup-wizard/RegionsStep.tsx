@@ -18,9 +18,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Pencil, Save, X } from "lucide-react";
+import { Pencil, Save, X, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useTableSort } from "@/hooks/use-table-sort";
 import type { Region } from "@shared/schema";
 
 interface RegionsStepProps {
@@ -32,6 +33,8 @@ export default function RegionsStep({ gameId, regions }: RegionsStepProps) {
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Region>>({});
+  
+  const { sortedData, handleSort, getSortIcon } = useTableSort(regions);
 
   const updateMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<Region> }) => {
@@ -69,6 +72,29 @@ export default function RegionsStep({ gameId, regions }: RegionsStepProps) {
     setEditForm({});
   };
 
+  const SortIcon = ({ column }: { column: keyof Region }) => {
+    const sortIcon = getSortIcon(column);
+    if (!sortIcon) return <ArrowUpDown className="h-4 w-4 ml-1 opacity-30" />;
+    return sortIcon === 'asc' ? (
+      <ArrowUp className="h-4 w-4 ml-1" />
+    ) : (
+      <ArrowDown className="h-4 w-4 ml-1" />
+    );
+  };
+
+  const SortableHeader = ({ column, children }: { column: keyof Region; children: React.ReactNode }) => (
+    <TableHead>
+      <button
+        onClick={() => handleSort(column)}
+        className="flex items-center hover:text-foreground transition-colors"
+        data-testid={`sort-${String(column)}`}
+      >
+        {children}
+        <SortIcon column={column} />
+      </button>
+    </TableHead>
+  );
+
   return (
     <div className="space-y-4">
       <div className="bg-muted/50 p-4 rounded-lg">
@@ -80,19 +106,19 @@ export default function RegionsStep({ gameId, regions }: RegionsStepProps) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Capital</TableHead>
-            <TableHead>Area (km²)</TableHead>
-            <TableHead>Population</TableHead>
-            <TableHead>GDP (B)</TableHead>
-            <TableHead>Per Capita Income</TableHead>
-            <TableHead>Unemployment %</TableHead>
-            <TableHead>Market Type</TableHead>
+            <SortableHeader column="name">Name</SortableHeader>
+            <SortableHeader column="capital">Capital</SortableHeader>
+            <SortableHeader column="area">Area (km²)</SortableHeader>
+            <SortableHeader column="population">Population</SortableHeader>
+            <SortableHeader column="gdp">GDP (B)</SortableHeader>
+            <SortableHeader column="perCapitaIncome">Per Capita Income</SortableHeader>
+            <SortableHeader column="unemploymentRate">Unemployment %</SortableHeader>
+            <SortableHeader column="marketType">Market Type</SortableHeader>
             <TableHead className="w-[100px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {regions.map((region) => (
+          {sortedData.map((region) => (
             <TableRow key={region.id}>
               <TableCell>
                 {editingId === region.id ? (

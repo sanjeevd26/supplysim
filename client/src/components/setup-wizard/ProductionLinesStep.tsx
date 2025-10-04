@@ -11,9 +11,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Save, X } from "lucide-react";
+import { Pencil, Save, X, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useTableSort } from "@/hooks/use-table-sort";
 import type { ProductionLine, Location, Product } from "@shared/schema";
 
 interface ProductionLinesStepProps {
@@ -27,6 +28,8 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<ProductionLine>>({});
+  
+  const { sortedData, handleSort, getSortIcon } = useTableSort(productionLines);
 
   const updateMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<ProductionLine> }) => {
@@ -74,6 +77,29 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
 
   const factories = locations.filter(l => l.type === 'factory');
 
+  const SortIcon = ({ column }: { column: keyof ProductionLine }) => {
+    const sortIcon = getSortIcon(column);
+    if (!sortIcon) return <ArrowUpDown className="h-4 w-4 ml-1 opacity-30" />;
+    return sortIcon === 'asc' ? (
+      <ArrowUp className="h-4 w-4 ml-1" />
+    ) : (
+      <ArrowDown className="h-4 w-4 ml-1" />
+    );
+  };
+
+  const SortableHeader = ({ column, children }: { column: keyof ProductionLine; children: React.ReactNode }) => (
+    <TableHead>
+      <button
+        onClick={() => handleSort(column)}
+        className="flex items-center hover:text-foreground transition-colors"
+        data-testid={`sort-${String(column)}`}
+      >
+        {children}
+        <SortIcon column={column} />
+      </button>
+    </TableHead>
+  );
+
   return (
     <div className="space-y-6">
       <div className="bg-muted/50 p-4 rounded-lg">
@@ -106,15 +132,15 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Factory</TableHead>
-            <TableHead>Line Name</TableHead>
-            <TableHead>Capacity/TDP (units)</TableHead>
+            <SortableHeader column="factoryId">Factory</SortableHeader>
+            <SortableHeader column="name">Line Name</SortableHeader>
+            <SortableHeader column="capacityPerTDP">Capacity/TDP (units)</SortableHeader>
             <TableHead>Products</TableHead>
             <TableHead className="w-[100px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {productionLines.map((line) => (
+          {sortedData.map((line) => (
             <TableRow key={line.id}>
               <TableCell>
                 <span className="text-sm font-medium">{getLocationName(line.factoryId)}</span>

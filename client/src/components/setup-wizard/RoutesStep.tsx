@@ -11,9 +11,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Save, X, ArrowRight } from "lucide-react";
+import { Pencil, Save, X, ArrowRight, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useTableSort } from "@/hooks/use-table-sort";
 import type { Route, Location } from "@shared/schema";
 
 interface RoutesStepProps {
@@ -26,6 +27,8 @@ export default function RoutesStep({ gameId, routes, locations }: RoutesStepProp
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Route>>({});
+  
+  const { sortedData, handleSort, getSortIcon } = useTableSort(routes);
 
   const updateMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<Route> }) => {
@@ -71,6 +74,29 @@ export default function RoutesStep({ gameId, routes, locations }: RoutesStepProp
     return locations.find(l => l.id === locationId)?.type || '';
   };
 
+  const SortIcon = ({ column }: { column: keyof Route }) => {
+    const sortIcon = getSortIcon(column);
+    if (!sortIcon) return <ArrowUpDown className="h-4 w-4 ml-1 opacity-30" />;
+    return sortIcon === 'asc' ? (
+      <ArrowUp className="h-4 w-4 ml-1" />
+    ) : (
+      <ArrowDown className="h-4 w-4 ml-1" />
+    );
+  };
+
+  const SortableHeader = ({ column, children }: { column: keyof Route; children: React.ReactNode }) => (
+    <TableHead>
+      <button
+        onClick={() => handleSort(column)}
+        className="flex items-center hover:text-foreground transition-colors"
+        data-testid={`sort-${String(column)}`}
+      >
+        {children}
+        <SortIcon column={column} />
+      </button>
+    </TableHead>
+  );
+
   return (
     <div className="space-y-6">
       <div className="bg-muted/50 p-4 rounded-lg">
@@ -107,19 +133,19 @@ export default function RoutesStep({ gameId, routes, locations }: RoutesStepProp
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>From</TableHead>
+            <SortableHeader column="fromLocationId">From</SortableHeader>
             <TableHead></TableHead>
-            <TableHead>To</TableHead>
-            <TableHead>Lead Time (TDPs)</TableHead>
-            <TableHead>30P Cost</TableHead>
-            <TableHead>30P Efficiency</TableHead>
-            <TableHead>60P Cost</TableHead>
-            <TableHead>60P Efficiency</TableHead>
+            <SortableHeader column="toLocationId">To</SortableHeader>
+            <SortableHeader column="leadTimeTDPs">Lead Time (TDPs)</SortableHeader>
+            <SortableHeader column="truck30Cost">30P Cost</SortableHeader>
+            <SortableHeader column="truck30Efficiency">30P Efficiency</SortableHeader>
+            <SortableHeader column="truck60Cost">60P Cost</SortableHeader>
+            <SortableHeader column="truck60Efficiency">60P Efficiency</SortableHeader>
             <TableHead className="w-[100px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {routes.map((route) => (
+          {sortedData.map((route) => (
             <TableRow key={route.id}>
               <TableCell>
                 <div>

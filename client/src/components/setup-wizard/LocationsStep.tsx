@@ -11,9 +11,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Save, X, Factory, Warehouse, Store } from "lucide-react";
+import { Pencil, Save, X, Factory, Warehouse, Store, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useTableSort } from "@/hooks/use-table-sort";
 import type { Location, Region } from "@shared/schema";
 
 interface LocationsStepProps {
@@ -26,6 +27,8 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Location>>({});
+  
+  const { sortedData, handleSort, getSortIcon } = useTableSort(locations);
 
   const updateMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<Location> }) => {
@@ -80,6 +83,29 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
     return locations.filter(l => l.type === type);
   };
 
+  const SortIcon = ({ column }: { column: keyof Location }) => {
+    const sortIcon = getSortIcon(column);
+    if (!sortIcon) return <ArrowUpDown className="h-4 w-4 ml-1 opacity-30" />;
+    return sortIcon === 'asc' ? (
+      <ArrowUp className="h-4 w-4 ml-1" />
+    ) : (
+      <ArrowDown className="h-4 w-4 ml-1" />
+    );
+  };
+
+  const SortableHeader = ({ column, children }: { column: keyof Location; children: React.ReactNode }) => (
+    <TableHead>
+      <button
+        onClick={() => handleSort(column)}
+        className="flex items-center hover:text-foreground transition-colors"
+        data-testid={`sort-${String(column)}`}
+      >
+        {children}
+        <SortIcon column={column} />
+      </button>
+    </TableHead>
+  );
+
   return (
     <div className="space-y-6">
       <div className="bg-muted/50 p-4 rounded-lg">
@@ -120,15 +146,15 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Type</TableHead>
+            <SortableHeader column="name">Name</SortableHeader>
+            <SortableHeader column="type">Type</SortableHeader>
             <TableHead>Region</TableHead>
-            <TableHead>Storage Cost ($/pallet/TDP)</TableHead>
+            <SortableHeader column="storageCostPerPalletPerTDP">Storage Cost ($/pallet/TDP)</SortableHeader>
             <TableHead className="w-[100px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {locations.map((location) => (
+          {sortedData.map((location) => (
             <TableRow key={location.id}>
               <TableCell>
                 {editingId === location.id ? (
