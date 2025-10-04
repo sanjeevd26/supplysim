@@ -64,6 +64,9 @@ export default function GameSetupForm() {
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [templateName, setTemplateName] = useState("");
   const [templateDescription, setTemplateDescription] = useState("");
+  const [credentialsDialogOpen, setCredentialsDialogOpen] = useState(false);
+  const [teamCredentials, setTeamCredentials] = useState<Array<{teamName: string; password: string}>>([]);
+  const [createdGameId, setCreatedGameId] = useState<string>("");
 
   const { data: templates = [] } = useQuery<GameTemplate[]>({
     queryKey: ['/api/templates'],
@@ -130,13 +133,22 @@ export default function GameSetupForm() {
       
       return await res.json();
     },
-    onSuccess: (game: any) => {
+    onSuccess: (response: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/games'] });
-      toast({ 
-        title: 'Game created successfully!',
-        description: 'Configure your supply chain before starting the game.'
-      });
-      setLocation(`/game-setup?gameId=${game.id}`);
+      
+      // If team credentials were returned, show them to the admin
+      if (response.teamCredentials && response.teamCredentials.length > 0) {
+        setTeamCredentials(response.teamCredentials);
+        setCreatedGameId(response.game.id);
+        setCredentialsDialogOpen(true);
+      } else {
+        // No team credentials, redirect immediately
+        toast({ 
+          title: 'Game created successfully!',
+          description: 'Configure your supply chain before starting the game.'
+        });
+        setLocation(`/game-setup?gameId=${response.game?.id || response.id}`);
+      }
     },
     onError: (error: Error) => {
       toast({ 
@@ -488,6 +500,56 @@ export default function GameSetupForm() {
               data-testid="button-confirm-save-template"
             >
               {saveTemplateMutation.isPending ? 'Saving...' : 'Save Template'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Team Credentials Dialog */}
+      <Dialog open={credentialsDialogOpen} onOpenChange={setCredentialsDialogOpen}>
+        <DialogContent className="max-w-2xl" data-testid="dialog-team-credentials">
+          <DialogHeader>
+            <DialogTitle>Team Login Credentials</DialogTitle>
+            <DialogDescription>
+              Share these credentials with your teams so they can login and play the game. 
+              Players should use the "Team Login" tab on the login page.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="rounded-lg border p-4 bg-muted">
+              <p className="text-sm font-medium mb-3">Copy and share these credentials:</p>
+              <div className="space-y-3">
+                {teamCredentials.map((cred, index) => (
+                  <div key={index} className="bg-background p-3 rounded border">
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <span className="font-medium">Team:</span> {cred.teamName}
+                      </div>
+                      <div>
+                        <span className="font-medium">Password:</span> <code className="bg-muted px-2 py-1 rounded">{cred.password}</code>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="text-sm text-muted-foreground">
+              <p>⚠️ <strong>Important:</strong> These passwords are only shown once. Make sure to save them or share them with your teams now.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                setCredentialsDialogOpen(false);
+                toast({ 
+                  title: 'Game created successfully!',
+                  description: 'Configure your supply chain before starting the game.'
+                });
+                setLocation(`/game-setup?gameId=${createdGameId}`);
+              }}
+              data-testid="button-continue-to-setup"
+            >
+              Continue to Game Setup
             </Button>
           </DialogFooter>
         </DialogContent>
