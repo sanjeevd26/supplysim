@@ -227,9 +227,47 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
       if (!row || Object.keys(row).length === 0) continue;
       
       // Validate required fields
-      if (!row.ProductId || !row.DepotId || !row.Year || !row.Month) {
-        errors.push(`Row ${i + 1}: Missing required fields (ProductId, DepotId, Year, or Month)`);
+      if (!row.Product || !row.Depot || !row.Year || !row.Month || !row.Units) {
+        errors.push(`Row ${i + 1}: Missing required fields (Product, Depot, Year, Month, or Units)`);
         continue;
+      }
+      
+      // Look up product ID from Product name and Category name (if provided)
+      const product = products.find(p => 
+        p.name.toLowerCase() === String(row.Product).toLowerCase().trim()
+      );
+      
+      if (!product) {
+        errors.push(`Row ${i + 1}: Product "${row.Product}" not found`);
+        continue;
+      }
+      
+      // If Category is provided, verify it matches
+      if (row.Category) {
+        const categoryName = getCategoryName(product.id);
+        if (categoryName.toLowerCase() !== String(row.Category).toLowerCase().trim()) {
+          errors.push(`Row ${i + 1}: Category "${row.Category}" does not match product "${row.Product}"`);
+          continue;
+        }
+      }
+      
+      // Look up depot ID from Depot name and Region name (if provided)
+      const depot = locations.find(l => 
+        l.name.toLowerCase() === String(row.Depot).toLowerCase().trim()
+      );
+      
+      if (!depot) {
+        errors.push(`Row ${i + 1}: Depot "${row.Depot}" not found`);
+        continue;
+      }
+      
+      // If Region is provided, verify it matches
+      if (row.Region) {
+        const regionName = getRegionName(depot.id);
+        if (regionName.toLowerCase() !== String(row.Region).toLowerCase().trim()) {
+          errors.push(`Row ${i + 1}: Region "${row.Region}" does not match depot "${row.Depot}"`);
+          continue;
+        }
       }
       
       // Parse and validate numeric fields
@@ -237,9 +275,8 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
       const month = Number(row.Month);
       const tdp = Number(row.TDP);
       const units = Number(row.Units);
-      const revenue = Number(row.Revenue);
       
-      if (isNaN(year) || isNaN(month) || isNaN(tdp) || isNaN(units) || isNaN(revenue)) {
+      if (isNaN(year) || isNaN(month) || isNaN(tdp) || isNaN(units)) {
         errors.push(`Row ${i + 1}: Invalid numeric values`);
         continue;
       }
@@ -263,19 +300,32 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
         continue;
       }
       
-      if (units < 0 || revenue < 0) {
-        errors.push(`Row ${i + 1}: Units and Revenue must be non-negative`);
+      if (units < 0) {
+        errors.push(`Row ${i + 1}: Units must be non-negative`);
         continue;
       }
       
+      // Calculate revenue based on average price from existing history
+      // Find average price for this product-depot combination
+      const historicalSales = salesHistory.filter(h => 
+        h.productId === product.id && h.depotId === depot.id
+      );
+      
+      let avgPrice = 100; // Default price if no history
+      if (historicalSales.length > 0) {
+        const totalRevenue = historicalSales.reduce((sum, h) => sum + h.revenue, 0);
+        const totalUnits = historicalSales.reduce((sum, h) => sum + h.units, 0);
+        avgPrice = totalRevenue / totalUnits;
+      }
+      
       validated.push({
-        productId: String(row.ProductId).trim(),
-        depotId: String(row.DepotId).trim(),
+        productId: product.id,
+        depotId: depot.id,
         year,
         month,
         tdp: tdpValue,
         units: Math.round(units),
-        revenue
+        revenue: Math.round(units * avgPrice)
       });
     }
     
