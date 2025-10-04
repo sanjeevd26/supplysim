@@ -17,8 +17,9 @@ Preferred communication style: Simple, everyday language.
 **Styling**: Tailwind CSS with custom theming (HSL-based light/dark modes, professional color palette, Inter/Roboto fonts, elevation effects).
 **State Management**: TanStack Query for server state, React hooks for local state, WebSocket for real-time game state.
 **Routing**: Wouter for client-side routing.
-**Key Pages**: Landing, Lobby (game browsing/setup), Game (main gameplay dashboard with decision-making tabs).
+**Key Pages**: Landing, Lobby (game browsing/setup), Game (main gameplay dashboard with KPIs and navigation), Decision Center (comprehensive decision-making hub with 5 planning tabs).
 **Admin Game Setup**: Comprehensive form for configuring game parameters, including automatic creation of human and AI teams and supply chain seeding.
+**Decision Center**: Dedicated page for all decision-making with tabbed interface: (1) Forecast Plan - predict demand for next 3 months/9 TDPs, (2) Marketing Plan - set pricing and promotion budgets, (3) Distribution Plan - plan product movement, (4) Trucking Plan - reserve trucking capacity (30/60-pallet trucks), (5) Production Plan - schedule manufacturing with priorities. Features round submission workflow with validation and WebSocket broadcasting.
 
 ### Backend
 

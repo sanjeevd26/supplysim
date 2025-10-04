@@ -14,6 +14,7 @@ import RoundResults from "@/pages/RoundResults";
 import TeamComparison from "@/pages/TeamComparison";
 import Analytics from "@/pages/Analytics";
 import Briefing from "@/pages/Briefing";
+import DecisionCenter from "@/pages/DecisionCenter";
 import NotFound from "@/pages/not-found";
 import Users from "@/pages/Users";
 import ChangePassword from "@/pages/ChangePassword";
@@ -24,6 +25,7 @@ function Router() {
       <Route path="/login" component={Login} />
       <ProtectedRoute path="/" component={Lobby} />
       <ProtectedRoute path="/game/:gameId" component={Game} />
+      <ProtectedRoute path="/game/:gameId/decisions" component={DecisionCenter} />
       <ProtectedRoute path="/game/:gameId/observe" component={ObserverGameView} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
       <ProtectedRoute path="/game/:gameId/comparison" component={TeamComparison} />
