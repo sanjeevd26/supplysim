@@ -283,6 +283,19 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const allDistributionResults: DistributionResult[] = [];
   const allSalesResults: SalesResult[] = [];
   
+  // Track TDP-specific metrics for validation (indexed by TDP 1, 2, 3)
+  const tdpMetrics = {
+    production: new Map<number, Map<string, number>>(), // TDP -> TeamId -> Units produced
+    distribution: new Map<number, Map<string, number>>(), // TDP -> TeamId -> Units shipped
+    sales: new Map<number, Map<string, number>>() // TDP -> TeamId -> Units sold
+  };
+  
+  for (let i = 1; i <= 3; i++) {
+    tdpMetrics.production.set(i, new Map());
+    tdpMetrics.distribution.set(i, new Map());
+    tdpMetrics.sales.set(i, new Map());
+  }
+  
   // Track inventory snapshots for holding cost and DOH calculation
   // Map: teamId -> TDP -> { starting: number, ending: number, startingByProduct: Map<productId, quantity>, endingByProduct: Map<productId, quantity> }
   const inventorySnapshots = new Map<string, Map<number, { 
@@ -510,6 +523,13 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     
     console.log(`[TDP ${tdp}] Sales: ${salesEngineResult.totalUnits} units sold, ${salesEngineResult.totalLostSales} lost, revenue $${salesEngineResult.totalRevenue.toFixed(2)}`);
     
+    // Track sales for validation
+    const tdpSalesMap = tdpMetrics.sales.get(tdp)!;
+    for (const sale of salesEngineResult.salesResults) {
+      const current = tdpSalesMap.get(sale.teamId) || 0;
+      tdpSalesMap.set(sale.teamId, current + sale.fulfilledUnits);
+    }
+    
     // VALIDATION 3: Verify sales constraints (sold ≤ demand AND sold ≤ inventory)
     const salesValidation = validateSalesConstraints(salesEngineResult.salesResults, tdp);
     console.log(`[VALIDATION] ${salesValidation.message}`);
@@ -556,6 +576,13 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       lineToFactoryMap
     );
 
+    // Track TDP-specific production for validation
+    const tdpProductionMap = tdpMetrics.production.get(tdp)!;
+    for (const result of productionResults) {
+      const current = tdpProductionMap.get(result.teamId) || 0;
+      tdpProductionMap.set(result.teamId, current + result.producedQuantity);
+    }
+    
     allProductionResults.push(...productionResults);
 
     console.log(`[TDP ${tdp}] Production: ${productionResults.length} plans processed`);
@@ -604,6 +631,13 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       teamNames
     );
 
+    // Track TDP-specific distribution for validation
+    const tdpDistributionMap = tdpMetrics.distribution.get(tdp)!;
+    for (const result of distributionResults) {
+      const current = tdpDistributionMap.get(result.teamId) || 0;
+      tdpDistributionMap.set(result.teamId, current + result.quantityShipped);
+    }
+    
     allDistributionResults.push(...distributionResults);
 
     console.log(`[TDP ${tdp}] Distribution: ${distributionResults.length} shipments processed`);
@@ -687,16 +721,27 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       
       console.log(`[TDP ${tdp}] Team ${team.teamName} inventory: Start=${teamSnapshots.get(tdp)!.starting}, End=${endingInventory}`);
       
-      // VALIDATION 1: Inventory Balance (Ending = Starting - Sold + Produced + Received)
-      // Calculate team-specific metrics for this TDP
-      const teamSales = allSalesResults.filter(s => s.teamId === team.id && s.tdp === tdp);
-      const soldUnits = teamSales.reduce((sum, s) => sum + s.fulfilledUnits, 0);
+      // VALIDATION 1: Inventory Balance (Ending = Starting - Sold + Arrivals)
+      // For TDP N:
+      // - Sold units = sold in TDP N
+      // - Produced arrivals = produced in TDP N-1 (1 TDP lead time)
+      // - Distribution arrivals = distributed in TDP N-1 (1 TDP lead time)
       
-      const teamProduction = allProductionResults.filter(p => p.teamId === team.id);
-      const producedUnits = teamProduction.reduce((sum, p) => sum + p.producedQuantity, 0);
+      const soldUnits = tdpMetrics.sales.get(tdp)?.get(team.id) || 0;
       
-      const teamDistribution = allDistributionResults.filter(d => d.teamId === team.id);
-      const receivedUnits = teamDistribution.reduce((sum, d) => sum + d.quantityArriving, 0);
+      // Arrivals from previous TDP (production + distribution)
+      // For TDP 1: no arrivals from previous TDP (tdp-1 = 0 doesn't exist)
+      const previousTDP = tdp - 1;
+      const producedArrivals = previousTDP > 0 
+        ? (tdpMetrics.production.get(previousTDP)?.get(team.id) || 0)
+        : 0;
+      const distributionArrivals = previousTDP > 0
+        ? (tdpMetrics.distribution.get(previousTDP)?.get(team.id) || 0)
+        : 0;
+      
+      // Note: Current TDP's production/distribution creates inventory for NEXT TDP, not this one
+      const currentProduced = tdpMetrics.production.get(tdp)?.get(team.id) || 0;
+      const currentDistributed = tdpMetrics.distribution.get(tdp)?.get(team.id) || 0;
       
       const balanceValidation = validateInventoryBalance(
         team.id,
@@ -705,13 +750,24 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
         teamSnapshots.get(tdp)!.starting,
         endingInventory,
         soldUnits,
-        producedUnits,
-        receivedUnits
+        producedArrivals,
+        distributionArrivals
       );
       console.log(`[VALIDATION] ${balanceValidation.message}`);
       if (!balanceValidation.passed) {
         console.error(`[VALIDATION] Inventory balance details:`, JSON.stringify(balanceValidation.details, null, 2));
+        console.error(`[VALIDATION] Debug: Sold=${soldUnits}, ProducedArrivals(from TDP ${previousTDP})=${producedArrivals}, DistArrivals(from TDP ${previousTDP})=${distributionArrivals}`);
+        console.error(`[VALIDATION] Debug: CurrentProduction(creates for TDP ${tdp + 1})=${currentProduced}, CurrentDist(creates for TDP ${tdp + 1})=${currentDistributed}`);
       }
+      
+      // VALIDATION 4: Production-Distribution Balance (informational tracking)
+      const prodDistValidation = validateProductionDistributionBalance(
+        productionResults,
+        distributionResults,
+        tdp,
+        team.id
+      );
+      console.log(`[VALIDATION] ${prodDistValidation.message}`);
       
       // VALIDATION 2: Period Continuity (verify TDP N ending = TDP N+1 starting)
       if (tdp > 1) {
