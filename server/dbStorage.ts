@@ -847,22 +847,52 @@ export class DbStorage implements IStorage {
         }
       } else {
         // Nutrition factory - produce nutrition products
+        // Nutrition products: N1, N2, N3
+        const n1 = nutritionProducts[0];
+        const n2 = nutritionProducts[1];
+        const n3 = nutritionProducts[2];
+        
+        // Ensure we have all 3 Nutrition products before creating lines
+        if (!n1 || !n2 || !n3) {
+          console.error('Missing Nutrition products for factory production lines');
+          return;
+        }
+        
+        // Line 1: Product 1 only
         productionLinesToCreate.push({
           gameId,
           factoryId: factory.id,
           name: "PL1",
           capacityPerTDP: isDeveloped ? 8000 : 9000,
-          productIds: nutritionProducts.slice(0, 2).map(p => p.id),
+          productIds: [n1.id],
         });
-        if (nutritionProducts.length > 2) {
-          productionLinesToCreate.push({
-            gameId,
-            factoryId: factory.id,
-            name: "PL2",
-            capacityPerTDP: isDeveloped ? 7500 : 8500,
-            productIds: [nutritionProducts[2]?.id, personalCareProducts[0]?.id].filter(Boolean),
-          });
-        }
+        
+        // Line 2: All 3 Nutrition Products
+        productionLinesToCreate.push({
+          gameId,
+          factoryId: factory.id,
+          name: "PL2",
+          capacityPerTDP: isDeveloped ? 7500 : 8500,
+          productIds: [n1.id, n2.id, n3.id],
+        });
+        
+        // Line 3: Product 2 and 3 only
+        productionLinesToCreate.push({
+          gameId,
+          factoryId: factory.id,
+          name: "PL3",
+          capacityPerTDP: isDeveloped ? 7500 : 8500,
+          productIds: [n2.id, n3.id],
+        });
+        
+        // Line 4: Product 2 and 3 only
+        productionLinesToCreate.push({
+          gameId,
+          factoryId: factory.id,
+          name: "PL4",
+          capacityPerTDP: isDeveloped ? 7500 : 8500,
+          productIds: [n2.id, n3.id],
+        });
       }
     });
 
