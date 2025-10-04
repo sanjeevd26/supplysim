@@ -97,23 +97,23 @@ const DEPOT_SUFFIXES = [
 ];
 
 const PERSONAL_CARE_PREFIXES = [
-  'Vita', 'Pure', 'Fresh', 'Soft', 'Silk', 'Velvet', 'Aura', 'Glow',
-  'Radiant', 'Essence', 'Bliss', 'Luxe', 'Elite', 'Premium', 'Natural', 'Organic'
+  'Pure', 'Fresh', 'Soft', 'Silk', 'Velvet', 'Aura', 'Glow',
+  'Radiant', 'Essence', 'Bliss', 'Luxe', 'Gentle', 'Smooth', 'Natural', 'Organic', 'Calm'
 ];
 
 const PERSONAL_CARE_SUFFIXES = [
-  'Care', 'Plus', 'Pro', 'Max', 'Prime', 'Essence', 'Glow', 'Shine',
-  'Fresh', 'Pure', 'Soft', 'Clean', 'Shield', 'Guard', 'Protect', 'Renew'
+  'Care', 'Touch', 'Dew', 'Mist', 'Bloom', 'Shine', 'Wave',
+  'Breeze', 'Clean', 'Shield', 'Guard', 'Protect', 'Renew', 'Sense', 'Grace', 'Zen'
 ];
 
 const NUTRITION_PREFIXES = [
-  'Vita', 'Nutri', 'Energy', 'Power', 'Super', 'Ultra', 'Mega', 'Pro',
-  'Peak', 'Prime', 'Core', 'Elite', 'Active', 'Boost', 'Plus', 'Max'
+  'Vita', 'Nutri', 'Energy', 'Power', 'Super', 'Ultra', 'Mega', 'Turbo',
+  'Peak', 'Core', 'Apex', 'Active', 'Dynamic', 'Strong', 'Force', 'Vital'
 ];
 
 const NUTRITION_SUFFIXES = [
-  'Fuel', 'Boost', 'Plus', 'Max', 'Pro', 'Power', 'Energy', 'Vita',
-  'Nutrition', 'Health', 'Strong', 'Fit', 'Active', 'Peak', 'Prime', 'Core'
+  'Fuel', 'Boost', 'Plus', 'Max', 'Pro', 'Charge', 'Surge',
+  'Nutrition', 'Health', 'Strength', 'Fit', 'Performance', 'Build', 'Edge', 'Zone', 'Drive'
 ];
 
 // Helper to pick unique items from array
@@ -190,6 +190,13 @@ function generateProductName(
   while ((!name || used.has(name)) && attempts < 100) {
     const prefix = prefixes[Math.floor(rng() * prefixes.length)];
     const suffix = suffixes[Math.floor(rng() * suffixes.length)];
+    
+    // Prevent identical prefix and suffix (e.g., avoid "PowerPower")
+    if (prefix === suffix) {
+      attempts++;
+      continue;
+    }
+    
     name = prefix + suffix;
     attempts++;
   }
