@@ -22,26 +22,36 @@ function mulberry32(seed: number) {
   };
 }
 
-// Name vocabulary banks
-const REGION_PREFIXES = [
-  'Nova', 'Terra', 'Aqua', 'Aero', 'Metro', 'Centra', 'Neo', 'Alto', 'Magna',
-  'Prima', 'Vera', 'Luma', 'Stella', 'Luna', 'Sol', 'Vista', 'Sierra', 'Costa'
+// Name vocabulary banks - European (Developed Market)
+const EUROPEAN_REGION_NAMES = [
+  'Bavaria', 'Tuscany', 'Catalonia', 'Provence', 'Lombardy', 'Andalusia',
+  'Brittany', 'Saxony', 'Flanders', 'Burgundy', 'Valencia', 'Galicia'
 ];
 
-const REGION_SUFFIXES = [
-  'land', 'ria', 'sia', 'nia', 'polis', 'haven', 'shore', 'bay', 'valley',
-  'plains', 'ridge', 'peak', 'coast', 'vista', 'dale', 'field', 'mont'
+const EUROPEAN_CITY_NAMES = [
+  'Munich', 'Milan', 'Barcelona', 'Lyon', 'Hamburg', 'Marseille',
+  'Frankfurt', 'Turin', 'Seville', 'Brussels', 'Amsterdam', 'Zurich',
+  'Vienna', 'Copenhagen', 'Stockholm', 'Oslo', 'Geneva', 'Dresden',
+  'Prague', 'Budapest', 'Warsaw', 'Lisbon', 'Madrid', 'Rome',
+  'Athens', 'Dublin', 'Helsinki', 'Cologne', 'Stuttgart', 'Antwerp',
+  'Porto', 'Valencia', 'Bilbao', 'Strasbourg', 'Toulouse', 'Nice',
+  'Bologna', 'Florence', 'Naples', 'Krakow', 'Gothenburg', 'Bergen'
 ];
 
-const CITY_PREFIXES = [
-  'River', 'Lake', 'Ocean', 'Mountain', 'Forest', 'Garden', 'Pearl', 'Coral',
-  'Crystal', 'Silver', 'Golden', 'Emerald', 'Sapphire', 'Ruby', 'Diamond', 'Amber',
-  'Spring', 'Summer', 'Autumn', 'Winter', 'Sun', 'Moon', 'Star', 'Dawn', 'Dusk'
+// Name vocabulary banks - Indian (Emerging Market)
+const INDIAN_REGION_NAMES = [
+  'Maharashtra', 'Karnataka', 'Tamil Nadu', 'Gujarat', 'Rajasthan', 'Punjab',
+  'Kerala', 'Telangana', 'Haryana', 'Uttar Pradesh', 'Madhya Pradesh', 'Bengal'
 ];
 
-const CITY_SUFFIXES = [
-  'ton', 'ville', 'city', 'port', 'ford', 'burg', 'dale', 'field', 'wood',
-  'brook', 'haven', 'crest', 'view', 'shore', 'side', 'hill', 'ridge', 'vale'
+const INDIAN_CITY_NAMES = [
+  'Mumbai', 'Bangalore', 'Chennai', 'Hyderabad', 'Pune', 'Ahmedabad',
+  'Jaipur', 'Kolkata', 'Chandigarh', 'Lucknow', 'Indore', 'Kochi',
+  'Coimbatore', 'Nagpur', 'Surat', 'Vadodara', 'Bhopal', 'Mysore',
+  'Visakhapatnam', 'Kanpur', 'Thane', 'Aurangabad', 'Nashik', 'Rajkot',
+  'Madurai', 'Vijayawada', 'Varanasi', 'Agra', 'Jodhpur', 'Udaipur',
+  'Mangalore', 'Ludhiana', 'Amritsar', 'Guwahati', 'Patna', 'Ranchi',
+  'Thiruvananthapuram', 'Calicut', 'Trichy', 'Salem', 'Dehradun', 'Gurgaon'
 ];
 
 const FACTORY_PREFIXES = [
@@ -108,28 +118,26 @@ function pickUnique<T>(
   return selected;
 }
 
-// Generate region name
-function generateRegionName(rng: () => number, used: Set<string>): string {
+// Generate region name based on market type
+function generateRegionName(rng: () => number, used: Set<string>, marketType: 'developed' | 'emerging'): string {
+  const names = marketType === 'developed' ? EUROPEAN_REGION_NAMES : INDIAN_REGION_NAMES;
   let name = '';
   let attempts = 0;
   while ((!name || used.has(name)) && attempts < 100) {
-    const prefix = REGION_PREFIXES[Math.floor(rng() * REGION_PREFIXES.length)];
-    const suffix = REGION_SUFFIXES[Math.floor(rng() * REGION_SUFFIXES.length)];
-    name = prefix + suffix;
+    name = names[Math.floor(rng() * names.length)];
     attempts++;
   }
   used.add(name);
   return name;
 }
 
-// Generate city name
-function generateCityName(rng: () => number, used: Set<string>): string {
+// Generate city name based on market type
+function generateCityName(rng: () => number, used: Set<string>, marketType: 'developed' | 'emerging'): string {
+  const names = marketType === 'developed' ? EUROPEAN_CITY_NAMES : INDIAN_CITY_NAMES;
   let name = '';
   let attempts = 0;
   while ((!name || used.has(name)) && attempts < 100) {
-    const prefix = CITY_PREFIXES[Math.floor(rng() * CITY_PREFIXES.length)];
-    const suffix = CITY_SUFFIXES[Math.floor(rng() * CITY_SUFFIXES.length)];
-    name = prefix + suffix;
+    name = names[Math.floor(rng() * names.length)];
     attempts++;
   }
   used.add(name);
@@ -140,10 +148,11 @@ function generateCityName(rng: () => number, used: Set<string>): string {
 function generateLocationName(
   rng: () => number,
   type: 'factory' | 'hub' | 'depot',
-  used: Set<string>
+  used: Set<string>,
+  marketType: 'developed' | 'emerging'
 ): string {
   // All locations use city/town names regardless of type
-  return generateCityName(rng, used);
+  return generateCityName(rng, used, marketType);
 }
 
 // Generate product name by category
@@ -201,13 +210,13 @@ export function generateNamesForGame(gameId: string): GeneratedNames {
   // Generate 2 regions
   const regions = [
     {
-      name: generateRegionName(rng, usedNames),
-      capital: generateCityName(rng, usedNames),
+      name: generateRegionName(rng, usedNames, 'developed'),
+      capital: generateCityName(rng, usedNames, 'developed'),
       marketType: 'developed' as const
     },
     {
-      name: generateRegionName(rng, usedNames),
-      capital: generateCityName(rng, usedNames),
+      name: generateRegionName(rng, usedNames, 'emerging'),
+      capital: generateCityName(rng, usedNames, 'emerging'),
       marketType: 'emerging' as const
     }
   ];
@@ -215,31 +224,31 @@ export function generateNamesForGame(gameId: string): GeneratedNames {
   // Generate 6 factories (3 Personal Care, 3 Nutrition)
   // Distribute across regions matching network diagram
   const factories = [
-    // Region 0 (Novaria): 2 Personal Care, 1 Nutrition
-    { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 0, productsCategory: 'Personal Care' as const },
-    { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 0, productsCategory: 'Personal Care' as const },
-    { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 0, productsCategory: 'Nutrition' as const },
-    // Region 1 (Lalaland): 2 Personal Care, 1 Nutrition
-    { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 1, productsCategory: 'Personal Care' as const },
-    { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 1, productsCategory: 'Personal Care' as const },
-    { name: generateLocationName(rng, 'factory', usedNames), regionIndex: 1, productsCategory: 'Nutrition' as const }
+    // Region 0 (Developed): 2 Personal Care, 1 Nutrition
+    { name: generateLocationName(rng, 'factory', usedNames, 'developed'), regionIndex: 0, productsCategory: 'Personal Care' as const },
+    { name: generateLocationName(rng, 'factory', usedNames, 'developed'), regionIndex: 0, productsCategory: 'Personal Care' as const },
+    { name: generateLocationName(rng, 'factory', usedNames, 'developed'), regionIndex: 0, productsCategory: 'Nutrition' as const },
+    // Region 1 (Emerging): 2 Personal Care, 1 Nutrition
+    { name: generateLocationName(rng, 'factory', usedNames, 'emerging'), regionIndex: 1, productsCategory: 'Personal Care' as const },
+    { name: generateLocationName(rng, 'factory', usedNames, 'emerging'), regionIndex: 1, productsCategory: 'Personal Care' as const },
+    { name: generateLocationName(rng, 'factory', usedNames, 'emerging'), regionIndex: 1, productsCategory: 'Nutrition' as const }
   ];
   
-  // Generate 3 hubs: 1 in Novaria (shared), 2 in Lalaland (shared)
+  // Generate 3 hubs: 1 in Developed (shared), 2 in Emerging (shared)
   const hubs = [
-    { name: generateLocationName(rng, 'hub', usedNames), regionIndex: 0 },
-    { name: generateLocationName(rng, 'hub', usedNames), regionIndex: 1 },
-    { name: generateLocationName(rng, 'hub', usedNames), regionIndex: 1 }
+    { name: generateLocationName(rng, 'hub', usedNames, 'developed'), regionIndex: 0 },
+    { name: generateLocationName(rng, 'hub', usedNames, 'emerging'), regionIndex: 1 },
+    { name: generateLocationName(rng, 'hub', usedNames, 'emerging'), regionIndex: 1 }
   ];
   
   // Generate 6 depots (3 per region)
   const depots = [
-    { name: generateLocationName(rng, 'depot', usedNames), regionIndex: 0 },
-    { name: generateLocationName(rng, 'depot', usedNames), regionIndex: 0 },
-    { name: generateLocationName(rng, 'depot', usedNames), regionIndex: 0 },
-    { name: generateLocationName(rng, 'depot', usedNames), regionIndex: 1 },
-    { name: generateLocationName(rng, 'depot', usedNames), regionIndex: 1 },
-    { name: generateLocationName(rng, 'depot', usedNames), regionIndex: 1 }
+    { name: generateLocationName(rng, 'depot', usedNames, 'developed'), regionIndex: 0 },
+    { name: generateLocationName(rng, 'depot', usedNames, 'developed'), regionIndex: 0 },
+    { name: generateLocationName(rng, 'depot', usedNames, 'developed'), regionIndex: 0 },
+    { name: generateLocationName(rng, 'depot', usedNames, 'emerging'), regionIndex: 1 },
+    { name: generateLocationName(rng, 'depot', usedNames, 'emerging'), regionIndex: 1 },
+    { name: generateLocationName(rng, 'depot', usedNames, 'emerging'), regionIndex: 1 }
   ];
   
   // Generate 6 products (3 Personal Care, 3 Nutrition)
