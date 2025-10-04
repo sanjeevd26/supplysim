@@ -9,18 +9,35 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, LogOut, UserPlus } from "lucide-react";
+import { Loader2, LogOut, UserPlus, Pencil, Trash2 } from "lucide-react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocation } from "wouter";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
-type CreateUserFormData = Pick<InsertUser, "username" | "email" | "password" | "role">;
+type UserWithParticipation = Omit<User, 'password'> & { 
+  gameName?: string; 
+  teamName?: string;
+};
+
+type CreateUserFormData = Pick<InsertUser, "username" | "email" | "role"> & { password?: string };
 
 const createUserSchema = insertUserSchema.pick({
   username: true,
   email: true,
   password: true,
   role: true,
+}).extend({
+  password: insertUserSchema.shape.password.optional(),
 });
 
 export default function Users() {
@@ -28,9 +45,16 @@ export default function Users() {
   const { user, logoutMutation } = useAuth();
   const { toast } = useToast();
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserWithParticipation | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<UserWithParticipation | null>(null);
 
-  const { data: users = [], isLoading } = useQuery<Omit<User, 'password'>[]>({
+  const { data: users = [], isLoading } = useQuery<UserWithParticipation[]>({
     queryKey: ["/api/users"],
+  });
+
+  const { data: games = [] } = useQuery({
+    queryKey: ["/api/games"],
   });
 
   const createUserMutation = useMutation({
@@ -60,6 +84,63 @@ export default function Users() {
     },
   });
 
+  const updateUserMutation = useMutation({
+    mutationFn: async ({ id, ...userData }: CreateUserFormData & { id: string }) => {
+      const res = await apiRequest("PATCH", `/api/users/${id}`, userData);
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || "Failed to update user");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "Success",
+        description: "User updated successfully",
+      });
+      setEditingUser(null);
+      setShowCreateForm(false);
+      reset();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteUserMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/users/${id}`);
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || "Failed to delete user");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "Success",
+        description: "User deleted successfully",
+      });
+      setDeleteDialogOpen(false);
+      setUserToDelete(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+      setDeleteDialogOpen(false);
+      setUserToDelete(null);
+    },
+  });
+
   const {
     register,
     handleSubmit,
@@ -77,7 +158,49 @@ export default function Users() {
   });
 
   const onSubmit = async (data: CreateUserFormData) => {
-    await createUserMutation.mutateAsync(data);
+    if (editingUser) {
+      // Remove password if it's empty (keeping current password)
+      const updates = { ...data };
+      if (!updates.password) {
+        delete (updates as any).password;
+      }
+      await updateUserMutation.mutateAsync({ ...updates, id: editingUser.id });
+    } else {
+      await createUserMutation.mutateAsync(data);
+    }
+  };
+
+  const handleEdit = (u: UserWithParticipation) => {
+    setEditingUser(u);
+    reset({
+      username: u.username,
+      email: u.email || "",
+      password: "", // Don't pre-fill password
+      role: u.role,
+    });
+    setShowCreateForm(true);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingUser(null);
+    setShowCreateForm(false);
+    reset({
+      username: "",
+      email: "",
+      password: "",
+      role: "player",
+    });
+  };
+
+  const handleDeleteClick = (u: UserWithParticipation) => {
+    setUserToDelete(u);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (userToDelete) {
+      await deleteUserMutation.mutateAsync(userToDelete.id);
+    }
   };
 
   const handleLogout = async () => {
@@ -108,7 +231,14 @@ export default function Users() {
       <main className="container mx-auto px-4 py-8">
         <div className="mb-6">
           <Button
-            onClick={() => setShowCreateForm(!showCreateForm)}
+            onClick={() => {
+              if (showCreateForm && !editingUser) {
+                setShowCreateForm(false);
+              } else {
+                handleCancelEdit();
+                setShowCreateForm(!showCreateForm);
+              }
+            }}
             data-testid="button-toggle-create-user"
           >
             <UserPlus className="mr-2 h-4 w-4" />
@@ -119,8 +249,10 @@ export default function Users() {
         {showCreateForm && (
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle>Create New User</CardTitle>
-              <CardDescription>Add a new user to the system</CardDescription>
+              <CardTitle>{editingUser ? "Edit User" : "Create New User"}</CardTitle>
+              <CardDescription>
+                {editingUser ? "Update user information" : "Add a new user to the system"}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -132,7 +264,7 @@ export default function Users() {
                       placeholder="johndoe"
                       data-testid="input-new-username"
                       {...register("username")}
-                      disabled={createUserMutation.isPending}
+                      disabled={createUserMutation.isPending || updateUserMutation.isPending}
                     />
                     {errors.username && (
                       <p className="text-sm text-destructive">{errors.username.message}</p>
@@ -146,21 +278,23 @@ export default function Users() {
                       placeholder="john@example.com"
                       data-testid="input-new-email"
                       {...register("email")}
-                      disabled={createUserMutation.isPending}
+                      disabled={createUserMutation.isPending || updateUserMutation.isPending}
                     />
                     {errors.email && (
                       <p className="text-sm text-destructive">{errors.email.message}</p>
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="password">Password</Label>
+                    <Label htmlFor="password">
+                      Password {editingUser && <span className="text-muted-foreground">(leave blank to keep current)</span>}
+                    </Label>
                     <Input
                       id="password"
                       type="password"
-                      placeholder="Minimum 6 characters"
+                      placeholder={editingUser ? "Leave blank to keep current" : "Minimum 6 characters"}
                       data-testid="input-new-password"
                       {...register("password")}
-                      disabled={createUserMutation.isPending}
+                      disabled={createUserMutation.isPending || updateUserMutation.isPending}
                     />
                     {errors.password && (
                       <p className="text-sm text-destructive">{errors.password.message}</p>
@@ -175,7 +309,7 @@ export default function Users() {
                         <Select
                           value={field.value}
                           onValueChange={field.onChange}
-                          disabled={createUserMutation.isPending}
+                          disabled={createUserMutation.isPending || updateUserMutation.isPending}
                         >
                           <SelectTrigger data-testid="select-new-role">
                             <SelectValue placeholder="Select role" />
@@ -192,16 +326,32 @@ export default function Users() {
                     )}
                   </div>
                 </div>
-                <Button type="submit" disabled={createUserMutation.isPending} data-testid="button-submit-new-user">
-                  {createUserMutation.isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Creating...
-                    </>
-                  ) : (
-                    "Create User"
+                <div className="flex gap-2">
+                  <Button 
+                    type="submit" 
+                    disabled={createUserMutation.isPending || updateUserMutation.isPending} 
+                    data-testid="button-submit-new-user"
+                  >
+                    {(createUserMutation.isPending || updateUserMutation.isPending) ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        {editingUser ? "Updating..." : "Creating..."}
+                      </>
+                    ) : (
+                      editingUser ? "Update User" : "Create User"
+                    )}
+                  </Button>
+                  {editingUser && (
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      onClick={handleCancelEdit}
+                      data-testid="button-cancel-edit"
+                    >
+                      Cancel
+                    </Button>
                   )}
-                </Button>
+                </div>
               </form>
             </CardContent>
           </Card>
@@ -227,27 +377,58 @@ export default function Users() {
                       <th className="text-left py-3 px-4 font-medium">Username</th>
                       <th className="text-left py-3 px-4 font-medium">Email</th>
                       <th className="text-left py-3 px-4 font-medium">Role</th>
+                      <th className="text-left py-3 px-4 font-medium">Game</th>
+                      <th className="text-left py-3 px-4 font-medium">Team</th>
                       <th className="text-left py-3 px-4 font-medium">Created</th>
+                      <th className="text-left py-3 px-4 font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {users.map((u) => (
                       <tr key={u.id} className="border-b hover-elevate" data-testid={`row-user-${u.id}`}>
                         <td className="py-3 px-4">{u.username}</td>
-                        <td className="py-3 px-4">{u.email}</td>
+                        <td className="py-3 px-4">{u.email || '-'}</td>
                         <td className="py-3 px-4">
                           <span
                             className={
                               u.role === "admin"
                                 ? "inline-flex items-center rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary"
-                                : "inline-flex items-center rounded-md bg-secondary/10 px-2 py-1 text-xs font-medium text-secondary"
+                                : "inline-flex items-center rounded-md bg-secondary/10 px-2 py-1 text-xs font-medium text-secondary-foreground"
                             }
+                            data-testid={`badge-role-${u.id}`}
                           >
                             {u.role}
                           </span>
                         </td>
+                        <td className="py-3 px-4 text-sm" data-testid={`text-game-${u.id}`}>
+                          {u.gameName || '-'}
+                        </td>
+                        <td className="py-3 px-4 text-sm" data-testid={`text-team-${u.id}`}>
+                          {u.teamName || '-'}
+                        </td>
                         <td className="py-3 px-4 text-sm text-muted-foreground">
                           {new Date(u.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEdit(u)}
+                              data-testid={`button-edit-${u.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteClick(u)}
+                              disabled={u.id === user?.id}
+                              data-testid={`button-delete-${u.id}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -258,6 +439,27 @@ export default function Users() {
           </CardContent>
         </Card>
       </main>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the user "{userToDelete?.username}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              data-testid="button-confirm-delete"
+              className="bg-destructive text-destructive-foreground hover-elevate"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

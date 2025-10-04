@@ -36,6 +36,8 @@ export interface IStorage {
   getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
+  getUsersWithParticipation(): Promise<Array<Omit<User, 'password'> & { gameName?: string; teamName?: string }>>;
 
   // Games
   createGame(game: InsertGame): Promise<Game>;
@@ -220,6 +222,34 @@ export class MemStorage implements IStorage {
     const updated = { ...user, ...updates };
     this.users.set(id, updated);
     return updated;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const deleted = this.users.delete(id);
+    if (deleted) {
+      // Delete related participants
+      const participants = Array.from(this.participants.values()).filter(p => p.userId === id);
+      participants.forEach(p => this.participants.delete(p.id));
+    }
+    return deleted;
+  }
+
+  async getUsersWithParticipation(): Promise<Array<Omit<User, 'password'> & { gameName?: string; teamName?: string }>> {
+    const allUsers = Array.from(this.users.values());
+    return allUsers.map(user => {
+      const { password, ...userWithoutPassword } = user;
+      const participant = Array.from(this.participants.values()).find(p => p.userId === user.id);
+      if (participant) {
+        const team = this.teams.get(participant.teamId);
+        const game = team ? this.games.get(team.gameId) : undefined;
+        return {
+          ...userWithoutPassword,
+          gameName: game?.name,
+          teamName: team?.name,
+        };
+      }
+      return userWithoutPassword;
+    });
   }
 
   // Games

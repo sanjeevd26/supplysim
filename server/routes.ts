@@ -34,13 +34,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // User management APIs (Admin only)
   
-  // Get all users (Admin only)
+  // Get all users with participation info (Admin only)
   app.get('/api/users', requireAdmin, async (req, res) => {
     try {
-      const users = await storage.getAllUsers();
-      // Don't send passwords to client
-      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
-      res.json(usersWithoutPasswords);
+      const users = await storage.getUsersWithParticipation();
+      res.json(users);
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
@@ -78,6 +76,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Update a user (Admin only)
+  app.patch('/api/users/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+
+      // If password is being updated, hash it
+      if (updates.password) {
+        updates.password = await hashPassword(updates.password);
+      }
+
+      // Check if username or email already exists (if being changed)
+      if (updates.username) {
+        const existingUsername = await storage.getUserByUsername(updates.username);
+        if (existingUsername && existingUsername.id !== id) {
+          return res.status(400).json({ message: 'Username already exists' });
+        }
+      }
+
+      if (updates.email) {
+        const existingEmail = await storage.getUserByEmail(updates.email);
+        if (existingEmail && existingEmail.id !== id) {
+          return res.status(400).json({ message: 'Email already exists' });
+        }
+      }
+
+      const user = await storage.updateUser(id, updates);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Delete a user (Admin only)
+  app.delete('/api/users/:id', requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      // Prevent deleting yourself
+      if (req.user!.id === id) {
+        return res.status(400).json({ message: 'Cannot delete your own account' });
+      }
+
+      const deleted = await storage.deleteUser(id);
+      if (!deleted) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      res.json({ message: 'User deleted successfully' });
+    } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
   });

@@ -72,6 +72,35 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
+    const result = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async getUsersWithParticipation(): Promise<Array<Omit<User, 'password'> & { gameName?: string; teamName?: string }>> {
+    const result = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        email: users.email,
+        role: users.role,
+        createdAt: users.createdAt,
+        gameName: games.name,
+        teamName: teams.teamName,
+      })
+      .from(users)
+      .leftJoin(participants, eq(users.id, participants.userId))
+      .leftJoin(teams, eq(participants.teamId, teams.id))
+      .leftJoin(games, eq(teams.gameId, games.id));
+    
+    return result as Array<Omit<User, 'password'> & { gameName?: string; teamName?: string }>;
+  }
+
   async createGame(game: InsertGame): Promise<Game> {
     const result = await db.insert(games).values(game).returning();
     return result[0];
