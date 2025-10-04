@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { Info } from "lucide-react";
@@ -110,6 +111,41 @@ export default function NetworkDiagram({ locations, routes, products, production
     );
   };
 
+  const RouteDetailsContent = ({ routes: detailRoutes }: { routes: Route[] }) => (
+    <div className="space-y-3">
+      <h4 className="font-semibold text-sm">Transportation Routes</h4>
+      {detailRoutes.map((route, idx) => (
+        <div key={route.id} className={`space-y-2 ${idx > 0 ? 'pt-3 border-t' : ''}`}>
+          <div className="text-xs font-medium">
+            {getLocationName(route.fromLocationId)} → {getLocationName(route.toLocationId)}
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <span className="text-muted-foreground">Lead Time:</span>
+              <span className="ml-1 font-medium">{route.leadTimeTDPs} TDPs</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">30T Cost:</span>
+              <span className="ml-1 font-medium">${route.truck30Cost}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">60T Cost:</span>
+              <span className="ml-1 font-medium">${route.truck60Cost}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">30T Eff:</span>
+              <span className="ml-1 font-medium">{(route.truck30Efficiency * 100).toFixed(0)}%</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">60T Eff:</span>
+              <span className="ml-1 font-medium">{(route.truck60Efficiency * 100).toFixed(0)}%</span>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   const RouteArrow = ({ fromLocations, toLocations }: { fromLocations: Location[], toLocations: Location[] }) => {
     const connectionRoutes = getRoutesForConnection(fromLocations, toLocations);
     
@@ -125,67 +161,47 @@ export default function NetworkDiagram({ locations, routes, products, production
 
     const isHighlighted = connectionRoutes.some(r => isRouteHighlighted(r));
 
+    const arrowElement = (
+      <div 
+        className={`flex items-center cursor-pointer transition-all ${
+          isHighlighted ? 'scale-125' : 'hover:scale-110'
+        }`}
+        onMouseEnter={() => setHoveredRouteId(connectionRoutes[0]?.id || null)}
+        onMouseLeave={() => setHoveredRouteId(null)}
+        data-testid={`route-arrow-${fromLocations[0]?.id}-${toLocations[0]?.id}`}
+      >
+        <svg 
+          className={`w-6 h-6 ${isHighlighted ? 'text-primary' : 'text-foreground'}`} 
+          fill="none" 
+          stroke="currentColor" 
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={isHighlighted ? 3 : 2} d="M9 5l7 7-7 7" />
+        </svg>
+        {connectionRoutes.length > 1 && (
+          <Badge variant="secondary" className="ml-1 h-4 px-1 text-xs">
+            {connectionRoutes.length}
+          </Badge>
+        )}
+      </div>
+    );
+
     return (
-      <Popover>
-        <PopoverTrigger asChild>
-          <div 
-            className={`flex items-center cursor-pointer transition-all ${
-              isHighlighted ? 'scale-125' : 'hover:scale-110'
-            }`}
-            onMouseEnter={() => setHoveredRouteId(connectionRoutes[0]?.id || null)}
-            onMouseLeave={() => setHoveredRouteId(null)}
-            data-testid={`route-arrow-${fromLocations[0]?.id}-${toLocations[0]?.id}`}
-          >
-            <svg 
-              className={`w-6 h-6 ${isHighlighted ? 'text-primary' : 'text-foreground'}`} 
-              fill="none" 
-              stroke="currentColor" 
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={isHighlighted ? 3 : 2} d="M9 5l7 7-7 7" />
-            </svg>
-            {connectionRoutes.length > 1 && (
-              <Badge variant="secondary" className="ml-1 h-4 px-1 text-xs">
-                {connectionRoutes.length}
-              </Badge>
-            )}
-          </div>
-        </PopoverTrigger>
-        <PopoverContent className="w-80" data-testid={`route-details-${connectionRoutes[0]?.id}`}>
-          <div className="space-y-3">
-            <h4 className="font-semibold text-sm">Transportation Routes</h4>
-            {connectionRoutes.map((route, idx) => (
-              <div key={route.id} className={`space-y-2 ${idx > 0 ? 'pt-3 border-t' : ''}`}>
-                <div className="text-xs font-medium">
-                  {getLocationName(route.fromLocationId)} → {getLocationName(route.toLocationId)}
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-muted-foreground">Lead Time:</span>
-                    <span className="ml-1 font-medium">{route.leadTimeTDPs} TDPs</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">30T Cost:</span>
-                    <span className="ml-1 font-medium">${route.truck30Cost}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">60T Cost:</span>
-                    <span className="ml-1 font-medium">${route.truck60Cost}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">30T Eff:</span>
-                    <span className="ml-1 font-medium">{(route.truck30Efficiency * 100).toFixed(0)}%</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">60T Eff:</span>
-                    <span className="ml-1 font-medium">{(route.truck60Efficiency * 100).toFixed(0)}%</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </PopoverContent>
-      </Popover>
+      <HoverCard openDelay={200} closeDelay={100}>
+        <Popover>
+          <HoverCardTrigger asChild>
+            <PopoverTrigger asChild>
+              {arrowElement}
+            </PopoverTrigger>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80" data-testid={`route-hover-${connectionRoutes[0]?.id}`}>
+            <RouteDetailsContent routes={connectionRoutes} />
+          </HoverCardContent>
+          <PopoverContent className="w-80" data-testid={`route-details-${connectionRoutes[0]?.id}`}>
+            <RouteDetailsContent routes={connectionRoutes} />
+          </PopoverContent>
+        </Popover>
+      </HoverCard>
     );
   };
 
