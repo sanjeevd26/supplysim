@@ -541,3 +541,51 @@ export const insertSalesHistorySchema = createInsertSchema(salesHistory).omit({
 
 export type InsertSalesHistory = z.infer<typeof insertSalesHistorySchema>;
 export type SalesHistory = typeof salesHistory.$inferSelect;
+
+// Truck Bookings (Capacity reservation decisions)
+export const truckBookings = pgTable("truck_bookings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  tdp: integer("tdp").notNull(), // 1, 2, or 3
+  fromLocationId: varchar("from_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  toLocationId: varchar("to_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  truckType: text("truck_type").notNull(), // '30' or '60' pallet
+  numberOfTrucks: integer("number_of_trucks").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const truckTypeEnum = z.enum(['30', '60']);
+
+export const insertTruckBookingSchema = createInsertSchema(truckBookings).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+  truckType: truckTypeEnum,
+  numberOfTrucks: z.number().min(0, "Number of trucks cannot be negative"),
+});
+
+export type InsertTruckBooking = z.infer<typeof insertTruckBookingSchema>;
+export type TruckBooking = typeof truckBookings.$inferSelect;
+
+// Round Submissions (Tracks batch submission status)
+export const roundSubmissions = pgTable("round_submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  submitted: boolean("submitted").notNull().default(false),
+  submittedAt: timestamp("submitted_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertRoundSubmissionSchema = createInsertSchema(roundSubmissions).omit({
+  id: true,
+  createdAt: true,
+  submittedAt: true,
+});
+
+export type InsertRoundSubmission = z.infer<typeof insertRoundSubmissionSchema>;
+export type RoundSubmission = typeof roundSubmissions.$inferSelect;
