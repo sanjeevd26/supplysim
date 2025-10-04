@@ -246,6 +246,10 @@ export default function Lobby() {
                           <p className="text-sm text-muted-foreground">
                             {game.humanTeams}/{game.totalTeams} players • Round {game.currentRound}/{game.totalRounds}
                           </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Created: {new Date(game.createdAt).toLocaleString()} • 
+                            Last Modified: {new Date(game.updatedAt).toLocaleString()}
+                          </p>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`text-xs px-2 py-1 rounded ${

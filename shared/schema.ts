@@ -44,6 +44,7 @@ export const games = pgTable("games", {
   status: text("status").notNull().default('waiting'), // waiting, in-progress, completed
   configurationStatus: text("configuration_status").notNull().default('draft'), // draft, configured, finalized
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
 export const gameStatusEnum = z.enum(['waiting', 'in-progress', 'completed']);
@@ -52,6 +53,7 @@ export const configurationStatusEnum = z.enum(['draft', 'configured', 'finalized
 export const insertGameSchema = createInsertSchema(games).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 }).extend({
   status: gameStatusEnum.optional(),
   roundDurationMinutes: z.number().min(120, "Minimum round duration is 2 hours").max(10080, "Maximum round duration is 7 days").optional(),
