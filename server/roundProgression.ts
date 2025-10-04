@@ -1,6 +1,6 @@
 import { storage } from "./storage";
 import { simulateRound, createRoundResult } from "./simulation";
-import { broadcastToGame } from "./ws";
+import { broadcastToGame, sendNotification } from "./ws";
 import { generateAIDecisionsWithGemini } from "./aiEngine";
 import { generateCompetitiveMarketDemands, allocateCompetitiveDemand } from "./competitiveDemandEngine";
 import type { Team, Forecast, Pricing, Distribution, RoundResult } from "@shared/schema";
@@ -119,6 +119,14 @@ export async function advanceRound(gameId: string): Promise<void> {
     round: currentRound,
   });
 
+  sendNotification(
+    gameId,
+    'results_ready',
+    `Round ${currentRound} Results Available`,
+    `The results for round ${currentRound} are now ready to view.`,
+    `/game/${gameId}/results/${currentRound}`
+  );
+
   // Check if game is complete
   if (currentRound >= game.totalRounds) {
     const updatedGame = await storage.updateGame(gameId, { status: 'completed' });
@@ -128,6 +136,14 @@ export async function advanceRound(gameId: string): Promise<void> {
         gameId,
         game: updatedGame,
       });
+      
+      sendNotification(
+        gameId,
+        'round_ended',
+        'Game Completed',
+        `The game has ended after ${game.totalRounds} rounds. Check the final results!`,
+        `/game/${gameId}/results/${currentRound}`
+      );
     }
   } else {
     // Advance to next round
@@ -139,6 +155,14 @@ export async function advanceRound(gameId: string): Promise<void> {
         gameId,
         game: updatedGame,
       });
+      
+      sendNotification(
+        gameId,
+        'round_started',
+        `Round ${nextRound} Has Started`,
+        `Make your strategic decisions for round ${nextRound}.`,
+        `/game/${gameId}`
+      );
     }
   }
 }

@@ -11,6 +11,8 @@ import Lobby from "@/pages/Lobby";
 import Game from "@/pages/Game";
 import GameSetupWizard from "@/pages/GameSetupWizard";
 import RoundResults from "@/pages/RoundResults";
+import TeamComparison from "@/pages/TeamComparison";
+import Analytics from "@/pages/Analytics";
 import NotFound from "@/pages/not-found";
 import Users from "@/pages/Users";
 
@@ -22,6 +24,8 @@ function Router() {
       <ProtectedRoute path="/lobby" component={Lobby} />
       <ProtectedRoute path="/game/:gameId" component={Game} />
       <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
+      <ProtectedRoute path="/game/:gameId/comparison" component={TeamComparison} />
+      <ProtectedRoute path="/game/:gameId/analytics" component={Analytics} />
       <ProtectedRoute path="/game-setup" component={GameSetupWizard} requireAdmin={true} />
       <ProtectedRoute path="/users" component={Users} requireAdmin={true} />
       <Route component={NotFound} />

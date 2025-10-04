@@ -8,6 +8,7 @@ import { ArrowLeft, UserCog, LogOut, Pencil, Trash2 } from "lucide-react";
 import type { Game } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { NotificationCenter } from "@/components/NotificationCenter";
 
 export default function Lobby() {
   const [, setLocation] = useLocation();
@@ -95,6 +96,7 @@ export default function Lobby() {
                 Users
               </Button>
             )}
+            <NotificationCenter />
             <Button 
               variant="ghost"
               size="icon"

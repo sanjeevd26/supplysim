@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { NotificationCenter } from "@/components/NotificationCenter";
 import type { Game, Region, Category, Product, Location, ProductionLine, Route, SalesHistory } from "@shared/schema";
 
 // Import step components
@@ -164,8 +165,11 @@ export default function GameSetupWizard() {
                 <p className="text-sm text-muted-foreground">Configure your supply chain simulation</p>
               </div>
             </div>
-            <div className="text-sm text-muted-foreground">
-              Step {currentStep} of {STEPS.length}
+            <div className="flex items-center gap-2">
+              <NotificationCenter />
+              <div className="text-sm text-muted-foreground">
+                Step {currentStep} of {STEPS.length}
+              </div>
             </div>
           </div>
           

@@ -13,6 +13,7 @@ import { Loader2, LogOut, UserPlus, Pencil, Trash2 } from "lucide-react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocation } from "wouter";
+import { NotificationCenter } from "@/components/NotificationCenter";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -220,6 +221,7 @@ export default function Users() {
             <Button variant="outline" onClick={() => setLocation("/lobby")} data-testid="button-back-to-lobby">
               Back to Lobby
             </Button>
+            <NotificationCenter />
             <Button variant="outline" onClick={handleLogout} data-testid="button-logout">
               <LogOut className="mr-2 h-4 w-4" />
               Logout

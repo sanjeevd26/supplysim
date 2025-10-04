@@ -2,6 +2,7 @@ import { useLocation } from "wouter";
 import { UserCog, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { NotificationCenter } from "@/components/NotificationCenter";
 
 export default function Landing() {
   const [, setLocation] = useLocation();
@@ -38,6 +39,7 @@ export default function Landing() {
             >
               Enter Lobby
             </Button>
+            <NotificationCenter />
             <Button 
               variant="ghost"
               size="icon"

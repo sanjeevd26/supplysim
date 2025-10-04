@@ -25,7 +25,7 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 import { advanceRoundTDPbyTDP } from "./roundProgressionTDP";
-import { broadcastToGame, gameConnections, type WSMessage } from "./ws";
+import { broadcastToGame, gameConnections, sendNotification, type WSMessage } from "./ws";
 import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
 import { randomBytes } from 'crypto';
 
@@ -536,6 +536,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         game: game,
       });
 
+      // Send notification to all team members
+      sendNotification(
+        req.params.gameId,
+        'team_joined',
+        'New Team Member',
+        `${validated.playerName} has joined ${team.teamName}`,
+        `/game/${req.params.gameId}`
+      );
+
       res.json(participant);
     } catch (error: any) {
       if (error instanceof z.ZodError) {
@@ -647,12 +656,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Unable to join game - all teams are full' });
       }
 
+      // Get team info for notification
+      const joinedTeam = await storage.getTeam(participant.teamId);
+
       // Broadcast game update
       broadcastToGame(gameId, {
         type: 'game_updated',
         gameId,
         game,
       });
+
+      // Send notification to all participants
+      if (joinedTeam) {
+        sendNotification(
+          gameId,
+          'team_joined',
+          'New Team Member',
+          `${playerName} has joined ${joinedTeam.teamName}`,
+          `/game/${gameId}`
+        );
+      }
 
       res.json(participant);
     } catch (error: any) {
@@ -1035,6 +1058,248 @@ export async function registerRoutes(app: Express): Promise<Server> {
         marketData,
         teamResults: teamResultsWithNames,
       });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get team comparison data for a specific round
+  app.get('/api/games/:gameId/comparison', requireAuth, async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      
+      // Enrich results with team names and calculate rankings
+      const teamResultsWithNames = results.map(result => {
+        const team = teams.find(t => t.id === result.teamId);
+        return {
+          ...result,
+          teamName: team?.teamName || 'Unknown',
+          isAI: team?.isAI || false,
+        };
+      });
+
+      // Sort by zScore to determine rankings
+      const sortedByScore = [...teamResultsWithNames].sort((a, b) => b.zScore - a.zScore);
+      const rankings = sortedByScore.map((team, index) => ({
+        teamId: team.teamId,
+        rank: index + 1,
+      }));
+
+      res.json({
+        round,
+        totalRounds: game.totalRounds,
+        teams: teamResultsWithNames,
+        rankings,
+      });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Get analytics data for dashboard
+  app.get('/api/games/:gameId/analytics', requireAuth, async (req, res) => {
+    try {
+      const { gameId } = req.params;
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+
+      const game = await storage.getGame(gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const teams = await storage.getTeamsByGame(gameId);
+      
+      // Get all round results up to the current round or specified round
+      const maxRound = round || game.currentRound;
+      
+      // Fetch all round results for this game
+      const allResults: any[] = [];
+      for (let r = 1; r <= maxRound; r++) {
+        const roundResults = await storage.getRoundResultsByGameAndRound(gameId, r);
+        allResults.push(...roundResults);
+      }
+      
+      const filteredResults = allResults;
+
+      // Group results by team for trend analysis
+      const teamTrends = teams.map(team => {
+        const teamResults = filteredResults
+          .filter((r: any) => r.teamId === team.id)
+          .sort((a: any, b: any) => a.round - b.round);
+
+        return {
+          teamId: team.id,
+          teamName: team.teamName,
+          isAI: team.isAI,
+          rounds: teamResults.map((r: any) => ({
+            round: r.round,
+            revenue: r.revenue,
+            serviceLevel: r.serviceLevel,
+            inventoryCost: r.inventoryCost,
+            distributionCost: r.distributionCost,
+            grossProfit: r.grossProfit,
+            grossMargin: r.grossMargin,
+            forecastAccuracy: r.forecastAccuracy,
+            cogs: r.cogs,
+            daysOnHand: r.daysOnHand,
+            marketShare: r.marketShare,
+            capacityUtilization: r.capacityUtilization,
+            costToServe: r.costToServe,
+            priceRealization: r.priceRealization,
+            spotReliance: r.spotReliance,
+            score: r.score,
+            zScore: r.zScore,
+          })),
+        };
+      });
+
+      // Calculate cumulative scores over time
+      const cumulativeData = teams.map(team => {
+        const teamResults = filteredResults
+          .filter((r: any) => r.teamId === team.id)
+          .sort((a: any, b: any) => a.round - b.round);
+
+        let cumulative = 0;
+        return {
+          teamId: team.id,
+          teamName: team.teamName,
+          isAI: team.isAI,
+          data: teamResults.map((r: any) => {
+            cumulative += r.score;
+            return {
+              round: r.round,
+              cumulativeScore: cumulative,
+            };
+          }),
+        };
+      });
+
+      // Calculate latest round metrics for comparison
+      const latestRoundResults = filteredResults.filter((r: any) => r.round === maxRound);
+      const teamComparison = latestRoundResults.map((r: any) => {
+        const team = teams.find(t => t.id === r.teamId);
+        return {
+          teamId: r.teamId,
+          teamName: team?.teamName || 'Unknown',
+          isAI: team?.isAI || false,
+          revenue: r.revenue,
+          serviceLevel: r.serviceLevel,
+          grossMargin: r.grossMargin,
+          forecastAccuracy: r.forecastAccuracy,
+          marketShare: r.marketShare,
+          score: r.score,
+        };
+      }).sort((a, b) => b.score - a.score);
+
+      // Calculate trends (comparing last round to previous round)
+      const trends = teams.map(team => {
+        const teamResults = filteredResults
+          .filter((r: any) => r.teamId === team.id)
+          .sort((a: any, b: any) => a.round - b.round);
+
+        if (teamResults.length < 2) {
+          return {
+            teamId: team.id,
+            teamName: team.teamName,
+            revenueTrend: 0,
+            serviceLevelTrend: 0,
+            grossMarginTrend: 0,
+            scoreTrend: 0,
+          };
+        }
+
+        const latest = teamResults[teamResults.length - 1];
+        const previous = teamResults[teamResults.length - 2];
+
+        return {
+          teamId: team.id,
+          teamName: team.teamName,
+          revenueTrend: previous.revenue ? ((latest.revenue - previous.revenue) / previous.revenue) * 100 : 0,
+          serviceLevelTrend: previous.serviceLevel ? ((latest.serviceLevel - previous.serviceLevel) / previous.serviceLevel) * 100 : 0,
+          grossMarginTrend: previous.grossMargin ? ((latest.grossMargin - previous.grossMargin) / previous.grossMargin) * 100 : 0,
+          scoreTrend: previous.score ? ((latest.score - previous.score) / previous.score) * 100 : 0,
+        };
+      });
+
+      // Identify best performers
+      const bestRevenue = teamComparison.reduce((best: any, current: any) => 
+        current.revenue > best.revenue ? current : best, teamComparison[0]);
+      const bestServiceLevel = teamComparison.reduce((best: any, current: any) => 
+        current.serviceLevel > best.serviceLevel ? current : best, teamComparison[0]);
+      const bestMargin = teamComparison.reduce((best: any, current: any) => 
+        current.grossMargin > best.grossMargin ? current : best, teamComparison[0]);
+
+      res.json({
+        round: maxRound,
+        totalRounds: game.totalRounds,
+        teamTrends,
+        cumulativeData,
+        teamComparison,
+        trends,
+        insights: {
+          bestRevenue: bestRevenue ? {
+            teamName: bestRevenue.teamName,
+            value: bestRevenue.revenue,
+          } : null,
+          bestServiceLevel: bestServiceLevel ? {
+            teamName: bestServiceLevel.teamName,
+            value: bestServiceLevel.serviceLevel,
+          } : null,
+          bestMargin: bestMargin ? {
+            teamName: bestMargin.teamName,
+            value: bestMargin.grossMargin,
+          } : null,
+        },
+      });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Export round results as CSV
+  app.get('/api/games/:gameId/export/csv', requireAuth, async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const { exportGameResultsToCSV } = await import('./exportUtils');
+      const csvData = await exportGameResultsToCSV(req.params.gameId, round);
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="round-${round}-results.csv"`);
+      res.send(csvData);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Export round results as Excel
+  app.get('/api/games/:gameId/export/excel', requireAuth, async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const { exportGameResultsToExcel } = await import('./exportUtils');
+      const excelBuffer = await exportGameResultsToExcel(req.params.gameId, round);
+
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="round-${round}-results.xlsx"`);
+      res.send(excelBuffer);
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }

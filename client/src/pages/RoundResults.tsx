@@ -1,16 +1,23 @@
-import { useParams } from "wouter";
+import { useState } from "react";
+import { useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, BarChart3, Building2 } from "lucide-react";
+import { ArrowLeft, BarChart3, Building2, Download, TrendingUp } from "lucide-react";
 import { MarketView } from "@/components/MarketView";
 import { CompanyView } from "@/components/CompanyView";
+import { NotificationCenter } from "@/components/NotificationCenter";
+import { useToast } from "@/hooks/use-toast";
 import type { Game, Team, User } from "@shared/schema";
 
 export default function RoundResults() {
   const params = useParams();
+  const [, navigate] = useLocation();
   const gameId = params.gameId;
   const round = params.round ? parseInt(params.round) : 1;
+  const [isExportingCSV, setIsExportingCSV] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const { toast } = useToast();
 
   const { data: user } = useQuery<User>({
     queryKey: ['/api/user'],
@@ -53,6 +60,78 @@ export default function RoundResults() {
   const myTeam = teams?.find(t => t.id === myTeamId);
   const myTeamResult = analytics?.teamResults?.find((r: any) => r.teamId === myTeamId);
 
+  const handleExportCSV = async () => {
+    setIsExportingCSV(true);
+    try {
+      const response = await fetch(`/api/games/${gameId}/export/csv?round=${round}`, {
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to export CSV');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `round-${round}-results.csv`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      toast({
+        title: 'Export successful',
+        description: 'CSV file has been downloaded',
+      });
+    } catch (error) {
+      toast({
+        title: 'Export failed',
+        description: 'Failed to download CSV file',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsExportingCSV(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    setIsExportingExcel(true);
+    try {
+      const response = await fetch(`/api/games/${gameId}/export/excel?round=${round}`, {
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to export Excel');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `round-${round}-results.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      toast({
+        title: 'Export successful',
+        description: 'Excel file has been downloaded',
+      });
+    } catch (error) {
+      toast({
+        title: 'Export failed',
+        description: 'Failed to download Excel file',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   if (!gameId) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -88,6 +167,47 @@ export default function RoundResults() {
                 Analytics Dashboard
               </p>
             </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/game/${gameId}/analytics`)}
+              data-testid="button-analytics"
+            >
+              <TrendingUp className="h-4 w-4 mr-2" />
+              Analytics
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/game/${gameId}/comparison`)}
+              data-testid="button-compare-teams"
+            >
+              <BarChart3 className="h-4 w-4 mr-2" />
+              Compare Teams
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCSV}
+              disabled={isExportingCSV}
+              data-testid="button-export-csv"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              {isExportingCSV ? 'Exporting...' : 'Export CSV'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              data-testid="button-export-excel"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              {isExportingExcel ? 'Exporting...' : 'Export Excel'}
+            </Button>
+            <NotificationCenter />
           </div>
         </div>
       </header>

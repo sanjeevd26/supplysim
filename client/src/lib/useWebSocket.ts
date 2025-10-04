@@ -1,6 +1,23 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import type { Game, Team } from '@shared/schema';
 
+export type NotificationType = 
+  | 'round_started'
+  | 'round_ended'
+  | 'decision_deadline'
+  | 'results_ready'
+  | 'team_joined';
+
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  timestamp: number;
+  link?: string;
+  read?: boolean;
+}
+
 type WSMessage = 
   | { type: 'join_game', gameId: string, playerId: string }
   | { type: 'leave_game', gameId: string, playerId: string }
@@ -10,6 +27,7 @@ type WSMessage =
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }
   | { type: 'joined', gameId: string }
+  | { type: 'notification', gameId: string, notification: Notification }
   | { type: 'error', reason: string };
 
 type MessageHandler = (message: WSMessage) => void;

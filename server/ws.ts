@@ -1,6 +1,23 @@
 import { WebSocket } from "ws";
 import type { Game, Team } from "@shared/schema";
 
+export type NotificationType = 
+  | 'round_started'
+  | 'round_ended'
+  | 'decision_deadline'
+  | 'results_ready'
+  | 'team_joined';
+
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  timestamp: number;
+  link?: string;
+  read?: boolean;
+}
+
 // WebSocket message types
 export type WSMessage = 
   | { type: 'join_game', gameId: string, playerId: string }
@@ -12,6 +29,7 @@ export type WSMessage =
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }
   | { type: 'joined', gameId: string }
+  | { type: 'notification', gameId: string, notification: Notification }
   | { type: 'error', reason: string };
 
 // Store WebSocket connections by game ID
@@ -27,5 +45,30 @@ export function broadcastToGame(gameId: string, message: WSMessage) {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(messageStr);
     }
+  });
+}
+
+// Helper to send notification to all participants in a game
+export function sendNotification(
+  gameId: string,
+  type: NotificationType,
+  title: string,
+  message: string,
+  link?: string
+) {
+  const notification: Notification = {
+    id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    type,
+    title,
+    message,
+    timestamp: Date.now(),
+    link,
+    read: false,
+  };
+
+  broadcastToGame(gameId, {
+    type: 'notification',
+    gameId,
+    notification,
   });
 }

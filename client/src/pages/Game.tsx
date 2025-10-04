@@ -4,7 +4,13 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, BarChart3 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ArrowLeft, BarChart3, Download, TrendingUp, HelpCircle, BookOpen, GraduationCap, FileText } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -13,6 +19,10 @@ import ForecastForm from "@/components/ForecastForm";
 import PricingForm from "@/components/PricingForm";
 import ProductionForm from "@/components/ProductionForm";
 import DistributionForm from "@/components/DistributionForm";
+import { NotificationCenter } from "@/components/NotificationCenter";
+import { HelpTooltip } from "@/components/HelpTooltip";
+import { Tutorial, useTutorial } from "@/components/Tutorial";
+import { StrategyGuide } from "@/components/StrategyGuide";
 
 export default function Game() {
   const [, navigate] = useLocation();
@@ -21,8 +31,12 @@ export default function Game() {
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const [joinAttempted, setJoinAttempted] = useState(false);
   const [openDialog, setOpenDialog] = useState<'forecast' | 'pricing' | 'production' | 'distribution' | null>(null);
+  const [isExportingCSV, setIsExportingCSV] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [showStrategyGuide, setShowStrategyGuide] = useState(false);
   const { toast } = useToast();
   const ws = useWebSocket();
+  const { showTutorial, setShowTutorial, startTutorial } = useTutorial();
 
   const { data: game, isLoading: gameLoading } = useQuery<Game>({
     queryKey: ['/api/games', gameId],
@@ -169,6 +183,78 @@ export default function Game() {
     }
   }, [gameId, user, teams, participants, myParticipant, myTeamId, joinAttempted, autoJoinMutation]);
 
+  const handleExportCSV = async (round: number) => {
+    setIsExportingCSV(true);
+    try {
+      const response = await fetch(`/api/games/${gameId}/export/csv?round=${round}`, {
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to export CSV');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `round-${round}-results.csv`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      toast({
+        title: 'Export successful',
+        description: 'CSV file has been downloaded',
+      });
+    } catch (error) {
+      toast({
+        title: 'Export failed',
+        description: 'Failed to download CSV file',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsExportingCSV(false);
+    }
+  };
+
+  const handleExportExcel = async (round: number) => {
+    setIsExportingExcel(true);
+    try {
+      const response = await fetch(`/api/games/${gameId}/export/excel?round=${round}`, {
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to export Excel');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `round-${round}-results.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      toast({
+        title: 'Export successful',
+        description: 'Excel file has been downloaded',
+      });
+    } catch (error) {
+      toast({
+        title: 'Export failed',
+        description: 'Failed to download Excel file',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   if (!gameId) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -209,14 +295,56 @@ export default function Game() {
           </div>
           <div className="flex items-center gap-2">
             {game.currentRound > 1 && (
-              <Button 
-                variant="outline" 
-                onClick={() => navigate(`/game/${gameId}/results/${game.currentRound - 1}`)}
-                data-testid="button-view-results"
-              >
-                <BarChart3 className="h-4 w-4 mr-2" />
-                View Last Round Results
-              </Button>
+              <>
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate(`/game/${gameId}/analytics`)}
+                  data-testid="button-analytics-game"
+                >
+                  <TrendingUp className="h-4 w-4 mr-2" />
+                  Analytics
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate(`/game/${gameId}/results/${game.currentRound - 1}`)}
+                  data-testid="button-view-results"
+                >
+                  <BarChart3 className="h-4 w-4 mr-2" />
+                  View Last Round Results
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate(`/game/${gameId}/comparison`)}
+                  data-testid="button-compare-teams-game"
+                >
+                  <BarChart3 className="h-4 w-4 mr-2" />
+                  Compare Teams
+                </Button>
+              </>
+            )}
+            {game.currentRound > 1 && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportCSV(game.currentRound - 1)}
+                  disabled={isExportingCSV}
+                  data-testid="button-export-csv-current"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  {isExportingCSV ? 'Exporting...' : 'Export CSV'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportExcel(game.currentRound - 1)}
+                  disabled={isExportingExcel}
+                  data-testid="button-export-excel-current"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  {isExportingExcel ? 'Exporting...' : 'Export Excel'}
+                </Button>
+              </>
             )}
             {game.status === 'waiting' && user?.role === 'admin' && (
               <Button 
@@ -236,6 +364,29 @@ export default function Game() {
                 {processRoundMutation.isPending ? 'Processing...' : 'Process Round'}
               </Button>
             )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" data-testid="button-help-menu">
+                  <HelpCircle className="h-5 w-5" />
+                  <span className="sr-only">Help</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" data-testid="menu-help-dropdown">
+                <DropdownMenuItem onClick={startTutorial} data-testid="menu-item-start-tutorial">
+                  <GraduationCap className="mr-2 h-4 w-4" />
+                  Start Tutorial
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setShowStrategyGuide(true)} data-testid="menu-item-strategy-guide">
+                  <BookOpen className="mr-2 h-4 w-4" />
+                  Strategy Guide
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => window.open('/game-rules', '_blank')} data-testid="menu-item-game-rules">
+                  <FileText className="mr-2 h-4 w-4" />
+                  Game Rules
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <NotificationCenter />
           </div>
         </div>
       </header>
@@ -246,11 +397,17 @@ export default function Game() {
             <Card className="bg-primary/5 border-primary/20">
               <CardContent className="py-4">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Team Ranking Score (Z-Score Composite)</p>
-                    <p className="text-4xl font-bold text-primary" data-testid="text-cumulative-score">
-                      {(myTeam.cumulativeScore || 0).toFixed(2)}
-                    </p>
+                  <div className="flex items-center gap-2">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Team Ranking Score (Z-Score Composite)</p>
+                      <p className="text-4xl font-bold text-primary" data-testid="text-cumulative-score">
+                        {(myTeam.cumulativeScore || 0).toFixed(2)}
+                      </p>
+                    </div>
+                    <HelpTooltip 
+                      content="Your composite ranking score is a weighted Z-score across key KPIs. Higher scores indicate better overall performance. This measures how efficiently you're managing your supply chain compared to competitors."
+                      testId="help-ranking-score"
+                    />
                   </div>
                   <div className="text-right text-sm text-muted-foreground">
                     <p>Efficiency-Focused: Gross Margin (30%), Service Level (20%),</p>
@@ -261,40 +418,45 @@ export default function Game() {
             </Card>
             <div className="grid grid-cols-5 gap-4">
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
+                  <HelpTooltip content="Total sales revenue generated from sold products. Higher revenue indicates strong sales performance." testId="help-revenue" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-revenue">${((myTeam.revenue || 0) / 1000000).toFixed(1)}M</p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Service Level</CardTitle>
+                  <HelpTooltip content="Percentage of customer demand fulfilled on time. Aim for 95%+ service level to maintain customer satisfaction and market share." testId="help-service-level" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-service-level">{(myTeam.serviceLevel || 0).toFixed(1)}%</p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Forecast Accuracy</CardTitle>
+                  <HelpTooltip content="How accurately your forecasts predict actual demand. Higher accuracy (85-95%) leads to better inventory planning and reduced costs." testId="help-forecast-accuracy" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-forecast-accuracy">{(myTeam.forecastAccuracy || 0).toFixed(1)}%</p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
+                  <HelpTooltip content="Profit margin after subtracting cost of goods sold. Higher margins indicate efficient pricing and cost management. Target 20-40%." testId="help-gross-margin" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-gross-margin">{(myTeam.grossMargin || 0).toFixed(1)}%</p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Days on Hand</CardTitle>
+                  <HelpTooltip content="Average days of inventory on hand. Target 15-30 days. Too low risks stockouts, too high increases holding costs." testId="help-days-on-hand" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-days-on-hand">{(myTeam.daysOnHand || 0).toFixed(1)}</p>
@@ -303,40 +465,45 @@ export default function Game() {
             </div>
             <div className="grid grid-cols-5 gap-4">
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Market Share</CardTitle>
+                  <HelpTooltip content="Your percentage of total market sales. Higher market share indicates competitive strength and brand preference." testId="help-market-share" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-market-share">{(myTeam.marketShare || 0).toFixed(1)}%</p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Capacity Utilization</CardTitle>
+                  <HelpTooltip content="Percentage of production capacity being used. Target 80-90%. Under-utilization wastes resources, over-utilization (>95%) risks quality issues." testId="help-capacity-utilization" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-capacity-utilization">{(myTeam.capacityUtilization || 0).toFixed(1)}%</p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Cost-to-Serve</CardTitle>
+                  <HelpTooltip content="Average cost to deliver products to customers. Lower costs indicate efficient distribution and logistics management." testId="help-cost-to-serve" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-cost-to-serve">${(myTeam.costToServe || 0).toFixed(2)}</p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Price Realization</CardTitle>
+                  <HelpTooltip content="Percentage of list price actually received. Higher realization indicates effective pricing power and minimal discounting." testId="help-price-realization" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-price-realization">{(myTeam.priceRealization || 0).toFixed(1)}%</p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
                   <CardTitle className="text-sm font-medium text-muted-foreground">Spot Reliance</CardTitle>
+                  <HelpTooltip content="Percentage of demand met through spot purchases. Lower is better. High spot reliance indicates poor planning and increases costs." testId="help-spot-reliance" />
                 </CardHeader>
                 <CardContent>
                   <p className="text-2xl font-bold" data-testid="text-kpi-spot-reliance">{(myTeam.spotReliance || 0).toFixed(1)}%</p>
@@ -356,18 +523,30 @@ export default function Game() {
                 Submit your decisions for Round {game.currentRound}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => setOpenDialog('forecast')} data-testid="button-forecast">
-                  Submit Forecast
-                </Button>
-                <Button variant="outline" onClick={() => setOpenDialog('pricing')} data-testid="button-pricing">
-                  Set Pricing
-                </Button>
-                <Button variant="outline" onClick={() => setOpenDialog('production')} data-testid="button-production">
-                  Plan Production
-                </Button>
-                <Button variant="outline" onClick={() => setOpenDialog('distribution')} data-testid="button-distribution">
-                  Plan Distribution
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" onClick={() => setOpenDialog('forecast')} data-testid="button-forecast">
+                    Submit Forecast
+                  </Button>
+                  <HelpTooltip content="Predict future demand for each product and region. Accurate forecasts improve inventory planning and reduce costs." testId="help-forecast-button" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" onClick={() => setOpenDialog('pricing')} data-testid="button-pricing">
+                    Set Pricing
+                  </Button>
+                  <HelpTooltip content="Set product prices for each region. Balance competitiveness with profitability to maximize revenue and margin." testId="help-pricing-button" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" onClick={() => setOpenDialog('production')} data-testid="button-production">
+                    Plan Production
+                  </Button>
+                  <HelpTooltip content="Schedule manufacturing across production facilities. Optimize capacity utilization while meeting demand forecasts." testId="help-production-button" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" onClick={() => setOpenDialog('distribution')} data-testid="button-distribution">
+                    Plan Distribution
+                  </Button>
+                  <HelpTooltip content="Optimize product movement from factories to regions. Minimize transportation costs while maintaining service levels." testId="help-distribution-button" />
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -426,6 +605,10 @@ export default function Game() {
           {myTeam && <DistributionForm gameId={gameId!} teamId={myTeam.id} round={game.currentRound} />}
         </DialogContent>
       </Dialog>
+
+      <Tutorial open={showTutorial} onOpenChange={setShowTutorial} />
+      
+      <StrategyGuide open={showStrategyGuide} onOpenChange={setShowStrategyGuide} />
     </div>
   );
 }
