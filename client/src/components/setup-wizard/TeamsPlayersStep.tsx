@@ -34,7 +34,9 @@ interface TeamsPlayersStepProps {
 export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   const { toast } = useToast();
   const [showAddPlayerDialog, setShowAddPlayerDialog] = useState(false);
+  const [showAddTeamDialog, setShowAddTeamDialog] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editingTeam, setEditingTeam] = useState<Team | null>(null);
   const [teamFilter, setTeamFilter] = useState('');
   const [playerFilter, setPlayerFilter] = useState('');
   const [newPlayer, setNewPlayer] = useState({
@@ -42,6 +44,10 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
     password: "",
     email: "",
     teamId: "",
+  });
+  const [newTeam, setNewTeam] = useState({
+    teamName: "",
+    isAI: false,
   });
 
   // Fetch teams for this game
@@ -64,6 +70,91 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   // Get users for this game (users with participants)
   const gameUserIds = new Set(participants.filter(p => p.userId).map(p => p.userId));
   const gameUsers = allUsers.filter(u => gameUserIds.has(u.id));
+
+  // Create team mutation
+  const createTeamMutation = useMutation({
+    mutationFn: async (teamData: typeof newTeam) => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/teams`, {
+        teamName: teamData.teamName,
+        isAI: teamData.isAI,
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to create team");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
+      toast({
+        title: "Team created",
+        description: "New team added successfully",
+      });
+      setShowAddTeamDialog(false);
+      setNewTeam({ teamName: "", isAI: false });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update team mutation
+  const updateTeamMutation = useMutation({
+    mutationFn: async ({ id, teamName }: { id: string; teamName: string }) => {
+      const res = await apiRequest("PATCH", `/api/teams/${id}`, { teamName });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to update team");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
+      toast({
+        title: "Team updated",
+        description: "Team name updated successfully",
+      });
+      setEditingTeam(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete team mutation
+  const deleteTeamMutation = useMutation({
+    mutationFn: async (teamId: string) => {
+      const res = await apiRequest("DELETE", `/api/teams/${teamId}`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to delete team");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'participants'] });
+      toast({
+        title: "Team deleted",
+        description: "Team and associated players removed successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   // Create user mutation
   const createUserMutation = useMutation({
@@ -187,9 +278,43 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
     updateUserMutation.mutate({ id: user.id, password: newPassword });
   };
 
+  const handleAddTeam = () => {
+    if (!newTeam.teamName.trim()) {
+      toast({
+        title: "Validation error",
+        description: "Team name is required",
+        variant: "destructive",
+      });
+      return;
+    }
+    createTeamMutation.mutate(newTeam);
+  };
+
+  const handleUpdateTeam = (team: Team, newName: string) => {
+    if (!newName.trim()) {
+      toast({
+        title: "Validation error",
+        description: "Team name is required",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateTeamMutation.mutate({ id: team.id, teamName: newName });
+  };
+
+  const handleDeleteTeam = (team: Team) => {
+    const teamPlayers = participants.filter(p => p.teamId === team.id);
+    const confirmMessage = teamPlayers.length > 0
+      ? `Are you sure you want to delete team "${team.teamName}"? This will also delete ${teamPlayers.length} player(s).`
+      : `Are you sure you want to delete team "${team.teamName}"?`;
+    
+    if (confirm(confirmMessage)) {
+      deleteTeamMutation.mutate(team.id);
+    }
+  };
+
   // Apply filters
-  const humanTeams = teams.filter(t => !t.isAI);
-  const filteredTeams = humanTeams.filter(team => {
+  const filteredTeams = teams.filter(team => {
     if (teamFilter && !team.teamName.toLowerCase().includes(teamFilter.toLowerCase())) return false;
     
     // Check if any players in this team match the player filter
@@ -212,13 +337,19 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
         <div>
           <h3 className="text-lg font-medium">Teams & Players</h3>
           <p className="text-sm text-muted-foreground">
-            Manage player accounts and team assignments for this game
+            Manage teams and player accounts for this game
           </p>
         </div>
-        <Button onClick={() => setShowAddPlayerDialog(true)} data-testid="button-add-player">
-          <Plus className="mr-2 h-4 w-4" />
-          Add Player
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setShowAddTeamDialog(true)} data-testid="button-add-team">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Team
+          </Button>
+          <Button onClick={() => setShowAddPlayerDialog(true)} data-testid="button-add-player">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Player
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -262,11 +393,31 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                   <div className="flex items-center gap-2">
                     <UsersIcon className="h-5 w-5 text-primary" />
                     <div>
-                      <CardTitle className="text-base">{team.teamName}</CardTitle>
+                      <CardTitle className="text-base">
+                        {team.teamName} {team.isAI && <span className="text-sm text-muted-foreground">(AI)</span>}
+                      </CardTitle>
                       <CardDescription>
                         {teamUsers.length} {teamUsers.length === 1 ? 'player' : 'players'}
                       </CardDescription>
                     </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditingTeam(team)}
+                      data-testid={`button-edit-team-${team.id}`}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleDeleteTeam(team)}
+                      data-testid={`button-delete-team-${team.id}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               </CardHeader>
@@ -364,7 +515,7 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                   <SelectValue placeholder="Select a team" />
                 </SelectTrigger>
                 <SelectContent>
-                  {humanTeams.map((team) => (
+                  {teams.filter(t => !t.isAI).map((team) => (
                     <SelectItem key={team.id} value={team.id}>
                       {team.teamName}
                     </SelectItem>
@@ -440,6 +591,114 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                   </>
                 ) : (
                   "Reset Password"
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Add Team Dialog */}
+      <Dialog open={showAddTeamDialog} onOpenChange={setShowAddTeamDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Team</DialogTitle>
+            <DialogDescription>
+              Create a new team for this game
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-team-name">Team Name</Label>
+              <Input
+                id="new-team-name"
+                value={newTeam.teamName}
+                onChange={(e) => setNewTeam({ ...newTeam, teamName: e.target.value })}
+                placeholder="Team Alpha"
+                data-testid="input-new-team-name"
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="new-team-ai"
+                checked={newTeam.isAI}
+                onChange={(e) => setNewTeam({ ...newTeam, isAI: e.target.checked })}
+                className="h-4 w-4 rounded border-gray-300"
+                data-testid="checkbox-new-team-ai"
+              />
+              <Label htmlFor="new-team-ai" className="text-sm font-normal">
+                AI Team (computer-controlled)
+              </Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddTeamDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleAddTeam} 
+              disabled={createTeamMutation.isPending}
+              data-testid="button-confirm-add-team"
+            >
+              {createTeamMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                "Add Team"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Team Dialog */}
+      {editingTeam && (
+        <Dialog open={!!editingTeam} onOpenChange={() => setEditingTeam(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Team: {editingTeam.teamName}</DialogTitle>
+              <DialogDescription>
+                Update the team name
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-team-name">Team Name</Label>
+                <Input
+                  id="edit-team-name"
+                  defaultValue={editingTeam.teamName}
+                  placeholder="Team Alpha"
+                  data-testid="input-edit-team-name"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleUpdateTeam(editingTeam, (e.target as HTMLInputElement).value);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditingTeam(null)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={(e) => {
+                  const input = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-name') as HTMLInputElement);
+                  handleUpdateTeam(editingTeam, input.value);
+                }}
+                disabled={updateTeamMutation.isPending}
+                data-testid="button-confirm-edit-team"
+              >
+                {updateTeamMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Updating...
+                  </>
+                ) : (
+                  "Update Team"
                 )}
               </Button>
             </DialogFooter>
