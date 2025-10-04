@@ -156,6 +156,7 @@ export class MemStorage implements IStorage {
   public sessionStore: session.Store;
   private users: Map<string, User>;
   private games: Map<string, Game>;
+  private gameTemplates: Map<string, GameTemplate>;
   private teams: Map<string, Team>;
   private participants: Map<string, Participant>;
   private forecasts: Map<string, Forecast>;
@@ -176,6 +177,7 @@ export class MemStorage implements IStorage {
     });
     this.users = new Map();
     this.games = new Map();
+    this.gameTemplates = new Map();
     this.teams = new Map();
     this.participants = new Map();
     this.forecasts = new Map();
@@ -324,6 +326,36 @@ export class MemStorage implements IStorage {
       Array.from(this.salesHistory.values()).filter(sh => sh.gameId === id).forEach(sh => this.salesHistory.delete(sh.id));
     }
     return deleted;
+  }
+
+  // Game Templates
+  async createGameTemplate(insertTemplate: InsertGameTemplate): Promise<GameTemplate> {
+    const id = randomUUID();
+    const template: GameTemplate = {
+      id,
+      ...insertTemplate,
+      createdAt: new Date(),
+    };
+    this.gameTemplates.set(id, template);
+    return template;
+  }
+
+  async getGameTemplate(id: string): Promise<GameTemplate | undefined> {
+    return this.gameTemplates.get(id);
+  }
+
+  async getGameTemplatesByUser(userId: string): Promise<GameTemplate[]> {
+    return Array.from(this.gameTemplates.values()).filter(
+      t => t.createdBy === userId
+    );
+  }
+
+  async getAllGameTemplates(): Promise<GameTemplate[]> {
+    return Array.from(this.gameTemplates.values());
+  }
+
+  async deleteGameTemplate(id: string): Promise<boolean> {
+    return this.gameTemplates.delete(id);
   }
 
   // Teams
