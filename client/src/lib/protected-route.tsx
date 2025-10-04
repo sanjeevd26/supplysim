@@ -8,7 +8,7 @@ export function ProtectedRoute({
   requireAdmin = false,
 }: {
   path: string;
-  component: () => React.JSX.Element;
+  component: () => React.JSX.Element | null;
   requireAdmin?: boolean;
 }) {
   const { user, team, isLoading, isAdmin } = useAuth();

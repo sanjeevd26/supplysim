@@ -1,0 +1,406 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Plus, Trash2, Edit, Users as UsersIcon, Loader2 } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Team, User } from "@shared/schema";
+
+interface Participant {
+  id: string;
+  gameId: string;
+  teamId: string;
+  userId: string | null;
+  playerName: string;
+  ready: boolean;
+}
+
+interface TeamsPlayersStepProps {
+  gameId: string;
+}
+
+export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
+  const { toast } = useToast();
+  const [showAddPlayerDialog, setShowAddPlayerDialog] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [newPlayer, setNewPlayer] = useState({
+    username: "",
+    password: "",
+    email: "",
+    teamId: "",
+  });
+
+  // Fetch teams for this game
+  const { data: teams = [] } = useQuery<Team[]>({
+    queryKey: ['/api/games', gameId, 'teams'],
+    queryFn: () => fetch(`/api/games/${gameId}/teams`).then(r => r.json()),
+  });
+
+  // Fetch participants for this game
+  const { data: participants = [] } = useQuery<Participant[]>({
+    queryKey: ['/api/games', gameId, 'participants'],
+    queryFn: () => fetch(`/api/games/${gameId}/participants`).then(r => r.json()),
+  });
+
+  // Fetch all users
+  const { data: allUsers = [] } = useQuery<User[]>({
+    queryKey: ['/api/users'],
+  });
+
+  // Get users for this game (users with participants)
+  const gameUserIds = new Set(participants.filter(p => p.userId).map(p => p.userId));
+  const gameUsers = allUsers.filter(u => gameUserIds.has(u.id));
+
+  // Create user mutation
+  const createUserMutation = useMutation({
+    mutationFn: async (userData: typeof newPlayer) => {
+      const res = await apiRequest("POST", "/api/users", {
+        username: userData.username,
+        password: userData.password,
+        email: userData.email || undefined,
+        role: "player",
+        gameId,
+        teamId: userData.teamId,
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to create user");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'participants'] });
+      toast({
+        title: "Player added",
+        description: "Player account created successfully",
+      });
+      setShowAddPlayerDialog(false);
+      setNewPlayer({ username: "", password: "", email: "", teamId: "" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update user mutation
+  const updateUserMutation = useMutation({
+    mutationFn: async ({ id, password }: { id: string; password: string }) => {
+      const res = await apiRequest("PATCH", `/api/users/${id}`, {
+        password: password || undefined,
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to update user");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      toast({
+        title: "Password updated",
+        description: "Player password updated successfully",
+      });
+      setEditingUser(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete user mutation
+  const deleteUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const res = await apiRequest("DELETE", `/api/users/${userId}`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to delete user");
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'participants'] });
+      toast({
+        title: "Player removed",
+        description: "Player account deleted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddPlayer = () => {
+    if (!newPlayer.username || !newPlayer.password || !newPlayer.teamId) {
+      toast({
+        title: "Validation error",
+        description: "Username, password, and team are required",
+        variant: "destructive",
+      });
+      return;
+    }
+    createUserMutation.mutate(newPlayer);
+  };
+
+  const handleDeletePlayer = (user: User) => {
+    if (confirm(`Are you sure you want to delete player "${user.username}"?`)) {
+      deleteUserMutation.mutate(user.id);
+    }
+  };
+
+  const handleResetPassword = (user: User, newPassword: string) => {
+    if (!newPassword || newPassword.length < 6) {
+      toast({
+        title: "Validation error",
+        description: "Password must be at least 6 characters",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateUserMutation.mutate({ id: user.id, password: newPassword });
+  };
+
+  const humanTeams = teams.filter(t => !t.isAI);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-medium">Teams & Players</h3>
+          <p className="text-sm text-muted-foreground">
+            Manage player accounts and team assignments for this game
+          </p>
+        </div>
+        <Button onClick={() => setShowAddPlayerDialog(true)} data-testid="button-add-player">
+          <Plus className="mr-2 h-4 w-4" />
+          Add Player
+        </Button>
+      </div>
+
+      {/* Teams and their players */}
+      <div className="grid gap-4">
+        {humanTeams.map((team) => {
+          const teamParticipants = participants.filter(p => p.teamId === team.id);
+          const teamUsers = gameUsers.filter(u => 
+            teamParticipants.some(p => p.userId === u.id)
+          );
+
+          return (
+            <Card key={team.id}>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <UsersIcon className="h-5 w-5 text-primary" />
+                    <div>
+                      <CardTitle className="text-base">{team.teamName}</CardTitle>
+                      <CardDescription>
+                        {teamUsers.length} {teamUsers.length === 1 ? 'player' : 'players'}
+                      </CardDescription>
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {teamUsers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No players assigned to this team yet</p>
+                ) : (
+                  <div className="space-y-2">
+                    {teamUsers.map((user) => (
+                      <div
+                        key={user.id}
+                        className="flex items-center justify-between p-3 rounded-md border bg-card"
+                        data-testid={`player-item-${user.id}`}
+                      >
+                        <div>
+                          <p className="font-medium">{user.username}</p>
+                          {user.email && (
+                            <p className="text-sm text-muted-foreground">{user.email}</p>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditingUser(user)}
+                            data-testid={`button-edit-${user.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDeletePlayer(user)}
+                            data-testid={`button-delete-${user.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Add Player Dialog */}
+      <Dialog open={showAddPlayerDialog} onOpenChange={setShowAddPlayerDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Player</DialogTitle>
+            <DialogDescription>
+              Create a new player account and assign them to a team
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-username">Username</Label>
+              <Input
+                id="new-username"
+                value={newPlayer.username}
+                onChange={(e) => setNewPlayer({ ...newPlayer, username: e.target.value })}
+                placeholder="player1"
+                data-testid="input-new-username"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-password">Password</Label>
+              <Input
+                id="new-password"
+                type="password"
+                value={newPlayer.password}
+                onChange={(e) => setNewPlayer({ ...newPlayer, password: e.target.value })}
+                placeholder="Minimum 6 characters"
+                data-testid="input-new-password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-email">Email (optional)</Label>
+              <Input
+                id="new-email"
+                type="email"
+                value={newPlayer.email}
+                onChange={(e) => setNewPlayer({ ...newPlayer, email: e.target.value })}
+                placeholder="player@example.com"
+                data-testid="input-new-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-team">Team</Label>
+              <Select value={newPlayer.teamId} onValueChange={(value) => setNewPlayer({ ...newPlayer, teamId: value })}>
+                <SelectTrigger data-testid="select-new-team">
+                  <SelectValue placeholder="Select a team" />
+                </SelectTrigger>
+                <SelectContent>
+                  {humanTeams.map((team) => (
+                    <SelectItem key={team.id} value={team.id}>
+                      {team.teamName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddPlayerDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleAddPlayer} 
+              disabled={createUserMutation.isPending}
+              data-testid="button-confirm-add-player"
+            >
+              {createUserMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                "Add Player"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit/Reset Password Dialog */}
+      {editingUser && (
+        <Dialog open={!!editingUser} onOpenChange={() => setEditingUser(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Reset Password for {editingUser.username}</DialogTitle>
+              <DialogDescription>
+                Enter a new password for this player
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="reset-password">New Password</Label>
+                <Input
+                  id="reset-password"
+                  type="password"
+                  placeholder="Minimum 6 characters"
+                  data-testid="input-reset-password"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleResetPassword(editingUser, (e.target as HTMLInputElement).value);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditingUser(null)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={(e) => {
+                  const input = (e.currentTarget.parentElement?.parentElement?.querySelector('#reset-password') as HTMLInputElement);
+                  handleResetPassword(editingUser, input.value);
+                }}
+                disabled={updateUserMutation.isPending}
+                data-testid="button-confirm-reset-password"
+              >
+                {updateUserMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Resetting...
+                  </>
+                ) : (
+                  "Reset Password"
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

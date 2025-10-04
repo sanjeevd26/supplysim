@@ -12,6 +12,7 @@ import type { Game, Region, Category, Product, Location, ProductionLine, Route, 
 
 // Import step components
 import GameParametersStep from "@/components/setup-wizard/GameParametersStep";
+import TeamsPlayersStep from "@/components/setup-wizard/TeamsPlayersStep";
 import RegionsStep from "@/components/setup-wizard/RegionsStep";
 import ProductsStep from "@/components/setup-wizard/ProductsStep";
 import LocationsStep from "@/components/setup-wizard/LocationsStep";
@@ -22,13 +23,14 @@ import FinalizeStep from "@/components/setup-wizard/FinalizeStep";
 
 const STEPS = [
   { id: 1, title: "Parameters", description: "Configure game settings" },
-  { id: 2, title: "Regions", description: "Review and configure geographic regions" },
-  { id: 3, title: "Products", description: "Review product portfolio and categories" },
-  { id: 4, title: "Locations", description: "Configure factories, hubs, and depots" },
-  { id: 5, title: "Production", description: "Set up production lines and capabilities" },
-  { id: 6, title: "Network", description: "View distribution network diagram" },
-  { id: 7, title: "History", description: "Review TDP-level sales data" },
-  { id: 8, title: "Finalize", description: "Complete setup and start game" },
+  { id: 2, title: "Teams & Players", description: "Manage player accounts and team assignments" },
+  { id: 3, title: "Regions", description: "Review and configure geographic regions" },
+  { id: 4, title: "Products", description: "Review product portfolio and categories" },
+  { id: 5, title: "Locations", description: "Configure factories, hubs, and depots" },
+  { id: 6, title: "Production", description: "Set up production lines and capabilities" },
+  { id: 7, title: "Network", description: "View distribution network diagram" },
+  { id: 8, title: "History", description: "Review TDP-level sales data" },
+  { id: 9, title: "Finalize", description: "Complete setup and start game" },
 ];
 
 export default function GameSetupWizard() {
@@ -218,13 +220,14 @@ export default function GameSetupWizard() {
           </CardHeader>
           <CardContent>
             {currentStep === 1 && <GameParametersStep game={game} />}
-            {currentStep === 2 && <RegionsStep gameId={gameId} regions={regions} />}
-            {currentStep === 3 && <ProductsStep gameId={gameId} categories={categories} products={products} />}
-            {currentStep === 4 && <LocationsStep gameId={gameId} locations={locations} regions={regions} />}
-            {currentStep === 5 && <ProductionLinesStep gameId={gameId} productionLines={productionLines} locations={locations} products={products} />}
-            {currentStep === 6 && <NetworkDiagram locations={locations} routes={routes} products={products} productionLines={productionLines} categories={categories} regions={regions} />}
-            {currentStep === 7 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} />}
-            {currentStep === 8 && <FinalizeStep game={game} regions={regions} products={products} locations={locations} productionLines={productionLines} routes={routes} salesHistory={salesHistory} />}
+            {currentStep === 2 && <TeamsPlayersStep gameId={gameId} />}
+            {currentStep === 3 && <RegionsStep gameId={gameId} regions={regions} />}
+            {currentStep === 4 && <ProductsStep gameId={gameId} categories={categories} products={products} />}
+            {currentStep === 5 && <LocationsStep gameId={gameId} locations={locations} regions={regions} />}
+            {currentStep === 6 && <ProductionLinesStep gameId={gameId} productionLines={productionLines} locations={locations} products={products} />}
+            {currentStep === 7 && <NetworkDiagram locations={locations} routes={routes} products={products} productionLines={productionLines} categories={categories} regions={regions} />}
+            {currentStep === 8 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} />}
+            {currentStep === 9 && <FinalizeStep game={game} regions={regions} products={products} locations={locations} productionLines={productionLines} routes={routes} salesHistory={salesHistory} />}
           </CardContent>
         </Card>
 
