@@ -27,7 +27,7 @@ Preferred communication style: Simple, everyday language.
 **API Design**: RESTful HTTP endpoints with WebSocket support for real-time features.
 **Business Logic**:
 - **Round Progression System**: Each round represents 1 month of business activity, processed as 3 sequential TDPs (Time Decision Periods) with specific phases for demand, production, and distribution.
-- **TDP-by-TDP Sequential Processing**: Core architecture for processing game rounds, including inventory balancing, lead time reconciliation, and sales constraints.
+- **TDP-by-TDP Sequential Processing**: Core architecture for processing game rounds, including inventory balancing, lead time reconciliation, and sales constraints. Includes comprehensive 8-validation framework inspired by SCM optimization patterns: (1) Inventory Balance, (2) Period Continuity, (3) Sales Constraints, (4) Production-Distribution Balance, (5) Enhanced Lead Time Logging, (6) Production Capacity Utilization, (7) Production Output Bounds, (8) Distribution Feasibility.
 - **Inventory Holding Cost Calculation**: Period-average method for calculating inventory costs across factories and locations.
 - **Forecast Accuracy Calculation**: TDP-level accuracy metric with demand-weighted rollup to round level.
 - **AI-Powered Initial Inventory Generator**: Uses Gemini 2.5 Flash to create strategic scarcity at game start, distributing initial inventory based on projected demand.
