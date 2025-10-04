@@ -94,7 +94,8 @@ export default function GameSetupWizard() {
 
   const finalizeMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest('PATCH', `/api/games/${gameId}`, { configurationStatus: 'finalized' });
+      const res = await apiRequest('PATCH', `/api/games/${gameId}`, { configurationStatus: 'finalized' });
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/games'] });
