@@ -1374,6 +1374,271 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Game-level GET routes for decisions (used by Decision Center)
+  app.get('/api/games/:gameId/forecasts', requireAuth, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      // Get all forecasts for this game and current round
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const allForecasts: any[] = [];
+      
+      for (const team of teams) {
+        const forecasts = await storage.getForecastsByTeamAndRound(team.id, game.currentRound);
+        allForecasts.push(...forecasts);
+      }
+
+      res.json(allForecasts);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.get('/api/games/:gameId/marketing', requireAuth, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const allPricing: any[] = [];
+      
+      for (const team of teams) {
+        const pricing = await storage.getPricingByTeamAndRound(team.id, game.currentRound);
+        allPricing.push(...pricing);
+      }
+
+      res.json(allPricing);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.get('/api/games/:gameId/distribution', requireAuth, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const allDistribution: any[] = [];
+      
+      for (const team of teams) {
+        const distribution = await storage.getDistributionByTeamAndRound(team.id, game.currentRound);
+        allDistribution.push(...distribution);
+      }
+
+      res.json(allDistribution);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.get('/api/games/:gameId/production', requireAuth, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const allProduction: any[] = [];
+      
+      for (const team of teams) {
+        const production = await storage.getProductionDecisionsByTeamAndRound(team.id, game.currentRound);
+        allProduction.push(...production);
+      }
+
+      res.json(allProduction);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.get('/api/games/:gameId/trucks', requireAuth, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const allBookings: any[] = [];
+      
+      for (const team of teams) {
+        const bookings = await storage.getTruckBookingsByTeamAndRound(team.id, game.currentRound);
+        allBookings.push(...bookings);
+      }
+
+      res.json(allBookings);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.get('/api/games/:gameId/round-submission', requireAuth, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      // Get submission status for the requesting user's team
+      const session = req.session as any;
+      if (!session?.user?.id) {
+        return res.status(401).json({ message: 'Not authenticated' });
+      }
+
+      const participants = await storage.getParticipantsByGame(req.params.gameId);
+      const myParticipant = participants.find((p: any) => p.userId === session.user.id);
+      
+      if (!myParticipant) {
+        return res.status(404).json({ message: 'Not a participant in this game' });
+      }
+
+      const submission = await storage.getRoundSubmissionByTeamAndRound(myParticipant.teamId, game.currentRound);
+      res.json(submission || { submitted: false });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Alias routes for Decision Center compatibility
+  app.post('/api/games/:gameId/marketing', async (req, res) => {
+    // Alias for pricing route
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+      if (game.status !== 'in-progress') {
+        return res.status(400).json({ message: 'Game is not in progress' });
+      }
+
+      const team = await storage.getTeam(req.body.teamId);
+      if (!team || team.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Invalid team for this game' });
+      }
+
+      const validated = insertPricingSchema.parse({
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        round: req.body.round ?? game.currentRound,
+        region: req.body.region,
+        product: req.body.product,
+        price: req.body.price,
+        promotionBudget: req.body.promotionBudget ?? 0,
+      });
+
+      const pricing = await storage.upsertPricing(validated);
+
+      broadcastToGame(req.params.gameId, {
+        type: 'decision_submitted',
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        decisionType: 'pricing',
+      });
+
+      res.json(pricing);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/trucks', async (req, res) => {
+    // Alias for truck-bookings route
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+      if (game.status !== 'in-progress') {
+        return res.status(400).json({ message: 'Game is not in progress' });
+      }
+
+      const team = await storage.getTeam(req.body.teamId);
+      if (!team || team.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Invalid team for this game' });
+      }
+
+      const validated = insertTruckBookingSchema.parse({
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        round: req.body.round ?? game.currentRound,
+        tdp: req.body.tdp,
+        fromLocationId: req.body.fromLocationId,
+        toLocationId: req.body.toLocationId,
+        truckType: req.body.truckType,
+        numberOfTrucks: req.body.numberOfTrucks ?? 0,
+      });
+
+      const booking = await storage.upsertTruckBooking(validated);
+
+      broadcastToGame(req.params.gameId, {
+        type: 'decision_submitted',
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        decisionType: 'truck_booking',
+      });
+
+      res.json(booking);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/submit-round', async (req, res) => {
+    // Alias for round-submissions route
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+      if (game.status !== 'in-progress') {
+        return res.status(400).json({ message: 'Game is not in progress' });
+      }
+
+      const team = await storage.getTeam(req.body.teamId);
+      if (!team || team.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Invalid team for this game' });
+      }
+
+      const validated = insertRoundSubmissionSchema.parse({
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        round: req.body.round ?? game.currentRound,
+        submitted: true,
+      });
+
+      const submission = await storage.upsertRoundSubmission(validated);
+
+      broadcastToGame(req.params.gameId, {
+        type: 'round_submitted',
+        gameId: req.params.gameId,
+        teamId: req.body.teamId,
+        round: validated.round,
+      });
+
+      res.json(submission);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
   // Round progression
 
   // Advance to next round (process current round month TDP-by-TDP and move to next)

@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ArrowLeft, BarChart3, Download, TrendingUp, HelpCircle, BookOpen, GraduationCap, FileText } from "lucide-react";
+import { ArrowLeft, BarChart3, Download, TrendingUp, HelpCircle, BookOpen, GraduationCap, FileText, ClipboardList } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -294,6 +294,16 @@ export default function Game() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {game.status === 'in-progress' && myTeam && (
+              <Button 
+                variant="default"
+                onClick={() => navigate(`/game/${gameId}/decisions`)}
+                data-testid="button-decision-center"
+              >
+                <ClipboardList className="h-4 w-4 mr-2" />
+                Decision Center
+              </Button>
+            )}
             {game.currentRound > 1 && (
               <>
                 <Button 

@@ -1,30 +1,36 @@
 import { useParams, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, AlertCircle, Save } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function DecisionCenter() {
   const { gameId } = useParams<{ gameId: string }>();
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("forecast");
+  const { toast } = useToast();
 
   const { data: game, isLoading: gameLoading } = useQuery({
     queryKey: ["/api/games", gameId],
   });
 
-  const { data: session } = useQuery({
+  const { data: session, isLoading: sessionLoading } = useQuery({
     queryKey: ["/api/session"],
   });
 
-  const { data: teams = [] } = useQuery<any[]>({
+  const { data: teams = [], isLoading: teamsLoading } = useQuery<any[]>({
     queryKey: ["/api/games", gameId, "teams"],
   });
 
-  const { data: participants = [] } = useQuery<any[]>({
+  const { data: participants = [], isLoading: participantsLoading } = useQuery<any[]>({
     queryKey: ["/api/games", gameId, "participants"],
   });
 
@@ -34,7 +40,231 @@ export default function DecisionCenter() {
 
   const myTeam = teams.find((t: any) => t.id === myParticipant?.teamId);
 
-  if (gameLoading) {
+  // Reference data queries
+  const { data: products = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "products"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  const { data: locations = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "locations"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  const { data: routes = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "routes"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  const { data: productionLines = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "production-lines"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  // Decision data queries
+  const { data: forecasts = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "forecasts"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  const { data: marketingDecisions = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "marketing"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  const { data: distributionDecisions = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "distribution"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  const { data: truckBookings = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "trucks"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  const { data: productionDecisions = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "production"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  const { data: roundSubmission } = useQuery<any>({
+    queryKey: ["/api/games", gameId, "round-submission"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  // Mutations
+  const saveForecastMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/forecasts`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "forecasts"] });
+      toast({ title: "Forecast saved" });
+    },
+  });
+
+  const saveMarketingMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/marketing`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "marketing"] });
+      toast({ title: "Marketing decision saved" });
+    },
+  });
+
+  const saveDistributionMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/distribution`, {
+        ...data,
+        tdp: parseInt(data.tdp),
+        quantityRequested: parseInt(data.quantityRequested) || 0,
+        truck30Count: parseInt(data.truck30Count) || 0,
+        truck60Count: parseInt(data.truck60Count) || 0,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "distribution"] });
+      toast({ title: "Distribution plan saved" });
+    },
+  });
+
+  const saveTruckMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/trucks`, {
+        ...data,
+        tdp: parseInt(data.tdp),
+        numberOfTrucks: parseInt(data.numberOfTrucks) || 0,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "trucks"] });
+      toast({ title: "Truck booking saved" });
+    },
+  });
+
+  const saveProductionMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/production`, {
+        ...data,
+        tdp: parseInt(data.tdp),
+        quantity: parseInt(data.quantity) || 0,
+        priority: parseInt(data.priority) || 1,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "production"] });
+      toast({ title: "Production plan saved" });
+    },
+  });
+
+  const submitRoundMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/submit-round`, {
+        teamId: myTeam.id,
+        round: game.currentRound,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "round-submission"] });
+      toast({ title: "Round decisions submitted!", description: "Your decisions have been locked for this round." });
+    },
+  });
+
+  // Helper functions for forecasts
+  const getRegionsDepotsProducts = () => {
+    const depots = locations.filter((l: any) => l.type === "depot");
+    const combinations: any[] = [];
+    
+    depots.forEach((depot: any) => {
+      products.forEach((product: any) => {
+        combinations.push({
+          region: depot.region,
+          depot: depot.name,
+          product: product.name,
+        });
+      });
+    });
+    
+    return combinations;
+  };
+
+  const getForecastValue = (region: string, depot: string, product: string, tdp: number) => {
+    const forecast = forecasts.find(
+      (f: any) => 
+        f.teamId === myTeam.id &&
+        f.round === game.currentRound &&
+        f.region === region &&
+        f.depot === depot &&
+        f.product === product
+    );
+    if (!forecast) return "";
+    return forecast[`tdp${tdp}`] || "";
+  };
+
+  const saveForecast = (region: string, depot: string, product: string, tdp: number, value: string) => {
+    const numValue = value === "" ? 0 : parseInt(value);
+    if (isNaN(numValue) || numValue < 0) return;
+
+    saveForecastMutation.mutate({
+      teamId: myTeam.id,
+      gameId,
+      round: game.currentRound,
+      region,
+      depot,
+      product,
+      [`tdp${tdp}`]: numValue,
+    });
+  };
+
+  // Helper functions for marketing
+  const getRegionProducts = () => {
+    const regions = [...new Set(locations.filter((l: any) => l.type === "depot").map((l: any) => l.region))];
+    const combinations: any[] = [];
+    
+    regions.forEach((region: string) => {
+      products.forEach((product: any) => {
+        combinations.push({ region, product: product.name });
+      });
+    });
+    
+    return combinations;
+  };
+
+  const getMarketingValue = (region: string, product: string, field: string) => {
+    const marketing = marketingDecisions.find(
+      (m: any) => 
+        m.teamId === myTeam.id &&
+        m.round === game.currentRound &&
+        m.region === region &&
+        m.product === product
+    );
+    return marketing?.[field] || "";
+  };
+
+  const saveMarketing = (region: string, product: string, field: string, value: string) => {
+    const numValue = value === "" ? 0 : parseFloat(value);
+    if (isNaN(numValue) || numValue < 0) return;
+
+    saveMarketingMutation.mutate({
+      teamId: myTeam.id,
+      gameId,
+      round: game.currentRound,
+      region,
+      product,
+      [field]: numValue,
+    });
+  };
+
+  const isLoading = gameLoading || sessionLoading || teamsLoading || participantsLoading;
+  
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
         <header className="border-b">
@@ -49,7 +279,7 @@ export default function DecisionCenter() {
     );
   }
 
-  if (!game || !myTeam) {
+  if (!game || !session || !myTeam) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Card className="w-full max-w-md">
@@ -71,6 +301,10 @@ export default function DecisionCenter() {
       </div>
     );
   }
+
+  const isSubmitted = roundSubmission?.submitted;
+  const forecastCombinations = getRegionsDepotsProducts();
+  const marketingCombinations = getRegionProducts();
 
   return (
     <div className="min-h-screen bg-background">
@@ -104,6 +338,15 @@ export default function DecisionCenter() {
       </header>
 
       <main className="container mx-auto px-4 py-6 max-w-7xl">
+        {isSubmitted && (
+          <div className="mb-4 p-4 border rounded-lg bg-primary/10 border-primary">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-primary" />
+              <p className="font-medium">Round {game.currentRound} decisions have been submitted and locked.</p>
+            </div>
+          </div>
+        )}
+
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList className="grid w-full grid-cols-5" data-testid="tabs-decision-center">
             <TabsTrigger value="forecast" data-testid="tab-forecast">
@@ -126,14 +369,56 @@ export default function DecisionCenter() {
           <TabsContent value="forecast" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Forecast Planning</CardTitle>
+                <CardTitle>Forecast Planning - Next 3 Months (9 TDPs)</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Submit forecast for the next 3 months (9 TDPs). Accurate forecasts improve inventory planning and reduce costs.
+                  Submit demand forecasts for each region, depot, and product combination. Each month has 3 TDPs.
                 </p>
-                <div className="p-8 text-center text-muted-foreground">
-                  Forecast form will be implemented here
+                <div className="border rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-32">Region</TableHead>
+                        <TableHead className="w-32">Depot</TableHead>
+                        <TableHead className="w-32">Product</TableHead>
+                        <TableHead className="w-24 text-center">Month 1 TDP 1</TableHead>
+                        <TableHead className="w-24 text-center">Month 1 TDP 2</TableHead>
+                        <TableHead className="w-24 text-center">Month 1 TDP 3</TableHead>
+                        <TableHead className="w-24 text-center">Month 2 TDP 1</TableHead>
+                        <TableHead className="w-24 text-center">Month 2 TDP 2</TableHead>
+                        <TableHead className="w-24 text-center">Month 2 TDP 3</TableHead>
+                        <TableHead className="w-24 text-center">Month 3 TDP 1</TableHead>
+                        <TableHead className="w-24 text-center">Month 3 TDP 2</TableHead>
+                        <TableHead className="w-24 text-center">Month 3 TDP 3</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {forecastCombinations.map((combo: any, idx: number) => (
+                        <TableRow key={idx}>
+                          <TableCell className="font-medium text-sm">{combo.region}</TableCell>
+                          <TableCell className="text-sm">{combo.depot}</TableCell>
+                          <TableCell className="text-sm">{combo.product}</TableCell>
+                          {[1, 2, 3].map((tdp) => (
+                            <TableCell key={tdp} className="p-1">
+                              <Input
+                                type="number"
+                                min="0"
+                                className="h-8 text-center"
+                                value={getForecastValue(combo.region, combo.depot, combo.product, tdp)}
+                                onChange={(e) => saveForecast(combo.region, combo.depot, combo.product, tdp, e.target.value)}
+                                disabled={isSubmitted}
+                                data-testid={`input-forecast-${combo.region}-${combo.depot}-${combo.product}-${tdp}`}
+                              />
+                            </TableCell>
+                          ))}
+                          <TableCell colSpan={6} className="text-center text-muted-foreground text-xs">
+                            Future months
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
               </CardContent>
             </Card>
@@ -142,14 +427,57 @@ export default function DecisionCenter() {
           <TabsContent value="marketing" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Marketing & Pricing</CardTitle>
+                <CardTitle>Marketing & Pricing Strategy</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Set price and promotion spend for the next month. Balance competitiveness with profitability.
+                  Set prices and promotion budgets for each region-product combination.
                 </p>
-                <div className="p-8 text-center text-muted-foreground">
-                  Marketing form will be implemented here
+                <div className="border rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-48">Region</TableHead>
+                        <TableHead className="w-48">Product</TableHead>
+                        <TableHead className="w-40">Price ($)</TableHead>
+                        <TableHead className="w-40">Promotion Budget ($)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {marketingCombinations.map((combo: any, idx: number) => (
+                        <TableRow key={idx}>
+                          <TableCell className="font-medium">{combo.region}</TableCell>
+                          <TableCell>{combo.product}</TableCell>
+                          <TableCell className="p-1">
+                            <Input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              className="h-9"
+                              placeholder="0.00"
+                              value={getMarketingValue(combo.region, combo.product, "price")}
+                              onChange={(e) => saveMarketing(combo.region, combo.product, "price", e.target.value)}
+                              disabled={isSubmitted}
+                              data-testid={`input-price-${combo.region}-${combo.product}`}
+                            />
+                          </TableCell>
+                          <TableCell className="p-1">
+                            <Input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              className="h-9"
+                              placeholder="0.00"
+                              value={getMarketingValue(combo.region, combo.product, "promotionBudget")}
+                              onChange={(e) => saveMarketing(combo.region, combo.product, "promotionBudget", e.target.value)}
+                              disabled={isSubmitted}
+                              data-testid={`input-promotion-${combo.region}-${combo.product}`}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
               </CardContent>
             </Card>
@@ -162,11 +490,18 @@ export default function DecisionCenter() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Plan product movement from factories to distribution centers. Optimize routes and quantities.
+                  Plan shipments across the supply chain network. Specify routes, TDPs, products, and quantities.
                 </p>
-                <div className="p-8 text-center text-muted-foreground">
-                  Distribution form will be implemented here
-                </div>
+                <DistributionTable
+                  routes={routes}
+                  products={products}
+                  decisions={distributionDecisions}
+                  teamId={myTeam.id}
+                  gameId={gameId}
+                  currentRound={game.currentRound}
+                  isSubmitted={isSubmitted}
+                  onSave={saveDistributionMutation.mutate}
+                />
               </CardContent>
             </Card>
           </TabsContent>
@@ -174,15 +509,21 @@ export default function DecisionCenter() {
           <TabsContent value="trucking" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Trucking Capacity Planning</CardTitle>
+                <CardTitle>Trucking Capacity Booking</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Reserve trucking capacity for product movement. Choose between 30-pallet and 60-pallet trucks.
+                  Reserve trucking capacity for shipments. Choose between 30-pallet and 60-pallet trucks.
                 </p>
-                <div className="p-8 text-center text-muted-foreground">
-                  Trucking form will be implemented here
-                </div>
+                <TruckingTable
+                  routes={routes}
+                  bookings={truckBookings}
+                  teamId={myTeam.id}
+                  gameId={gameId}
+                  currentRound={game.currentRound}
+                  isSubmitted={isSubmitted}
+                  onSave={saveTruckMutation.mutate}
+                />
               </CardContent>
             </Card>
           </TabsContent>
@@ -190,15 +531,22 @@ export default function DecisionCenter() {
           <TabsContent value="production" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Production Planning</CardTitle>
+                <CardTitle>Production Scheduling</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Schedule manufacturing across production facilities. Set quantities and priorities for each product line.
+                  Schedule production across facilities. Set quantities and priorities (1 = highest priority).
                 </p>
-                <div className="p-8 text-center text-muted-foreground">
-                  Production form will be implemented here
-                </div>
+                <ProductionTable
+                  productionLines={productionLines}
+                  products={products}
+                  decisions={productionDecisions}
+                  teamId={myTeam.id}
+                  gameId={gameId}
+                  currentRound={game.currentRound}
+                  isSubmitted={isSubmitted}
+                  onSave={saveProductionMutation.mutate}
+                />
               </CardContent>
             </Card>
           </TabsContent>
@@ -206,23 +554,459 @@ export default function DecisionCenter() {
 
         <div className="mt-6 flex items-center justify-between p-4 border rounded-lg bg-muted/50">
           <div className="flex items-center gap-2 text-sm">
-            <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-            <span className="text-muted-foreground">
-              Review all decisions before submitting for Round {game.currentRound}
-            </span>
+            {isSubmitted ? (
+              <>
+                <CheckCircle2 className="h-4 w-4 text-primary" />
+                <span className="text-primary font-medium">
+                  Decisions submitted for Round {game.currentRound}
+                </span>
+              </>
+            ) : (
+              <>
+                <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                <span className="text-muted-foreground">
+                  Review all decisions before submitting for Round {game.currentRound}
+                </span>
+              </>
+            )}
           </div>
           <Button 
             size="lg"
+            disabled={isSubmitted || submitRoundMutation.isPending}
             data-testid="button-submit-round"
-            onClick={() => {
-              // TODO: Implement submission logic
-              console.log("Submit round decisions");
-            }}
+            onClick={() => submitRoundMutation.mutate()}
           >
-            Submit Round Decisions
+            {submitRoundMutation.isPending ? "Submitting..." : "Submit Round Decisions"}
           </Button>
         </div>
       </main>
+    </div>
+  );
+}
+
+// Distribution Table Component
+function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave }: any) {
+  const [localDecisions, setLocalDecisions] = useState<any[]>([]);
+
+  const getDecision = (routeId: string) => {
+    const local = localDecisions.find((d: any) => d.routeId === routeId);
+    if (local) return local;
+    
+    const existing = decisions.find(
+      (d: any) => d.teamId === teamId && d.round === currentRound && 
+      (d.fromLocationId + '-' + d.toLocationId) === routeId
+    );
+    
+    return existing || { 
+      tdp: 1, 
+      productId: products[0]?.id || '', 
+      quantityRequested: 0,
+      truck30Count: 0,
+      truck60Count: 0
+    };
+  };
+
+  const updateDecision = (routeId: string, field: string, value: any) => {
+    const route = routes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
+    if (!route) return;
+
+    const decision = getDecision(routeId);
+    const updated = { ...decision, [field]: value, routeId };
+    
+    setLocalDecisions((prev: any[]) => {
+      const filtered = prev.filter((d: any) => d.routeId !== routeId);
+      return [...filtered, updated];
+    });
+  };
+
+  const saveDecision = (routeId: string) => {
+    const route = routes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
+    if (!route) return;
+
+    const decision = getDecision(routeId);
+    onSave({
+      teamId,
+      gameId,
+      round: currentRound,
+      tdp: parseInt(decision.tdp),
+      fromLocation: route.fromLocation,
+      toLocation: route.toLocation,
+      fromLocationId: route.fromLocationId,
+      toLocationId: route.toLocationId,
+      productId: decision.productId,
+      quantityRequested: parseInt(decision.quantityRequested) || 0,
+      truck30Count: parseInt(decision.truck30Count) || 0,
+      truck60Count: parseInt(decision.truck60Count) || 0,
+    });
+
+    setLocalDecisions((prev: any[]) => prev.filter((d: any) => d.routeId !== routeId));
+  };
+
+  return (
+    <div className="border rounded-lg overflow-hidden">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-40">From</TableHead>
+            <TableHead className="w-40">To</TableHead>
+            <TableHead className="w-24">TDP</TableHead>
+            <TableHead className="w-48">Product</TableHead>
+            <TableHead className="w-32">Quantity</TableHead>
+            <TableHead className="w-32">30-Trucks</TableHead>
+            <TableHead className="w-32">60-Trucks</TableHead>
+            <TableHead className="w-24">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {routes.map((route: any) => {
+            const routeId = route.fromLocationId + '-' + route.toLocationId;
+            const decision = getDecision(routeId);
+            
+            return (
+              <TableRow key={routeId}>
+                <TableCell className="font-medium text-sm">{route.fromLocation}</TableCell>
+                <TableCell className="text-sm">{route.toLocation}</TableCell>
+                <TableCell className="p-1">
+                  <Select
+                    value={decision.tdp?.toString()}
+                    onValueChange={(val) => updateDecision(routeId, 'tdp', val)}
+                    disabled={isSubmitted}
+                  >
+                    <SelectTrigger className="h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">1</SelectItem>
+                      <SelectItem value="2">2</SelectItem>
+                      <SelectItem value="3">3</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
+                  <Select
+                    value={decision.productId}
+                    onValueChange={(val) => updateDecision(routeId, 'productId', val)}
+                    disabled={isSubmitted}
+                  >
+                    <SelectTrigger className="h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {products.map((p: any) => (
+                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
+                  <Input
+                    type="number"
+                    min="0"
+                    className="h-8"
+                    value={decision.quantityRequested}
+                    onChange={(e) => updateDecision(routeId, 'quantityRequested', e.target.value)}
+                    disabled={isSubmitted}
+                  />
+                </TableCell>
+                <TableCell className="p-1">
+                  <Input
+                    type="number"
+                    min="0"
+                    className="h-8"
+                    value={decision.truck30Count}
+                    onChange={(e) => updateDecision(routeId, 'truck30Count', e.target.value)}
+                    disabled={isSubmitted}
+                  />
+                </TableCell>
+                <TableCell className="p-1">
+                  <Input
+                    type="number"
+                    min="0"
+                    className="h-8"
+                    value={decision.truck60Count}
+                    onChange={(e) => updateDecision(routeId, 'truck60Count', e.target.value)}
+                    disabled={isSubmitted}
+                  />
+                </TableCell>
+                <TableCell className="p-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => saveDecision(routeId)}
+                    disabled={isSubmitted}
+                    data-testid={`button-save-distribution-${routeId}`}
+                  >
+                    <Save className="h-3 w-3" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+// Trucking Table Component
+function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmitted, onSave }: any) {
+  const [localBookings, setLocalBookings] = useState<any[]>([]);
+
+  const getBooking = (routeId: string, truckType: string) => {
+    const key = `${routeId}-${truckType}`;
+    const local = localBookings.find((b: any) => b.key === key);
+    if (local) return local;
+    
+    const route = routes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
+    const existing = bookings.find(
+      (b: any) => b.teamId === teamId && b.round === currentRound && 
+      b.fromLocationId === route?.fromLocationId && b.toLocationId === route?.toLocationId &&
+      b.truckType === truckType
+    );
+    
+    return existing || { tdp: 1, numberOfTrucks: 0, key };
+  };
+
+  const updateBooking = (routeId: string, truckType: string, field: string, value: any) => {
+    const key = `${routeId}-${truckType}`;
+    const booking = getBooking(routeId, truckType);
+    const updated = { ...booking, [field]: value, key };
+    
+    setLocalBookings((prev: any[]) => {
+      const filtered = prev.filter((b: any) => b.key !== key);
+      return [...filtered, updated];
+    });
+  };
+
+  const saveBooking = (routeId: string, truckType: string) => {
+    const route = routes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
+    if (!route) return;
+
+    const booking = getBooking(routeId, truckType);
+    onSave({
+      teamId,
+      gameId,
+      round: currentRound,
+      tdp: parseInt(booking.tdp),
+      fromLocationId: route.fromLocationId,
+      toLocationId: route.toLocationId,
+      truckType,
+      numberOfTrucks: parseInt(booking.numberOfTrucks) || 0,
+    });
+
+    const key = `${routeId}-${truckType}`;
+    setLocalBookings((prev: any[]) => prev.filter((b: any) => b.key !== key));
+  };
+
+  return (
+    <div className="border rounded-lg overflow-hidden">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-48">From</TableHead>
+            <TableHead className="w-48">To</TableHead>
+            <TableHead className="w-32">Truck Type</TableHead>
+            <TableHead className="w-24">TDP</TableHead>
+            <TableHead className="w-32">Number of Trucks</TableHead>
+            <TableHead className="w-24">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {routes.flatMap((route: any) => {
+            const routeId = route.fromLocationId + '-' + route.toLocationId;
+            return ['30', '60'].map((truckType) => {
+              const booking = getBooking(routeId, truckType);
+              
+              return (
+                <TableRow key={`${routeId}-${truckType}`}>
+                  <TableCell className="font-medium text-sm">{route.fromLocation}</TableCell>
+                  <TableCell className="text-sm">{route.toLocation}</TableCell>
+                  <TableCell className="text-sm">{truckType}-pallet</TableCell>
+                  <TableCell className="p-1">
+                    <Select
+                      value={booking.tdp?.toString()}
+                      onValueChange={(val) => updateBooking(routeId, truckType, 'tdp', val)}
+                      disabled={isSubmitted}
+                    >
+                      <SelectTrigger className="h-8">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1</SelectItem>
+                        <SelectItem value="2">2</SelectItem>
+                        <SelectItem value="3">3</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="p-1">
+                    <Input
+                      type="number"
+                      min="0"
+                      className="h-8"
+                      value={booking.numberOfTrucks}
+                      onChange={(e) => updateBooking(routeId, truckType, 'numberOfTrucks', e.target.value)}
+                      disabled={isSubmitted}
+                    />
+                  </TableCell>
+                  <TableCell className="p-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => saveBooking(routeId, truckType)}
+                      disabled={isSubmitted}
+                      data-testid={`button-save-truck-${routeId}-${truckType}`}
+                    >
+                      <Save className="h-3 w-3" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            });
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+// Production Table Component
+function ProductionTable({ productionLines, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave }: any) {
+  const [localDecisions, setLocalDecisions] = useState<any[]>([]);
+
+  const getDecision = (lineId: string) => {
+    const local = localDecisions.find((d: any) => d.lineId === lineId);
+    if (local) return local;
+    
+    const line = productionLines.find((l: any) => l.id === lineId);
+    const existing = decisions.find(
+      (d: any) => d.teamId === teamId && d.round === currentRound && d.productionLineId === lineId
+    );
+    
+    return existing || { 
+      tdp: 1, 
+      productId: line?.productIds[0] || products[0]?.id || '', 
+      quantity: 0,
+      priority: 1
+    };
+  };
+
+  const updateDecision = (lineId: string, field: string, value: any) => {
+    const decision = getDecision(lineId);
+    const updated = { ...decision, [field]: value, lineId };
+    
+    setLocalDecisions((prev: any[]) => {
+      const filtered = prev.filter((d: any) => d.lineId !== lineId);
+      return [...filtered, updated];
+    });
+  };
+
+  const saveDecision = (lineId: string) => {
+    const decision = getDecision(lineId);
+    onSave({
+      teamId,
+      gameId,
+      round: currentRound,
+      productionLineId: lineId,
+      productId: decision.productId,
+      tdp: parseInt(decision.tdp),
+      quantity: parseInt(decision.quantity) || 0,
+      priority: parseInt(decision.priority) || 1,
+    });
+
+    setLocalDecisions((prev: any[]) => prev.filter((d: any) => d.lineId !== lineId));
+  };
+
+  return (
+    <div className="border rounded-lg overflow-hidden">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-48">Production Line</TableHead>
+            <TableHead className="w-40">Capacity/TDP</TableHead>
+            <TableHead className="w-24">TDP</TableHead>
+            <TableHead className="w-48">Product</TableHead>
+            <TableHead className="w-32">Quantity</TableHead>
+            <TableHead className="w-32">Priority</TableHead>
+            <TableHead className="w-24">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {productionLines.map((line: any) => {
+            const decision = getDecision(line.id);
+            const lineProducts = products.filter((p: any) => line.productIds.includes(p.id));
+            
+            return (
+              <TableRow key={line.id}>
+                <TableCell className="font-medium text-sm">{line.name}</TableCell>
+                <TableCell className="text-sm">{line.capacityPerTDP} units</TableCell>
+                <TableCell className="p-1">
+                  <Select
+                    value={decision.tdp?.toString()}
+                    onValueChange={(val) => updateDecision(line.id, 'tdp', val)}
+                    disabled={isSubmitted}
+                  >
+                    <SelectTrigger className="h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">1</SelectItem>
+                      <SelectItem value="2">2</SelectItem>
+                      <SelectItem value="3">3</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
+                  <Select
+                    value={decision.productId}
+                    onValueChange={(val) => updateDecision(line.id, 'productId', val)}
+                    disabled={isSubmitted}
+                  >
+                    <SelectTrigger className="h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {lineProducts.map((p: any) => (
+                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
+                  <Input
+                    type="number"
+                    min="0"
+                    className="h-8"
+                    value={decision.quantity}
+                    onChange={(e) => updateDecision(line.id, 'quantity', e.target.value)}
+                    disabled={isSubmitted}
+                  />
+                </TableCell>
+                <TableCell className="p-1">
+                  <Input
+                    type="number"
+                    min="1"
+                    className="h-8"
+                    value={decision.priority}
+                    onChange={(e) => updateDecision(line.id, 'priority', e.target.value)}
+                    disabled={isSubmitted}
+                  />
+                </TableCell>
+                <TableCell className="p-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => saveDecision(line.id)}
+                    disabled={isSubmitted}
+                    data-testid={`button-save-production-${line.id}`}
+                  >
+                    <Save className="h-3 w-3" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     </div>
   );
 }
