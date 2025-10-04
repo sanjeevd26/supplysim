@@ -18,8 +18,9 @@ Preferred communication style: Simple, everyday language.
 **State Management**: TanStack Query for server state, React hooks for local state, WebSocket for real-time game state.
 **Routing**: Wouter for client-side routing.
 **Key Pages**: Landing, Lobby (game browsing/setup), Game (main gameplay dashboard with KPIs and navigation), Decision Center (comprehensive decision-making hub with 5 planning tabs).
-**Admin Game Setup**: Comprehensive form for configuring game parameters, including automatic creation of human and AI teams and supply chain seeding.
+**Admin Game Setup**: Comprehensive wizard for configuring game parameters, including automatic creation of human and AI teams and supply chain seeding. Step 7 features an interactive React Flow-based network diagram editor with drag-and-drop route management.
 **Decision Center**: Dedicated page for all decision-making with tabbed interface: (1) Forecast Plan - predict demand for next 3 months/9 TDPs, (2) Marketing Plan - set pricing and promotion budgets, (3) Distribution Plan - plan product movement, (4) Trucking Plan - reserve trucking capacity (30/60-pallet trucks), (5) Production Plan - schedule manufacturing with priorities. Features round submission workflow with validation and WebSocket broadcasting.
+**React Flow Network Editor**: Interactive drag-and-drop network diagram in game setup wizard (step 7) using @xyflow/react. Custom LocationNode components with connection handles (input/output ports), visual validation of factory→hub/depot and hub→depot flows, route creation via dragging between node handles, route deletion via edge click, and persistent node positioning stored in location_diagram_state table. Admin-only editable mode during game setup.
 
 ### Backend
 
@@ -48,6 +49,7 @@ Preferred communication style: Simple, everyday language.
 **Key Design Patterns**: UUID primary keys, upsert operations, timestamp tracking, Zod validation, enum-based status.
 **Supply Chain Seeding**: Automatic generation of a comprehensive supply chain network and historical sales data upon game creation.
 **Interactive Network Diagram**: Enhanced visualization component with hover tooltips showing route details (lead time, costs, efficiency), click-to-sticky popovers for detailed route information, and location selection to highlight connected routes. Supports both mouse and keyboard interactions.
+**Drag-and-Drop Network Editor**: React Flow-based interactive diagram editor allowing admins to create and delete routes via drag-and-drop during game setup. Node positions are persisted in location_diagram_state table with debounced auto-save. Route operations are validated (factory→hub/depot, hub→depot) and immediately synced with backend via TanStack Query mutations.
 
 ### Authentication and Authorization
 
