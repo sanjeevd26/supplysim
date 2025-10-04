@@ -513,10 +513,37 @@ export const routes = pgTable("routes", {
 
 export const insertRouteSchema = createInsertSchema(routes).omit({
   id: true,
+}).extend({
+  leadTimeTDPs: z.number().min(1, "Lead time must be at least 1 TDP").optional(),
+  truck30Cost: z.number().min(0, "Cost cannot be negative"),
+  truck60Cost: z.number().min(0, "Cost cannot be negative"),
+  truck30Efficiency: z.number().min(0).max(1, "Efficiency must be between 0 and 1").optional(),
+  truck60Efficiency: z.number().min(0).max(1, "Efficiency must be between 0 and 1").optional(),
 });
 
 export type InsertRoute = z.infer<typeof insertRouteSchema>;
 export type Route = typeof routes.$inferSelect;
+
+// Location Diagram State (stores node positions for network diagram)
+export const locationDiagramState = pgTable("location_diagram_state", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  locationId: varchar("location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  positionX: real("position_x").notNull(),
+  positionY: real("position_y").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertLocationDiagramStateSchema = createInsertSchema(locationDiagramState).omit({
+  id: true,
+  updatedAt: true,
+}).extend({
+  positionX: z.number(),
+  positionY: z.number(),
+});
+
+export type InsertLocationDiagramState = z.infer<typeof insertLocationDiagramStateSchema>;
+export type LocationDiagramState = typeof locationDiagramState.$inferSelect;
 
 // Sales History (TDP-level at Depot-Product granularity)
 export const salesHistory = pgTable("sales_history", {
