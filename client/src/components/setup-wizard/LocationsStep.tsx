@@ -166,7 +166,7 @@ export default function LocationsStep({ gameId, locations, regions }: LocationsS
           <TableRow>
             <SortableHeader column="name">Name</SortableHeader>
             <SortableHeader column="type">Type</SortableHeader>
-            <TableHead>Region</TableHead>
+            <SortableHeader column="regionId">Region</SortableHeader>
             <SortableHeader column="storageCostPerPalletPerTDP">Storage Cost ($/pallet/TDP)</SortableHeader>
             <TableHead className="w-[100px]">Actions</TableHead>
           </TableRow>
