@@ -25,6 +25,7 @@ import {
   insertProductionLineSchema,
   insertRouteSchema,
   insertSalesHistorySchema,
+  insertLocationDiagramStateSchema,
   type Game,
   type Team
 } from "@shared/schema";
@@ -2388,6 +2389,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       res.json({ success: true });
     } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Location Diagram State
+  app.get('/api/games/:gameId/diagram-state', requireAuth, async (req, res) => {
+    try {
+      const states = await storage.getLocationDiagramStatesByGame(req.params.gameId);
+      res.json(states);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  app.post('/api/games/:gameId/diagram-state', requireAdmin, async (req, res) => {
+    try {
+      const validated = insertLocationDiagramStateSchema.parse({
+        gameId: req.params.gameId,
+        ...req.body
+      });
+      const state = await storage.upsertLocationDiagramState(validated);
+      res.json(state);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Batch update diagram states
+  app.post('/api/games/:gameId/diagram-state/batch', requireAdmin, async (req, res) => {
+    try {
+      const { states } = req.body;
+      if (!Array.isArray(states)) {
+        return res.status(400).json({ message: 'States must be an array' });
+      }
+
+      const updatedStates = [];
+      for (const stateData of states) {
+        const validated = insertLocationDiagramStateSchema.parse({
+          gameId: req.params.gameId,
+          ...stateData
+        });
+        const state = await storage.upsertLocationDiagramState(validated);
+        updatedStates.push(state);
+      }
+      
+      res.json(updatedStates);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Validation error', errors: error.errors });
+      }
       res.status(400).json({ message: error.message });
     }
   });
