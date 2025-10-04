@@ -104,8 +104,12 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
 
   // Update team mutation
   const updateTeamMutation = useMutation({
-    mutationFn: async ({ id, teamName }: { id: string; teamName: string }) => {
-      const res = await apiRequest("PATCH", `/api/teams/${id}`, { teamName });
+    mutationFn: async ({ id, teamName, isAI }: { id: string; teamName?: string; isAI?: boolean }) => {
+      const updateData: any = {};
+      if (teamName !== undefined) updateData.teamName = teamName;
+      if (isAI !== undefined) updateData.isAI = isAI;
+      
+      const res = await apiRequest("PATCH", `/api/teams/${id}`, updateData);
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || "Failed to update team");
@@ -290,7 +294,7 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
     createTeamMutation.mutate(newTeam);
   };
 
-  const handleUpdateTeam = (team: Team, newName: string) => {
+  const handleUpdateTeam = (team: Team, newName: string, newIsAI?: boolean) => {
     if (!newName.trim()) {
       toast({
         title: "Validation error",
@@ -299,7 +303,11 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
       });
       return;
     }
-    updateTeamMutation.mutate({ id: team.id, teamName: newName });
+    updateTeamMutation.mutate({ 
+      id: team.id, 
+      teamName: newName,
+      isAI: newIsAI !== undefined ? newIsAI : team.isAI
+    });
   };
 
   const handleDeleteTeam = (team: Team) => {
@@ -661,7 +669,7 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
             <DialogHeader>
               <DialogTitle>Edit Team: {editingTeam.teamName}</DialogTitle>
               <DialogDescription>
-                Update the team name
+                Update team settings
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -672,12 +680,19 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                   defaultValue={editingTeam.teamName}
                   placeholder="Team Alpha"
                   data-testid="input-edit-team-name"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleUpdateTeam(editingTeam, (e.target as HTMLInputElement).value);
-                    }
-                  }}
                 />
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="edit-team-ai"
+                  defaultChecked={editingTeam.isAI}
+                  className="h-4 w-4 rounded border-gray-300"
+                  data-testid="checkbox-edit-team-ai"
+                />
+                <Label htmlFor="edit-team-ai" className="text-sm font-normal">
+                  AI Team (computer-controlled)
+                </Label>
               </div>
             </div>
             <DialogFooter>
@@ -686,8 +701,9 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
               </Button>
               <Button 
                 onClick={(e) => {
-                  const input = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-name') as HTMLInputElement);
-                  handleUpdateTeam(editingTeam, input.value);
+                  const nameInput = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-name') as HTMLInputElement);
+                  const aiCheckbox = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-ai') as HTMLInputElement);
+                  handleUpdateTeam(editingTeam, nameInput.value, aiCheckbox.checked);
                 }}
                 disabled={updateTeamMutation.isPending}
                 data-testid="button-confirm-edit-team"

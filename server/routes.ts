@@ -2,6 +2,9 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
+import { db } from "./db";
+import { teams, participants } from "@shared/schema";
+import { eq } from "drizzle-orm";
 import { 
   insertGameSchema, 
   gameSetupSchema,
@@ -712,6 +715,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const teams = await storage.getTeamsByGame(req.params.gameId);
       res.json(teams);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Update a team
+  app.patch('/api/teams/:id', requireAdmin, async (req, res) => {
+    try {
+      const team = await storage.getTeam(req.params.id);
+      if (!team) {
+        return res.status(404).json({ message: 'Team not found' });
+      }
+
+      const updateData: any = {};
+      if (req.body.teamName !== undefined) {
+        updateData.teamName = req.body.teamName;
+      }
+      if (req.body.isAI !== undefined) {
+        updateData.isAI = req.body.isAI;
+      }
+
+      const updatedTeam = await storage.updateTeam(req.params.id, updateData);
+      
+      if (!updatedTeam) {
+        return res.status(404).json({ message: 'Failed to update team' });
+      }
+
+      // Broadcast team updated
+      broadcastToGame(team.gameId, {
+        type: 'team_updated',
+        gameId: team.gameId,
+        team: updatedTeam,
+      });
+
+      res.json(updatedTeam);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Delete a team
+  app.delete('/api/teams/:id', requireAdmin, async (req, res) => {
+    try {
+      const team = await storage.getTeam(req.params.id);
+      if (!team) {
+        return res.status(404).json({ message: 'Team not found' });
+      }
+
+      // Delete associated participants first
+      const gameParticipants = await storage.getParticipantsByGame(team.gameId);
+      const teamParticipants = gameParticipants.filter(p => p.teamId === req.params.id);
+      
+      for (const participant of teamParticipants) {
+        if (participant.userId) {
+          await storage.deleteUser(participant.userId);
+        }
+        // Delete participant record
+        await db.delete(participants).where(eq(participants.id, participant.id));
+      }
+
+      // Delete the team from database
+      await db.delete(teams).where(eq(teams.id, req.params.id));
+
+      // Broadcast game update (teams changed)
+      const updatedGame = await storage.getGame(team.gameId);
+      if (updatedGame) {
+        broadcastToGame(team.gameId, {
+          type: 'game_updated',
+          gameId: team.gameId,
+          game: updatedGame,
+        });
+      }
+
+      res.json({ message: 'Team deleted successfully' });
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
