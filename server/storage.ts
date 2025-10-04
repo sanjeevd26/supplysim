@@ -16,7 +16,8 @@ import {
   type SalesHistory, type InsertSalesHistory,
   type ProductionDecision, type InsertProductionDecision,
   type FactoryInventory, type InsertFactoryInventory,
-  type LocationInventory, type InsertLocationInventory
+  type LocationInventory, type InsertLocationInventory,
+  type ProductionResult, type InsertProductionResult
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import session from "express-session";
@@ -113,6 +114,11 @@ export interface IStorage {
   createFactoryInventory(inventory: InsertFactoryInventory): Promise<FactoryInventory>;
   getFactoryInventoryByTeamAndRound(teamId: string, round: number, tdp: number): Promise<FactoryInventory[]>;
   getFactoryInventoryByGame(gameId: string): Promise<FactoryInventory[]>;
+
+  // Production Results
+  createProductionResult(result: InsertProductionResult): Promise<ProductionResult>;
+  getProductionResultsByGameRoundTDP(gameId: string, round: number, tdp: number): Promise<ProductionResult[]>;
+  getPreviousTDPProduction(gameId: string, round: number, tdp: number): Promise<ProductionResult[]>;
 
   // Location Inventory (Hubs and Depots)
   createLocationInventory(inventory: InsertLocationInventory): Promise<LocationInventory>;

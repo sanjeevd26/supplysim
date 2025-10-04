@@ -285,6 +285,36 @@ export const insertFactoryInventorySchema = createInsertSchema(factoryInventory)
 export type InsertFactoryInventory = z.infer<typeof insertFactoryInventorySchema>;
 export type FactoryInventory = typeof factoryInventory.$inferSelect;
 
+// Production Results (tracks actual production output for validation and analytics)
+export const productionResults = pgTable("production_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  tdp: integer("tdp").notNull(), // TDP when production executed
+  productionLineId: varchar("production_line_id").notNull().references(() => productionLines.id, { onDelete: 'cascade' }),
+  factoryId: varchar("factory_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  plannedQuantity: integer("planned_quantity").notNull(), // What was requested
+  producedQuantity: integer("produced_quantity").notNull(), // What was actually produced
+  efficiencyLoss: real("efficiency_loss").notNull().default(0), // Percentage loss from capacity constraints
+  changeoverApplied: boolean("changeover_applied").notNull().default(false), // Whether 3% changeover penalty was applied
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertProductionResultSchema = createInsertSchema(productionResults).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+  plannedQuantity: z.number().min(0, "Planned quantity cannot be negative"),
+  producedQuantity: z.number().min(0, "Produced quantity cannot be negative"),
+  efficiencyLoss: z.number().min(0).max(100, "Efficiency loss must be between 0 and 100"),
+});
+
+export type InsertProductionResult = z.infer<typeof insertProductionResultSchema>;
+export type ProductionResult = typeof productionResults.$inferSelect;
+
 // Location Inventory (Hubs and Depots - tracks inventory after distribution)
 export const locationInventory = pgTable("location_inventory", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

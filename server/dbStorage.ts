@@ -17,9 +17,10 @@ import {
   type ProductionDecision, type InsertProductionDecision,
   type FactoryInventory, type InsertFactoryInventory,
   type LocationInventory, type InsertLocationInventory,
+  type ProductionResult, type InsertProductionResult,
   users, games, teams, participants, forecasts, pricing, distribution,
   roundResults, regions, categories, products, locations, productionLines,
-  routes, salesHistory, productionDecisions, factoryInventory, locationInventory
+  routes, salesHistory, productionDecisions, factoryInventory, locationInventory, productionResults
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -501,6 +502,47 @@ export class DbStorage implements IStorage {
   async getFactoryInventoryByGame(gameId: string): Promise<FactoryInventory[]> {
     return await db.query.factoryInventory.findMany({
       where: eq(factoryInventory.gameId, gameId),
+    });
+  }
+
+  // Production Results
+  async createProductionResult(result: InsertProductionResult): Promise<ProductionResult> {
+    const [created] = await db.insert(productionResults).values(result).returning();
+    return created;
+  }
+
+  async getProductionResultsByGameRoundTDP(gameId: string, round: number, tdp: number): Promise<ProductionResult[]> {
+    return await db.query.productionResults.findMany({
+      where: and(
+        eq(productionResults.gameId, gameId),
+        eq(productionResults.round, round),
+        eq(productionResults.tdp, tdp)
+      ),
+    });
+  }
+
+  async getPreviousTDPProduction(gameId: string, round: number, tdp: number): Promise<ProductionResult[]> {
+    // Calculate previous TDP coordinates
+    let prevRound = round;
+    let prevTDP = tdp - 1;
+    
+    // Handle round rollover: if current is Round n TDP 1, previous is Round n-1 TDP 3
+    if (prevTDP < 1) {
+      prevTDP = 3;
+      prevRound = round - 1;
+    }
+    
+    // Return empty if we're in Round 1 TDP 1 (no previous production)
+    if (prevRound < 1) {
+      return [];
+    }
+    
+    return await db.query.productionResults.findMany({
+      where: and(
+        eq(productionResults.gameId, gameId),
+        eq(productionResults.round, prevRound),
+        eq(productionResults.tdp, prevTDP)
+      ),
     });
   }
 
