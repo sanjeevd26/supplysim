@@ -6,7 +6,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import Login from "@/pages/Login";
-import Landing from "@/pages/Landing";
 import Lobby from "@/pages/Lobby";
 import Game from "@/pages/Game";
 import ObserverGameView from "@/pages/ObserverGameView";
@@ -22,8 +21,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={Login} />
-      <ProtectedRoute path="/" component={Landing} />
-      <ProtectedRoute path="/lobby" component={Lobby} />
+      <ProtectedRoute path="/" component={Lobby} />
       <ProtectedRoute path="/game/:gameId" component={Game} />
       <ProtectedRoute path="/game/:gameId/observe" component={ObserverGameView} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
