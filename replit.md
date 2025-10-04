@@ -46,7 +46,7 @@ Preferred communication style: Simple, everyday language.
 **Schema Design**: Core tables for users, games, teams, participants, decisions, supply chain configuration, and sales history.
 **Key Design Patterns**: UUID primary keys, upsert operations, timestamp tracking, Zod validation, enum-based status.
 **Supply Chain Seeding**: Automatic generation of a comprehensive supply chain network and historical sales data upon game creation.
-**Network Diagram Visualization**: Frontend component for visualizing the supply chain network.
+**Interactive Network Diagram**: Enhanced visualization component with hover tooltips showing route details (lead time, costs, efficiency), click-to-sticky popovers for detailed route information, and location selection to highlight connected routes. Supports both mouse and keyboard interactions.
 
 ### Authentication and Authorization
 
