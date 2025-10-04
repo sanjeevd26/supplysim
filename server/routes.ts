@@ -188,26 +188,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Seed supply chain configuration
       try {
+        console.log('[Game Creation] Starting supply chain seeding...');
         await storage.seedSupplyChainForGame(game.id);
+        console.log('[Game Creation] Seeding completed, fetching game...');
         // Fetch the updated game with configurationStatus = 'configured'
         const updatedGame = await storage.getGame(game.id);
+        console.log('[Game Creation] Game fetched, preparing response...');
         if (updatedGame) {
           // Include team credentials in response for admin to distribute
+          console.log('[Game Creation] Sending response with credentials...');
           res.json({ 
             ...updatedGame, 
             teamCredentials: teamCredentials.length > 0 ? teamCredentials : undefined 
           });
+          console.log('[Game Creation] Response sent, broadcasting...');
           // Broadcast game update to all connected clients
           broadcastToGame(updatedGame.id, { 
             type: 'game_updated', 
             gameId: updatedGame.id,
             game: updatedGame 
           });
+          console.log('[Game Creation] Broadcast complete');
         } else {
+          console.log('[Game Creation] Game not found after seeding, sending original game');
           res.json(game);
         }
       } catch (seedError: any) {
-        console.error('Failed to seed supply chain configuration:', seedError);
+        console.error('[Game Creation] Failed to seed supply chain configuration:', seedError);
+        console.error('[Game Creation] Stack:', seedError.stack);
         // Return the game in draft status if seeding fails
         res.json(game);
       }

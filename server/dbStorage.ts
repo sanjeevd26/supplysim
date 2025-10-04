@@ -1190,9 +1190,10 @@ export class DbStorage implements IStorage {
     
     calibrateRevenueSplits();
 
-    await Promise.all(
-      salesHistoryToCreate.map(sh => this.createSalesHistory(sh))
-    );
+    // Bulk insert sales history for performance
+    console.log(`[Sales History] Bulk inserting ${salesHistoryToCreate.length} records...`);
+    await db.insert(salesHistory).values(salesHistoryToCreate);
+    console.log('[Sales History] All records inserted successfully');
 
     // Step 5: Generate initial inventory using AI
     console.log('\n[Game Setup] Generating initial inventory with strategic scarcity...');

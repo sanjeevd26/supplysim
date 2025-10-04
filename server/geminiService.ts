@@ -655,28 +655,15 @@ export async function calculateInitialInventory(
   // Step 2: Set target inventory (93-95% of projected Round 1 demand for scarcity)
   const scarcityFactor = 0.94; // 6% scarcity
   
-  // Try AI-based calculation first
-  try {
-    const aiResult = await calculateInitialInventoryWithAI(
-      gameId,
-      locations,
-      products,
-      routes,
-      productDemandPerTDP,
-      scarcityFactor
-    );
-    return aiResult;
-  } catch (error) {
-    console.error('[Initial Inventory] AI calculation failed:', error);
-    console.log('[Initial Inventory] Falling back to deterministic calculation');
-    return calculateFallbackInitialInventory(
-      locations,
-      products,
-      routes,
-      productDemandPerTDP,
-      scarcityFactor
-    );
-  }
+  // TEMPORARY: Skip AI due to Gemini SDK hanging issue - use deterministic calculation
+  console.log('[Initial Inventory] Using deterministic calculation (AI temporarily disabled)');
+  return calculateFallbackInitialInventory(
+    locations,
+    products,
+    routes,
+    productDemandPerTDP,
+    scarcityFactor
+  );
 }
 
 /**
@@ -761,13 +748,20 @@ OUTPUT FORMAT (JSON):
 
 Calculate inventory ensuring strategic scarcity while maintaining realistic distribution.`;
 
-  const response = await ai.models.generateContent({
+  // Add timeout wrapper (15 seconds for initial inventory calculation)
+  const timeout = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Initial inventory calculation timeout')), 15000)
+  );
+
+  const geminiCall = ai.models.generateContent({
     model: "gemini-2.5-flash",
     config: {
       responseMimeType: "application/json",
     },
     contents: prompt,
   });
+
+  const response = await Promise.race([geminiCall, timeout]) as Awaited<typeof geminiCall>;
 
   const text = response.text || "{}";
   
