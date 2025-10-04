@@ -140,6 +140,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk delete users (Admin only)
+  app.post('/api/users/bulk-delete', requireAdmin, async (req, res) => {
+    try {
+      const { ids } = req.body;
+
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ message: 'Invalid request: ids array is required' });
+      }
+
+      // Prevent deleting yourself
+      if (ids.includes(req.user!.id)) {
+        return res.status(400).json({ message: 'Cannot delete your own account' });
+      }
+
+      let deletedCount = 0;
+      const errors: string[] = [];
+
+      for (const id of ids) {
+        try {
+          const deleted = await storage.deleteUser(id);
+          if (deleted) {
+            deletedCount++;
+          }
+        } catch (error: any) {
+          errors.push(`Failed to delete user ${id}: ${error.message}`);
+        }
+      }
+
+      res.json({ 
+        message: `Successfully deleted ${deletedCount} user(s)`,
+        deletedCount,
+        errors: errors.length > 0 ? errors : undefined
+      });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
   // Game management APIs
   
   // Get all games (Admin sees all, Player sees only their own)
@@ -353,6 +391,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         res.status(500).json({ message: 'Failed to delete game' });
       }
+    } catch (error: any) {
+      res.status(400).json({ message: error.message });
+    }
+  });
+
+  // Bulk delete games (Admin only)
+  app.post('/api/games/bulk-delete', requireAdmin, async (req, res) => {
+    try {
+      const { ids } = req.body;
+
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ message: 'Invalid request: ids array is required' });
+      }
+
+      let deletedCount = 0;
+      const errors: string[] = [];
+
+      for (const gameId of ids) {
+        try {
+          const game = await storage.getGame(gameId);
+          if (!game) {
+            errors.push(`Game ${gameId} not found`);
+            continue;
+          }
+
+          const deleted = await storage.deleteGame(gameId);
+          if (deleted) {
+            deletedCount++;
+            // Notify all connected clients about game deletion
+            broadcastToGame(gameId, {
+              type: 'game_deleted',
+              gameId: gameId,
+            });
+          }
+        } catch (error: any) {
+          errors.push(`Failed to delete game ${gameId}: ${error.message}`);
+        }
+      }
+
+      res.json({ 
+        message: `Successfully deleted ${deletedCount} game(s)`,
+        deletedCount,
+        errors: errors.length > 0 ? errors : undefined
+      });
     } catch (error: any) {
       res.status(400).json({ message: error.message });
     }
