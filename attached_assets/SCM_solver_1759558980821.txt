@@ -1,0 +1,234 @@
+import pandas as pd
+import numpy as np
+from ortools.linear_solver import pywraplp
+from ortools.init import pywrapinit
+
+demand = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Demand': [1350, 1080, 900, 450, 270]
+}
+
+demand = pd.DataFrame(demand)
+
+prod_rate = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Production_per_day': [150, 180, 90, 75, 45]
+}
+
+prod_rate = pd.DataFrame(prod_rate)
+
+lead_time = {
+    'Distribution_Centre': ['X', 'Y', 'Z'],
+    'Lead_Time':[1, 3, 5]
+}
+lead_time = pd.DataFrame(lead_time)
+
+starting_inv = {
+    'SKU' : ['A', 'B', 'C', 'D', 'E'],
+    'X' : [50, 30, 27, 7, 5],
+    'Y' : [100, 60, 53, 15, 10],
+    'Z' : [150, 90, 80, 23, 15],
+}
+
+starting_inv = pd.DataFrame(starting_inv)
+
+price_data = {
+    'SKU': ['A', 'B', 'C', 'D', 'E'],
+    'Selling_Price': [16, 22, 48, 45, 120],
+    'Profit_Margin': [0.15, 0.10, 0.09, 0.12, 0.08]
+}
+
+price_data = pd.DataFrame(price_data)
+
+holidays = [8, 15, 22, 29, 14, 21]
+DC = ['X', 'Y', 'Z']
+SKU = ['A', 'B', 'C', 'D', 'E']
+days = [i for i in range(1, 31)]
+
+model = pywraplp.Solver.CreateSolver('SCIP')
+model.set_time_limit(60 * 1000 * 30)
+
+prod_quantity_sku_day = {}
+prod_quantity_sku_day_flag = {}
+dispatch_quantity_sku_day_dc = {}
+for i in SKU:
+    max_prod = prod_rate[prod_rate["SKU"] == i]["Production_per_day"].item()
+    for j in days:
+        prod_quantity_sku_day[(i, j)] = model.IntVar(name=f"prod_quantity_sku_day_{i}_{j}", lb=0, ub=max_prod)
+        prod_quantity_sku_day_flag[(i, j)] = model.BoolVar(name=f"prod_quantity_sku_day_flag_{i}_{j}")
+        for k in DC:
+            dispatch_quantity_sku_day_dc[(i, j, k)] = model.IntVar(name=f"dispatch_quantity_sku_day_dc_{i}_{j}_{k}", lb=0, ub=max_prod)
+
+            
+incoming_inv_dc_sku_day = {}
+starting_stock_dc_sku_day = {}
+starting_stock_dc_sku_day_flag = {}
+sold_stock_dc_sku_day = {}
+closing_stock_dc_sku_day = {}
+for i in DC:
+    for j in SKU:
+        for k in days:
+            incoming_inv_dc_sku_day[(i, j, k)] = model.IntVar(name=f"incoming_inv_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+            starting_stock_dc_sku_day[(i, j, k)] = model.IntVar(name=f"starting_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+            starting_stock_dc_sku_day_flag[(i, j, k)] = model.BoolVar(name=f"starting_stock_dc_sku_day_flag_{i}_{j}")
+            sold_stock_dc_sku_day[(i, j, k)] = model.IntVar(name=f"sold_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+            closing_stock_dc_sku_day[(i, j, k)] = model.IntVar(name=f"closing_stock_dc_sku_day_{i}_{j}_{k}", lb=0, ub=100000)
+
+## Objective Function
+
+model.Maximize(sum(sold_stock_dc_sku_day[(i, j, k)] * 
+                   price_data[price_data['SKU'] == j]["Selling_Price"].item() *
+                  price_data[price_data['SKU'] == j]["Profit_Margin"].item()
+                  for i in DC for j in SKU for k in days))
+
+## Constraints
+
+# Constraint 1: In a day only one SKU can be produced in the production plant.
+for i in days:
+    if i not in holidays:
+        model.Add(sum(prod_quantity_sku_day_flag[(j, i)] for j in SKU) == 1)
+    else:
+        model.Add(sum(prod_quantity_sku_day_flag[(j, i)] for j in SKU) == 0)
+
+# Constraint 2: If on a day an SKU is launched in the production plant then at the end of day 
+# the output should be equal to the rate of production per day
+for i in SKU:
+    max_prod = prod_rate[prod_rate["SKU"] == i]["Production_per_day"].item()
+    for j in days:
+        model.Add(prod_quantity_sku_day[(i, j)] >= max_prod * prod_quantity_sku_day_flag[(i, j)])
+        model.Add(prod_quantity_sku_day[(i, j)] <= max_prod - max_prod * (1 - prod_quantity_sku_day_flag[(i, j)]))
+
+# Constraint 3: The sum of dispatch quantity of a SKU from production plant to DCs is equal to the production quantity
+# of the SKU on the previous day.
+for i in SKU:
+    for j in days:
+        if j > 1:
+            model.Add(sum(dispatch_quantity_sku_day_dc[(i, j, k)] for k in DC) == prod_quantity_sku_day[(i, j-1)])
+        else:
+            model.Add(sum(dispatch_quantity_sku_day_dc[(i, j, k)] for k in DC) == 0)
+
+# Constraint 4: The incoming inventory at a DC for a SKU is equal to the dispatch quantity from production plant on the day
+# whose difference with the current day is equal to the lead time of the production plant to the DC.
+for i in DC:
+    for j in SKU:
+        for k in days:
+            dispatch_day = k - lead_time[lead_time["Distribution_Centre"] == i]["Lead_Time"].item()
+            if dispatch_day > 0:
+                model.Add(incoming_inv_dc_sku_day[(i, j, k)] == dispatch_quantity_sku_day_dc[(j, k, i)])
+            else:
+                model.Add(incoming_inv_dc_sku_day[(i, j, k)] == 0)
+
+# Constraint 5: The closing stock for a SKU at DC at day level is equal to (starting stock - sold stock) + incoming inventory
+# on that day.
+for i in DC:
+    for j in SKU:
+        for k in days:
+            model.Add((starting_stock_dc_sku_day[(i, j, k)] - sold_stock_dc_sku_day[(i, j, k)]) + 
+                      incoming_inv_dc_sku_day[(i, j, k)] == closing_stock_dc_sku_day[(i, j, k)])
+
+# Constraint 6: The closing inventory of previous day is equal to the starting inventory of next day.
+for i in DC:
+    for j in SKU:
+        for k in days:
+            if k > 1:
+                p = k - 1 # previous day
+                model.Add(starting_stock_dc_sku_day[(i, j, k)] == closing_stock_dc_sku_day[(i, j, p)])
+            else:
+                model.Add(starting_stock_dc_sku_day[(i, j, k)] == 
+                          starting_inv[starting_inv['SKU'] == j][i].item())
+
+# Contraint 7: The units sold for a SKU on a day at a DC is equal to the demand or starting inventory whichever is minimum.
+M = 100000
+for i in DC:
+    for j in SKU:
+        demand_day_level = (demand[demand["SKU"] == j]['Demand'].item() / 3) / 30
+        for k in days:
+#             model.Add((demand_day_level - starting_stock_dc_sku_day[(i, j, k)]) <= M * starting_stock_dc_sku_day_flag[(i, j, k)])
+#             model.Add((starting_stock_dc_sku_day[(i, j, k)] - demand_day_level) <= M * (1 - starting_stock_dc_sku_day_flag[(i, j, k)]))
+            model.Add(sold_stock_dc_sku_day[(i, j, k)] <= demand_day_level)
+            model.Add(sold_stock_dc_sku_day[(i, j, k)] <= starting_stock_dc_sku_day[(i, j, k)])
+            model.Add(sold_stock_dc_sku_day[(i, j, k)] >= demand_day_level - M * (1 - starting_stock_dc_sku_day_flag[(i, j, k)]))
+            model.Add(sold_stock_dc_sku_day[(i, j, k)] >= starting_stock_dc_sku_day[(i, j, k)] - 
+                      M * starting_stock_dc_sku_day_flag[(i, j, k)])
+
+print('Number of constraints =', model.NumConstraints())
+
+## Solve Model
+
+status = model.Solve()
+
+if (status == pywraplp.Solver.OPTIMAL) or (status == pywraplp.Solver.FEASIBLE):
+    print('Solution:')
+    print('Objective value =', model.Objective().Value())
+else:
+    print('The problem does not have a solution.')
+
+## Output Generation
+
+output_df = pd.DataFrame(columns=['SKU', 'Quantity']+list(sorted(days)))
+
+prod_index = 0
+demand_index = prod_index + 1
+dispatch_index = prod_index + 2
+received_index = prod_index + 3
+start_inv_index = prod_index + 4
+sold_index = prod_index + 5 
+index = sold_index
+
+for sku in SKU:
+    for dc in DC:
+        for day in days:
+            output_df.at[prod_index, "SKU"] = sku
+            output_df.at[prod_index, "Quantity"]  = "Production"
+            output_df.at[prod_index, day] = round(prod_quantity_sku_day[(sku, day)].solution_value())
+            
+            output_df.at[demand_index, "SKU"] = sku
+            output_df.at[demand_index, "Quantity"]  = f"Demand_at_{dc}"
+            output_df.at[demand_index, day] = (demand[demand["SKU"] == sku]['Demand'].item() / 3) / 30
+            
+            output_df.at[dispatch_index, "SKU"] = sku
+            output_df.at[dispatch_index, "Quantity"]  = f"Dispatch_to_{dc}"
+            if dispatch_quantity_sku_day_dc[(sku, day, dc)].solution_value() >= 0:
+                output_df.at[dispatch_index, day] = round(dispatch_quantity_sku_day_dc[(sku, day, dc)].solution_value())
+            else:
+                output_df.at[dispatch_index, day] = 0
+            
+            output_df.at[received_index, "SKU"] = sku
+            output_df.at[received_index, "Quantity"]  = f"Inventory_received_at_{dc}"
+            if incoming_inv_dc_sku_day[(dc, sku, day)].solution_value() >= 0:
+                output_df.at[received_index, day] = round(incoming_inv_dc_sku_day[(dc, sku, day)].solution_value())
+            else:
+                output_df.at[received_index, day] = 0
+            
+            output_df.at[start_inv_index, "SKU"] = sku
+            output_df.at[start_inv_index, "Quantity"]  = f"Starting_Stock_at_{dc}"
+            if starting_stock_dc_sku_day[(dc, sku, day)].solution_value() >= 0:
+                output_df.at[start_inv_index, day] = round(starting_stock_dc_sku_day[(dc, sku, day)].solution_value())
+            else:
+                output_df.at[start_inv_index, day] = 0
+                
+            output_df.at[sold_index, "SKU"] = sku
+            output_df.at[sold_index, "Quantity"]  = f"Inventory_sold_at_{dc}"
+            if sold_stock_dc_sku_day[(dc, sku, day)].solution_value() >= 0:
+                output_df.at[sold_index, day] = round(sold_stock_dc_sku_day[(dc, sku, day)].solution_value())
+            else:
+                output_df.at[sold_index, day] = 0
+
+            
+
+        demand_index += 5
+        dispatch_index += 5
+        received_index += 5
+        start_inv_index += 5
+        sold_index += 5
+        index = sold_index
+    
+    prod_index = index - 5
+    demand_index = prod_index + 1
+    dispatch_index = prod_index + 2
+    received_index = prod_index + 3
+    start_inv_index = prod_index + 4
+    sold_index = prod_index + 5
+
+output_df.set_index(["SKU", "Quantity"]).to_excel("./Output.xlsx", index=True)
+
