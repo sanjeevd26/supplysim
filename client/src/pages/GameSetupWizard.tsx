@@ -17,7 +17,7 @@ import RegionsStep from "@/components/setup-wizard/RegionsStep";
 import ProductsStep from "@/components/setup-wizard/ProductsStep";
 import LocationsStep from "@/components/setup-wizard/LocationsStep";
 import ProductionLinesStep from "@/components/setup-wizard/ProductionLinesStep";
-import NetworkDiagram from "@/components/NetworkDiagram";
+import ReactFlowNetworkDiagram from "@/components/ReactFlowNetworkDiagram";
 import RoutesStep from "@/components/setup-wizard/RoutesStep";
 import SalesHistoryStep from "@/components/setup-wizard/SalesHistoryStep";
 import FinalizeStep from "@/components/setup-wizard/FinalizeStep";
@@ -227,7 +227,7 @@ export default function GameSetupWizard() {
             {currentStep === 4 && <ProductsStep gameId={gameId} categories={categories} products={products} />}
             {currentStep === 5 && <LocationsStep gameId={gameId} locations={locations} regions={regions} />}
             {currentStep === 6 && <ProductionLinesStep gameId={gameId} productionLines={productionLines} locations={locations} products={products} categories={categories} />}
-            {currentStep === 7 && <NetworkDiagram locations={locations} routes={routes} products={products} productionLines={productionLines} categories={categories} regions={regions} />}
+            {currentStep === 7 && <ReactFlowNetworkDiagram gameId={gameId} locations={locations} routes={routes} products={products} productionLines={productionLines} categories={categories} regions={regions} editable={true} />}
             {currentStep === 8 && <RoutesStep gameId={gameId} routes={routes} locations={locations} />}
             {currentStep === 9 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} regions={regions} categories={categories} />}
             {currentStep === 10 && <FinalizeStep game={game} regions={regions} products={products} locations={locations} productionLines={productionLines} routes={routes} salesHistory={salesHistory} />}
