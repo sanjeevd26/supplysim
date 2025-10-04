@@ -1,7 +1,7 @@
 import { storage } from "./storage";
 import { simulateRound, createRoundResult } from "./simulation";
 import { broadcastToGame, sendNotification } from "./ws";
-import { generateAIDecisionsWithGemini } from "./aiEngine";
+import { generateMLAIDecisions } from "./mlAIEngine";
 import { generateCompetitiveMarketDemands, allocateCompetitiveDemand } from "./competitiveDemandEngine";
 import type { Team, Forecast, Pricing, Distribution, RoundResult } from "@shared/schema";
 
@@ -40,7 +40,7 @@ export async function advanceRound(gameId: string): Promise<void> {
       const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound);
       
       if (forecasts.length === 0 || pricing.length === 0 || distribution.length === 0) {
-        await generateAIDecisionsWithGemini(gameId, team.id, currentRound);
+        await generateMLAIDecisions(gameId, team.id, currentRound);
       }
     }
   }
@@ -324,9 +324,9 @@ async function processTeamRound_OLD(gameId: string, team: Team, round: number): 
     }
   }
 
-  // If team is AI and has no decisions, generate them using Gemini-enhanced AI engine
+  // If team is AI and has no decisions, generate them using ML AI engine
   if (team.isAI && (forecasts.length === 0 || pricing.length === 0 || distribution.length === 0)) {
-    await generateAIDecisionsWithGemini(gameId, team.id, round);
+    await generateMLAIDecisions(gameId, team.id, round);
     // Re-fetch decisions after generating
     const newForecasts = await storage.getForecastsByTeamAndRound(team.id, round);
     const newPricing = await storage.getPricingByTeamAndRound(team.id, round);

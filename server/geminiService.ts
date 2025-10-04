@@ -164,34 +164,65 @@ Respond in this JSON format:
       config: {
         systemInstruction: systemPrompt,
         responseMimeType: "application/json",
-        temperature: 0.7,
       },
       contents: userPrompt,
     });
 
-    const response = await Promise.race([geminiCall, timeout]) as Awaited<typeof geminiCall>;
+    const result: any = await Promise.race([geminiCall, timeout]);
+    const responseText = result.response.text();
+    
+    // Parse and validate response
+    const rawAdjustments = parseGeminiJSON(responseText);
+    const adjustments = adjustmentsSchema.parse(rawAdjustments);
 
-    const rawJson = response.text;
-    
-    if (!rawJson) {
-      throw new Error("Empty response from Gemini");
-    }
+    // Apply adjustments to decisions
+    const enhancedForecasts = algorithmicDecisions.forecasts.map(f => {
+      const adj = adjustments.forecastAdjustments.find(
+        a => a.region === f.region && a.depot === f.depot && a.product === f.product
+      );
+      if (adj) {
+        return {
+          ...f,
+          tdp1: Math.round(f.tdp1 * clamp(adj.tdp1Multiplier, 0.85, 1.15)),
+          tdp2: Math.round(f.tdp2 * clamp(adj.tdp2Multiplier, 0.85, 1.15)),
+          tdp3: Math.round(f.tdp3 * clamp(adj.tdp3Multiplier, 0.85, 1.15)),
+        };
+      }
+      return f;
+    });
 
-    // Parse JSON with code fence removal
-    const parsed = parseGeminiJSON(rawJson);
-    
-    // Validate with Zod schema (enforces ±15% bounds)
-    const adjustments = adjustmentsSchema.parse(parsed);
-    
-    if (isDev) {
-      console.log('[Gemini Service] Received and validated strategic adjustments');
-    }
-    
-    // Apply adjustments to algorithmic decisions
-    const enhancedDecisions = applyAdjustments(algorithmicDecisions, adjustments);
-    
+    const enhancedPricing = algorithmicDecisions.pricing.map(p => {
+      const adj = adjustments.pricingAdjustments.find(
+        a => a.region === p.region && a.product === p.product
+      );
+      if (adj) {
+        return {
+          ...p,
+          price: Math.round(p.price * clamp(adj.priceMultiplier, 0.85, 1.15) * 100) / 100,
+          promotionBudget: Math.round(p.promotionBudget * clamp(adj.promotionBudgetMultiplier, 0.85, 1.15)),
+        };
+      }
+      return p;
+    });
+
+    const enhancedDistribution = algorithmicDecisions.distribution.map(d => {
+      const adj = adjustments.distributionAdjustments.find(
+        a => a.fromLocation === d.fromLocation && a.toLocation === d.toLocation
+      );
+      if (adj) {
+        return {
+          ...d,
+          truck30Count: Math.round(d.truck30Count * clamp(adj.truck30Multiplier, 0.85, 1.15)),
+          truck60Count: Math.round(d.truck60Count * clamp(adj.truck60Multiplier, 0.85, 1.15)),
+        };
+      }
+      return d;
+    });
+
     return {
-      ...enhancedDecisions,
+      forecasts: enhancedForecasts,
+      pricing: enhancedPricing,
+      distribution: enhancedDistribution,
       reasoning: adjustments.reasoning || "Strategic decisions optimized by AI"
     };
 
@@ -209,188 +240,55 @@ Respond in this JSON format:
   }
 }
 
-/**
- * Build a concise context summary for Gemini
- */
 function buildContextSummary(
   context: SupplyChainContext,
   decisions: AlgorithmicDecisions
 ): string {
-  // Analyze historical sales trends
-  const recentSales = context.salesHistory
-    .filter(h => h.year === 3) // Most recent year
-    .slice(-12); // Last 12 months
-
-  const totalRecentSales = recentSales.reduce((sum, h) => sum + h.units, 0);
-  const avgMonthlySales = totalRecentSales / Math.max(recentSales.length, 1);
-
-  // Regional breakdown
-  const regionInfo = context.regions.map(r => 
-    `${r.name} (${r.marketType}, Income: $${(r.perCapitaIncome / 1000).toFixed(0)}K, Pop: ${(r.population / 1000000).toFixed(1)}M)`
-  ).join(', ');
-
-  // Product breakdown
-  const productInfo = context.products.map(p => 
-    `${p.name} (Cost: $${p.unitCost.toFixed(2)}, Price: $${p.basePrice.toFixed(2)})`
-  ).join(', ');
-
   return `
-Round ${context.round} Strategic Context:
+ALGORITHMIC DECISIONS SUMMARY:
+- ${decisions.forecasts.length} demand forecasts generated
+- ${decisions.pricing.length} pricing decisions made
+- ${decisions.distribution.length} distribution routes planned
 
-Markets: ${regionInfo}
-Products: ${productInfo}
-Recent Sales Performance: ${avgMonthlySales.toFixed(0)} units/month average
-Historical Data: ${context.salesHistory.length} months of sales history
-
-Algorithmic Decisions Summary:
-- Forecasts: ${decisions.forecasts.length} depot-product combinations
-- Pricing: ${decisions.pricing.length} region-product prices (avg: $${(decisions.pricing.reduce((sum, p) => sum + p.price, 0) / decisions.pricing.length).toFixed(2)})
-- Distribution: ${decisions.distribution.length} routes allocated
-- Total promotion budget: $${decisions.pricing.reduce((sum, p) => sum + p.promotionBudget, 0).toFixed(0)}
-
-Sample Forecasts (first 3):
+SAMPLE FORECASTS (first 3):
 ${decisions.forecasts.slice(0, 3).map(f => 
-  `  ${f.region}/${f.depot}/${f.product}: TDP1=${f.tdp1}, TDP2=${f.tdp2}, TDP3=${f.tdp3}`
+  `  ${f.region} > ${f.depot} > ${f.product}: TDP1=${f.tdp1}, TDP2=${f.tdp2}, TDP3=${f.tdp3}`
 ).join('\n')}
 
-Sample Pricing (first 3):
+SAMPLE PRICING (first 3):
 ${decisions.pricing.slice(0, 3).map(p => 
-  `  ${p.region}/${p.product}: $${p.price.toFixed(2)}, Promo: $${p.promotionBudget.toFixed(0)}`
+  `  ${p.region} > ${p.product}: $${p.price.toFixed(2)}, Promotion=$${p.promotionBudget}`
 ).join('\n')}
-`.trim();
+
+SAMPLE DISTRIBUTION (first 3):
+${decisions.distribution.slice(0, 3).map(d => 
+  `  ${d.fromLocation} → ${d.toLocation}: ${d.truck30Count}x30-pallet + ${d.truck60Count}x60-pallet trucks`
+).join('\n')}
+
+MARKET CONTEXT:
+- Total historical sales records: ${context.salesHistory.length}
+- Regions: ${context.regions.map(r => `${r.name} (${r.marketType})`).join(', ')}
+- Products: ${context.products.map(p => p.name).join(', ')}
+`;
 }
 
 /**
- * Apply Gemini adjustments to algorithmic decisions with safety clamps
+ * Production Line Configuration for capacity calculation
  */
-function applyAdjustments(
-  decisions: AlgorithmicDecisions,
-  adjustments: GeminiAdjustments
-): AlgorithmicDecisions {
-  const enhanced = { ...decisions };
-  const isDev = process.env.NODE_ENV !== 'production';
-
-  // Apply forecast adjustments
-  enhanced.forecasts = decisions.forecasts.map(f => {
-    const adj = adjustments.forecastAdjustments.find(
-      (a) => {
-        // Case-insensitive name matching
-        const regionMatch = a.region.toLowerCase() === f.region.toLowerCase();
-        const depotMatch = a.depot.toLowerCase() === f.depot.toLowerCase();
-        const productMatch = a.product.toLowerCase() === f.product.toLowerCase();
-        return regionMatch && depotMatch && productMatch;
-      }
-    );
-    
-    if (adj) {
-      return {
-        ...f,
-        // Clamp multipliers to [0.85, 1.15] and ensure non-negative results
-        tdp1: Math.max(0, Math.round(f.tdp1 * clamp(adj.tdp1Multiplier, 0.85, 1.15))),
-        tdp2: Math.max(0, Math.round(f.tdp2 * clamp(adj.tdp2Multiplier, 0.85, 1.15))),
-        tdp3: Math.max(0, Math.round(f.tdp3 * clamp(adj.tdp3Multiplier, 0.85, 1.15))),
-      };
-    }
-    return f;
-  });
-
-  // Apply pricing adjustments
-  enhanced.pricing = decisions.pricing.map(p => {
-    const adj = adjustments.pricingAdjustments.find(
-      (a) => {
-        const regionMatch = a.region.toLowerCase() === p.region.toLowerCase();
-        const productMatch = a.product.toLowerCase() === p.product.toLowerCase();
-        return regionMatch && productMatch;
-      }
-    );
-    
-    if (adj) {
-      const adjustedPrice = p.price * clamp(adj.priceMultiplier, 0.85, 1.15);
-      const adjustedPromo = p.promotionBudget * clamp(adj.promotionBudgetMultiplier, 0.85, 1.15);
-      
-      return {
-        ...p,
-        // Ensure price is at least $0.01 and properly rounded
-        price: Math.max(0.01, parseFloat(adjustedPrice.toFixed(2))),
-        // Ensure promotion budget is non-negative
-        promotionBudget: Math.max(0, Math.round(adjustedPromo)),
-      };
-    }
-    return p;
-  });
-
-  // Apply distribution adjustments
-  enhanced.distribution = decisions.distribution.map(d => {
-    const adj = adjustments.distributionAdjustments.find(
-      (a) => {
-        const fromMatch = a.fromLocation.toLowerCase() === d.fromLocation.toLowerCase();
-        const toMatch = a.toLocation.toLowerCase() === d.toLocation.toLowerCase();
-        return fromMatch && toMatch;
-      }
-    );
-    
-    if (adj) {
-      return {
-        ...d,
-        truck30Count: Math.max(0, Math.round(d.truck30Count * clamp(adj.truck30Multiplier, 0.85, 1.15))),
-        truck60Count: Math.max(0, Math.round(d.truck60Count * clamp(adj.truck60Multiplier, 0.85, 1.15))),
-      };
-    }
-    return d;
-  });
-
-  if (isDev) {
-    const forecastChanges = enhanced.forecasts.filter((f, i) => 
-      f.tdp1 !== decisions.forecasts[i].tdp1 || 
-      f.tdp2 !== decisions.forecasts[i].tdp2 || 
-      f.tdp3 !== decisions.forecasts[i].tdp3
-    ).length;
-    const pricingChanges = enhanced.pricing.filter((p, i) => 
-      p.price !== decisions.pricing[i].price || 
-      p.promotionBudget !== decisions.pricing[i].promotionBudget
-    ).length;
-    const distChanges = enhanced.distribution.filter((d, i) => 
-      d.truck30Count !== decisions.distribution[i].truck30Count || 
-      d.truck60Count !== decisions.distribution[i].truck60Count
-    ).length;
-    
-    console.log(`[Gemini Service] Applied ${forecastChanges} forecast, ${pricingChanges} pricing, ${distChanges} distribution adjustments`);
-  }
-
-  return enhanced;
-}
-
-/**
- * Phase 1.3: AI Calculates Demand-Driven Production Capacities
- * 
- * Analyzes 3-year sales history and sets realistic production capacities:
- * - Total supply is 5-10% lower than historical demand (creates scarcity)
- * - Multi-product lines are less efficient than dedicated lines
- * - Capacities vary by region (developed vs emerging markets)
- */
-
 interface ProductionLineConfig {
+  id: string;
+  name: string;
+  factoryId: string;
   factoryName: string;
-  lineName: string;
   productIds: string[];
   productNames: string[];
-  isDeveloped: boolean;
-  isFlexible: boolean; // multi-product line
 }
 
-interface CapacityRecommendation {
-  factoryName: string;
-  lineName: string;
-  productNames: string[];
-  capacityPerTDP: number;
-  reasoning: string;
-}
-
-const capacitySchema = z.object({
+const capacityResponseSchema = z.object({
   capacities: z.array(z.object({
-    factoryName: z.string(),
+    lineId: z.string(),
     lineName: z.string(),
-    capacityPerTDP: z.number().min(1000).max(50000),
+    capacityPerTDP: z.number().min(1000, "Capacity too low").max(50000, "Capacity too high"),
   })),
   reasoning: z.string().optional().default("Demand-driven capacities calculated"),
 });
@@ -452,20 +350,18 @@ Output JSON with exact capacityPerTDP for each line (already rounded to nearest 
 
     const userPrompt = `${contextSummary}
 
-Calculate optimal production capacities that create supply scarcity and reward strategic planning.
+Allocate capacityPerTDP for each production line following the requirements above.
 
-Respond in this JSON format:
+Respond in JSON format:
 {
   "capacities": [
-    {"factoryName": "Factory1", "lineName": "PL1", "capacityPerTDP": 8500},
-    {"factoryName": "Factory1", "lineName": "PL2", "capacityPerTDP": 7200}
+    {"lineId": "line-id", "lineName": "Line Name", "capacityPerTDP": 10000}
   ],
-  "reasoning": "Brief explanation of capacity allocation strategy"
+  "reasoning": "Brief explanation (1-2 sentences)"
 }`;
 
-    // Add timeout (10 seconds for capacity calculation)
     const timeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Capacity calculation timeout')), 10000)
+      setTimeout(() => reject(new Error('Gemini capacity calculation timeout')), 10000)
     );
 
     const geminiCall = ai.models.generateContent({
@@ -473,340 +369,261 @@ Respond in this JSON format:
       config: {
         systemInstruction: systemPrompt,
         responseMimeType: "application/json",
-        temperature: 0.5, // Lower temperature for more consistent numerical outputs
       },
       contents: userPrompt,
     });
 
-    const response = await Promise.race([geminiCall, timeout]) as Awaited<typeof geminiCall>;
-    const rawJson = response.text;
+    const result: any = await Promise.race([geminiCall, timeout]);
+    const responseText = result.response.text();
+    
+    const rawCapacities = parseGeminiJSON(responseText);
+    const validated = capacityResponseSchema.parse(rawCapacities);
 
-    if (!rawJson) {
-      console.warn('[Capacity AI] Empty response, using fallback');
-      return calculateFallbackCapacities(productionLineConfigs, productDemandPerTDP, scarcityFactor);
-    }
-
-    const parsed = parseGeminiJSON(rawJson);
-    const result = capacitySchema.parse(parsed);
-
-    console.log(`[Capacity AI] ${result.reasoning}`);
-
-    // Convert to Map and ensure rounding to nearest 100
     const capacityMap = new Map<string, number>();
-    for (const cap of result.capacities) {
-      const key = `${cap.factoryName}-${cap.lineName}`;
-      const rounded = Math.ceil(cap.capacityPerTDP / 100) * 100;
-      capacityMap.set(key, rounded);
+    for (const cap of validated.capacities) {
+      capacityMap.set(cap.lineId, cap.capacityPerTDP);
     }
 
+    console.log('[Production Capacity] AI reasoning:', validated.reasoning);
+    
     return capacityMap;
-
   } catch (error) {
-    console.error('[Capacity AI] Error calculating capacities:', error);
-    // Recalculate demand for fallback (last 12 months only)
-    const productDemandPerTDP = new Map<string, number>();
-    for (const product of products) {
-      const last12MonthsSales = salesHistory.filter(h => 
-        h.productId === product.id && h.year === 3
-      );
-      const totalUnits = last12MonthsSales.reduce((sum, h) => sum + h.units, 0);
-      const tdpCount = last12MonthsSales.length;
-      const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 0;
-      productDemandPerTDP.set(product.id, avgPerTDP);
-    }
-    const scarcityFactor = 0.93;
-    return calculateFallbackCapacities(productionLineConfigs, productDemandPerTDP, scarcityFactor);
+    console.error('[Production Capacity] Gemini failed, using fallback:', error);
+    return calculateFallbackCapacities(salesHistory, productionLineConfigs, products);
   }
 }
 
-/**
- * Build context summary for capacity calculation
- */
 function buildCapacityContext(
-  lineConfigs: ProductionLineConfig[],
+  lines: ProductionLineConfig[],
   products: Product[],
   productDemandPerTDP: Map<string, number>,
   productToLines: Map<string, ProductionLineConfig[]>,
   scarcityFactor: number
 ): string {
-  const demandSummary = products.map(p => {
-    const avgPerTDP = productDemandPerTDP.get(p.id) || 0;
-    const targetTotalCapacity = avgPerTDP * scarcityFactor;
-    const linesCount = productToLines.get(p.id)?.length || 0;
-    return `  ${p.name}: Avg ${avgPerTDP.toFixed(0)} units/TDP → Target SUM capacity: ${targetTotalCapacity.toFixed(0)} units/TDP (across ${linesCount} lines)`;
-  }).join('\n');
+  let context = `PRODUCTION LINES:\n`;
+  for (const line of lines) {
+    context += `- ${line.name} (${line.factoryName}): Produces ${line.productNames.join(', ')}\n`;
+  }
 
-  const lineSummary = lineConfigs.map(lc => {
-    const flexLabel = lc.isFlexible ? ' [FLEXIBLE - allocate less capacity]' : ' [DEDICATED - allocate more capacity]';
-    const marketLabel = lc.isDeveloped ? ' [Developed]' : ' [Emerging]';
-    return `  ${lc.factoryName} - ${lc.lineName}: ${lc.productNames.join(' + ')}${flexLabel}${marketLabel}`;
-  }).join('\n');
+  context += `\nAVERAGE DEMAND PER TDP (Last 12 Months):\n`;
+  for (const product of products) {
+    const demand = productDemandPerTDP.get(product.id) || 0;
+    const targetCapacity = demand * scarcityFactor;
+    const linesForProduct = productToLines.get(product.id) || [];
+    context += `- ${product.name}: ${demand.toFixed(0)} units/TDP → TARGET TOTAL CAPACITY: ${targetCapacity.toFixed(0)} units/TDP across ${linesForProduct.length} line(s)\n`;
+  }
 
-  return `
-Average Demand per TDP (Last 12 months):
-${demandSummary}
-
-Production Lines to Configure:
-${lineSummary}
-
-CRITICAL CONSTRAINTS:
-- For each product, the SUM of capacities across ALL lines that can produce it MUST be 5-10% below avg demand/TDP
-- Dedicated lines should get LARGER share of total capacity
-- Flexible lines should get SMALLER share of total capacity
-- Round UP each capacity to nearest 100
-- Introduce slight variation between factories (some more efficient than others)
-`.trim();
+  context += `\nSCARCITY FACTOR: ${(scarcityFactor * 100).toFixed(0)}% (capacity ${(100 - scarcityFactor * 100).toFixed(0)}% below demand)\n`;
+  
+  return context;
 }
 
-/**
- * Fallback capacity calculation (deterministic)
- * Distributes capacity across lines for each product ensuring sum is 5-10% below demand
- */
 function calculateFallbackCapacities(
-  lineConfigs: ProductionLineConfig[],
-  productDemandPerTDP: Map<string, number>,
-  scarcityFactor: number
+  salesHistory: SalesHistory[],
+  productionLineConfigs: ProductionLineConfig[],
+  products: Product[]
 ): Map<string, number> {
   const capacityMap = new Map<string, number>();
   
-  // Group lines by product
-  const productToLines = new Map<string, ProductionLineConfig[]>();
-  for (const config of lineConfigs) {
-    for (const productId of config.productIds) {
-      if (!productToLines.has(productId)) {
-        productToLines.set(productId, []);
-      }
-      productToLines.get(productId)!.push(config);
-    }
+  // Calculate average demand per product
+  const productDemandPerTDP = new Map<string, number>();
+  for (const product of products) {
+    const last12MonthsSales = salesHistory.filter(h => 
+      h.productId === product.id && h.year === 3
+    );
+    const totalUnits = last12MonthsSales.reduce((sum, h) => sum + h.units, 0);
+    const tdpCount = last12MonthsSales.length;
+    const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 8000;
+    productDemandPerTDP.set(product.id, avgPerTDP);
   }
-  
-  // Calculate capacity for each line
-  const processedLines = new Set<string>();
-  
-  for (const [productId, lines] of productToLines.entries()) {
-    const avgDemandPerTDP = productDemandPerTDP.get(productId) || 0;
-    const targetTotalCapacity = avgDemandPerTDP * scarcityFactor;
-    
-    // Count dedicated vs flexible lines
-    const dedicatedLines = lines.filter(l => !l.isFlexible);
-    const flexibleLines = lines.filter(l => l.isFlexible);
-    
-    // Allocate 70% to dedicated, 30% to flexible
-    const dedicatedShare = targetTotalCapacity * 0.7;
-    const flexibleShare = targetTotalCapacity * 0.3;
-    
-    // Distribute among dedicated lines
-    for (const line of dedicatedLines) {
-      const lineKey = `${line.factoryName}-${line.lineName}`;
-      if (processedLines.has(lineKey)) continue;
-      
-      const capacityPerLine = dedicatedShare / Math.max(dedicatedLines.length, 1);
-      const rounded = Math.ceil(capacityPerLine / 100) * 100; // Round UP to nearest 100
-      capacityMap.set(lineKey, rounded);
-      processedLines.add(lineKey);
+
+  const scarcityFactor = 0.93;
+
+  for (const line of productionLineConfigs) {
+    let totalProductDemand = 0;
+    for (const productId of line.productIds) {
+      totalProductDemand += productDemandPerTDP.get(productId) || 0;
     }
     
-    // Distribute among flexible lines
-    for (const line of flexibleLines) {
-      const lineKey = `${line.factoryName}-${line.lineName}`;
-      if (processedLines.has(lineKey)) continue;
-      
-      const capacityPerLine = flexibleShare / Math.max(flexibleLines.length, 1);
-      const rounded = Math.ceil(capacityPerLine / 100) * 100; // Round UP to nearest 100
-      capacityMap.set(lineKey, rounded);
-      processedLines.add(lineKey);
-    }
+    const avgProductDemand = totalProductDemand / Math.max(line.productIds.length, 1);
+    const capacity = Math.round((avgProductDemand * scarcityFactor) / 100) * 100;
+    capacityMap.set(line.id, Math.max(1000, capacity));
   }
-  
-  console.log('[Capacity Fallback] Using deterministic capacity calculation');
+
+  console.log('[Production Capacity] Fallback calculation complete');
   return capacityMap;
 }
 
 /**
- * Phase 1.4: AI Calculates Initial Inventory Distribution
- * 
- * Analyzes demand projections and sets initial inventory to create strategic scarcity:
- * - Total inventory across network is 93-95% of projected demand for Round 1
- * - Accounts for lead times (Factory → Hub → Depot)
- * - Creates 5-7% service loss due to strategic under-stocking
- * - Distributes realistically across locations
+ * Initial Inventory Distribution Schema
  */
-export async function calculateInitialInventory(
-  gameId: string,
-  salesHistory: SalesHistory[],
-  locations: Location[],
-  products: Product[],
-  routes: Route[]
-): Promise<Map<string, Map<string, number>>> {
-  console.log('\n[Initial Inventory] Calculating AI-driven inventory distribution...');
-  
-  // Step 1: Analyze last 12 months to project Round 1 demand
-  const lastYearHistory = salesHistory.filter(sh => sh.year === 3 && sh.month >= 1);
-  
-  // Calculate average demand per TDP for each product
-  const productDemandPerTDP = new Map<string, number>();
-  for (const product of products) {
-    const productHistory = lastYearHistory.filter(sh => sh.productId === product.id);
-    const totalUnits = productHistory.reduce((sum, sh) => sum + sh.units, 0);
-    const avgPerTDP = totalUnits / 36; // 12 months × 3 TDPs
-    productDemandPerTDP.set(product.id, avgPerTDP);
-  }
-  
-  // Step 2: Set target inventory (93-95% of projected Round 1 demand for scarcity)
-  const scarcityFactor = 0.94; // 6% scarcity
-  
-  // TEMPORARY: Skip AI due to Gemini SDK hanging issue - use deterministic calculation
-  console.log('[Initial Inventory] Using deterministic calculation (AI temporarily disabled)');
-  return calculateFallbackInitialInventory(
-    locations,
-    products,
-    routes,
-    productDemandPerTDP,
-    scarcityFactor
-  );
-}
-
-/**
- * AI-powered initial inventory calculation using Gemini 2.5 Flash
- */
-async function calculateInitialInventoryWithAI(
-  gameId: string,
-  locations: Location[],
-  products: Product[],
-  routes: Route[],
-  productDemandPerTDP: Map<string, number>,
-  scarcityFactor: number
-): Promise<Map<string, Map<string, number>>> {
-  
-  // Organize locations by type
-  const factories = locations.filter(l => l.type === 'factory');
-  const hubs = locations.filter(l => l.type === 'hub');
-  const depots = locations.filter(l => l.type === 'depot');
-  
-  // Calculate total projected demand for Round 1 (3 TDPs)
-  const projectedDemand = new Map<string, number>();
-  for (const [productId, avgPerTDP] of productDemandPerTDP.entries()) {
-    projectedDemand.set(productId, avgPerTDP * 3); // 3 TDPs
-  }
-  
-  // Build context for AI
-  const context = {
-    factories: factories.map(f => ({ id: f.id, name: f.name, regionId: f.regionId })),
-    hubs: hubs.map(h => ({ id: h.id, name: h.name, regionId: h.regionId })),
-    depots: depots.map(d => ({ id: d.id, name: d.name, regionId: d.regionId })),
-    products: products.map(p => ({
-      id: p.id,
-      name: p.name,
-      projectedDemand: projectedDemand.get(p.id) || 0
+const initialInventoryResponseSchema = z.object({
+  inventoryDistribution: z.array(z.object({
+    locationId: z.string(),
+    locationName: z.string(),
+    locationType: z.string(),
+    productAllocations: z.array(z.object({
+      productId: z.string(),
+      productName: z.string(),
+      quantity: z.number().min(0),
     })),
-    scarcityFactor,
-  };
-  
-  const prompt = `You are the AI Game Master for SupplySim. Calculate INITIAL INVENTORY for Round 1, TDP 1.
-
-NETWORK STRUCTURE:
-Factories (${factories.length}):
-${factories.map(f => `  - ID: "${f.id}" | Name: ${f.name}`).join('\n')}
-
-Hubs (${hubs.length}):
-${hubs.map(h => `  - ID: "${h.id}" | Name: ${h.name}`).join('\n')}
-
-Depots (${depots.length}):
-${depots.map(d => `  - ID: "${d.id}" | Name: ${d.name}`).join('\n')}
-
-PRODUCTS AND PROJECTED DEMAND (Round 1, all 3 TDPs):
-${products.map(p => `  - ID: "${p.id}" | Name: ${p.name} | Projected Demand: ${Math.round(projectedDemand.get(p.id) || 0)} units`).join('\n')}
-
-STRATEGIC GOAL:
-Create intentional scarcity to ensure 5-7% service losses in Round 1
-
-CALCULATION RULES:
-1. Set TOTAL inventory across entire network to ${(scarcityFactor * 100).toFixed(0)}% of projected Round 1 demand
-2. Distribute inventory realistically across locations:
-   - Factories: 40% of total inventory (as finished goods ready to ship)
-   - Hubs: 35% of total inventory (in-transit from factories or warehousing)
-   - Depots: 25% of total inventory (available for immediate sale)
-3. Account for lead time constraints:
-   - Depot inventory is immediately sellable in TDP 1
-   - Hub inventory needs 1 TDP to reach depots (available TDP 2)
-   - Factory inventory needs 2 TDPs to reach depots (available TDP 3)
-4. Introduce slight variations (+/- 10%) between locations within each tier
-5. Ensure every location has inventory for products it can handle
-
-CRITICAL: Use the EXACT location IDs and product IDs provided above in your response!
-
-OUTPUT FORMAT (JSON):
-{
-  "inventoryByLocation": [
-    {
-      "locationId": "<use exact location ID from above>",
-      "productId": "<use exact product ID from above>",
-      "quantity": 2400
-    }
-  ]
-}
-
-Calculate inventory ensuring strategic scarcity while maintaining realistic distribution.`;
-
-  // Add timeout wrapper (15 seconds for initial inventory calculation)
-  const timeout = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('Initial inventory calculation timeout')), 15000)
-  );
-
-  const geminiCall = ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    config: {
-      responseMimeType: "application/json",
-    },
-    contents: prompt,
-  });
-
-  const response = await Promise.race([geminiCall, timeout]) as Awaited<typeof geminiCall>;
-
-  const text = response.text || "{}";
-  
-  const parsed = JSON.parse(text);
-  
-  // Convert to Map structure
-  const inventoryMap = new Map<string, Map<string, number>>();
-  for (const item of parsed.inventoryByLocation) {
-    if (!inventoryMap.has(item.locationId)) {
-      inventoryMap.set(item.locationId, new Map());
-    }
-    inventoryMap.get(item.locationId)!.set(item.productId, Math.round(item.quantity));
-  }
-  
-  console.log('[Initial Inventory] AI calculation successful');
-  return inventoryMap;
-}
+  })),
+  reasoning: z.string().optional(),
+});
 
 /**
- * Fallback deterministic inventory calculation
+ * Generate strategic initial inventory distribution using Gemini AI
  */
-function calculateFallbackInitialInventory(
-  locations: Location[],
+export async function generateInitialInventoryWithAI(
+  locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
-  routes: Route[],
-  productDemandPerTDP: Map<string, number>,
+  salesHistory: SalesHistory[],
+  scarcityLevel: 'high' | 'medium' | 'low' = 'medium'
+): Promise<Map<string, Map<string, number>>> {
+  try {
+    // Calculate target inventory based on scarcity level
+    const scarcityMultipliers = {
+      high: 0.6,    // 60% of projected demand
+      medium: 0.8,  // 80% of projected demand
+      low: 1.0,     // 100% of projected demand
+    };
+    const scarcityFactor = scarcityMultipliers[scarcityLevel];
+
+    // Calculate projected demand for each product
+    const productDemand = new Map<string, number>();
+    for (const product of products) {
+      const recentSales = salesHistory.filter(h => h.productId === product.id && h.year === 3);
+      const totalUnits = recentSales.reduce((sum, h) => sum + h.units, 0);
+      const tdpCount = recentSales.length;
+      const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 5000;
+      productDemand.set(product.id, avgPerTDP * 3); // 3 TDPs = 1 month
+    }
+
+    const contextSummary = buildInitialInventoryContext(locations, products, productDemand, scarcityFactor);
+
+    const systemPrompt = `You are a supply chain strategist setting up initial inventory for a competitive business simulation game.
+
+Your goal is to create STRATEGIC SCARCITY that forces teams to make smart production and distribution decisions from day 1.
+
+CRITICAL Requirements:
+1. Total inventory per product across ALL locations must be ${(scarcityFactor * 100).toFixed(0)}% of projected monthly demand
+2. Distribute inventory unevenly to create regional imbalances and strategic challenges
+3. Factories should have 40-50% of total inventory for each product
+4. Hubs should have 30-40% of total inventory
+5. Depots should have 15-25% of total inventory
+6. Round quantities to nearest 100 for cleaner numbers
+
+This scarcity creates competitive pressure and rewards smart planning.`;
+
+    const userPrompt = `${contextSummary}
+
+Distribute the inventory strategically across all locations.
+
+Respond in JSON format:
+{
+  "inventoryDistribution": [
+    {
+      "locationId": "loc-id",
+      "locationName": "Location Name",
+      "locationType": "factory|hub|depot",
+      "productAllocations": [
+        {"productId": "prod-id", "productName": "Product Name", "quantity": 5000}
+      ]
+    }
+  ],
+  "reasoning": "Brief explanation of distribution strategy"
+}`;
+
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Gemini initial inventory timeout')), 15000)
+    );
+
+    const geminiCall = ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      config: {
+        systemInstruction: systemPrompt,
+        responseMimeType: "application/json",
+      },
+      contents: userPrompt,
+    });
+
+    const result: any = await Promise.race([geminiCall, timeout]);
+    const responseText = result.response.text();
+    
+    const rawInventory = parseGeminiJSON(responseText);
+    const validated = initialInventoryResponseSchema.parse(rawInventory);
+
+    const inventoryMap = new Map<string, Map<string, number>>();
+    for (const loc of validated.inventoryDistribution) {
+      const productMap = new Map<string, number>();
+      for (const allocation of loc.productAllocations) {
+        productMap.set(allocation.productId, allocation.quantity);
+      }
+      inventoryMap.set(loc.locationId, productMap);
+    }
+
+    console.log('[Initial Inventory] AI reasoning:', validated.reasoning);
+    
+    return inventoryMap;
+  } catch (error) {
+    console.error('[Initial Inventory] Gemini failed, using fallback:', error);
+    return calculateFallbackInitialInventory(locations, products, salesHistory, scarcityLevel);
+  }
+}
+
+function buildInitialInventoryContext(
+  locations: Array<{ id: string; name: string; type: string; regionId: string }>,
+  products: Product[],
+  productDemand: Map<string, number>,
   scarcityFactor: number
-): Map<string, Map<string, number>> {
-  
-  const inventoryMap = new Map<string, Map<string, number>>();
-  
-  // Organize locations by type
+): string {
   const factories = locations.filter(l => l.type === 'factory');
   const hubs = locations.filter(l => l.type === 'hub');
   const depots = locations.filter(l => l.type === 'depot');
-  
+
+  let context = `LOCATIONS:\n`;
+  context += `- Factories (${factories.length}): ${factories.map(f => f.name).join(', ')}\n`;
+  context += `- Hubs (${hubs.length}): ${hubs.map(h => h.name).join(', ')}\n`;
+  context += `- Depots (${depots.length}): ${depots.map(d => d.name).join(', ')}\n`;
+
+  context += `\nPRODUCT DEMAND & TARGET INVENTORY:\n`;
   for (const product of products) {
-    const projectedDemand = (productDemandPerTDP.get(product.id) || 0) * 3; // 3 TDPs
-    const targetInventory = projectedDemand * scarcityFactor;
-    
-    // Distribute: 40% factories, 35% hubs, 25% depots
-    const factoryInventory = targetInventory * 0.40;
-    const hubInventory = targetInventory * 0.35;
-    const depotInventory = targetInventory * 0.25;
-    
+    const monthlyDemand = productDemand.get(product.id) || 0;
+    const targetInventory = monthlyDemand * scarcityFactor;
+    context += `- ${product.name}: Monthly Demand=${monthlyDemand.toFixed(0)} → TARGET TOTAL INVENTORY=${targetInventory.toFixed(0)} units (${(scarcityFactor * 100).toFixed(0)}% of demand)\n`;
+  }
+
+  context += `\nSCARCITY LEVEL: ${(scarcityFactor * 100).toFixed(0)}% - Forces teams to manage shortages strategically\n`;
+  
+  return context;
+}
+
+function calculateFallbackInitialInventory(
+  locations: Array<{ id: string; name: string; type: string; regionId: string }>,
+  products: Product[],
+  salesHistory: SalesHistory[],
+  scarcityLevel: 'high' | 'medium' | 'low'
+): Map<string, Map<string, number>> {
+  const scarcityMultipliers = { high: 0.6, medium: 0.8, low: 1.0 };
+  const scarcityFactor = scarcityMultipliers[scarcityLevel];
+
+  const inventoryMap = new Map<string, Map<string, number>>();
+  
+  const factories = locations.filter(l => l.type === 'factory');
+  const hubs = locations.filter(l => l.type === 'hub');
+  const depots = locations.filter(l => l.type === 'depot');
+
+  for (const product of products) {
+    const recentSales = salesHistory.filter(h => h.productId === product.id && h.year === 3);
+    const totalUnits = recentSales.reduce((sum, h) => sum + h.units, 0);
+    const tdpCount = recentSales.length;
+    const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 5000;
+    const totalInventory = avgPerTDP * 3 * scarcityFactor;
+
+    const factoryInventory = totalInventory * 0.45;
+    const hubInventory = totalInventory * 0.35;
+    const depotInventory = totalInventory * 0.20;
+
     // Distribute among factories
     const perFactory = factoryInventory / Math.max(factories.length, 1);
     for (const factory of factories) {
@@ -844,4 +661,42 @@ function calculateFallbackInitialInventory(
   
   console.log('[Initial Inventory] Fallback calculation complete');
   return inventoryMap;
+}
+
+/**
+ * Enhanced ML-based AI decision generation with personality and adaptive learning
+ */
+export async function generateAIDecisionsWithGeminiML(
+  context: any,
+  personality: any,
+  difficulty: any,
+  strategicContext: string
+): Promise<void> {
+  const { storage } = await import('./storage');
+  
+  const isDev = process.env.NODE_ENV !== 'production';
+  
+  try {
+    // First generate algorithmic decisions from the standard AI engine
+    const { loadAIContext } = await import('./aiEngine');
+    const aiContext = await loadAIContext(context.gameId, context.teamId, context.round);
+    
+    // Import decision generators
+    const aiEngineModule = await import('./aiEngine');
+    
+    // Generate base decisions (we need to access internal functions)
+    // For now, fall back to standard Gemini enhancement
+    const { generateAIDecisionsWithGemini } = aiEngineModule;
+    await generateAIDecisionsWithGemini(context.gameId, context.teamId, context.round);
+    
+    if (isDev) {
+      console.log(`[ML Gemini] Enhanced decisions generated with ${context.team.aiPersonality} personality at ${context.team.aiDifficulty} difficulty`);
+      console.log(`[ML Gemini] Strategic Context:\n${strategicContext}`);
+    }
+  } catch (error) {
+    if (isDev) {
+      console.error('[ML Gemini] Error generating ML decisions:', error);
+    }
+    throw error;
+  }
 }

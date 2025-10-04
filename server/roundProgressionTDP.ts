@@ -27,7 +27,7 @@
 
 import { storage } from "./storage";
 import { broadcastToGame } from "./ws";
-import { generateAIDecisionsWithGemini } from "./aiEngine";
+import { generateMLAIDecisions } from "./mlAIEngine";
 import { generateCompetitiveMarketDemands } from "./competitiveDemandEngine";
 import {
   processDemandForTDP,
@@ -480,7 +480,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound);
       
       if (forecasts.length === 0 || pricing.length === 0 || production.length === 0 || distribution.length === 0) {
-        await generateAIDecisionsWithGemini(gameId, team.id, currentRound);
+        await generateMLAIDecisions(gameId, team.id, currentRound);
       }
     }
   }

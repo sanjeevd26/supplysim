@@ -114,6 +114,8 @@ export const teams = pgTable("teams", {
   email: text("email"), // for human teams
   password: text("password"), // hashed password for team login (enables multiple players with same credentials)
   isAI: boolean("is_ai").notNull().default(false),
+  aiPersonality: text("ai_personality"), // aggressive, conservative, balanced, adaptive
+  aiDifficulty: text("ai_difficulty"), // easy, medium, hard, expert
   score: integer("score").notNull().default(0),
   cumulativeScore: real("cumulative_score").notNull().default(0),
   revenue: real("revenue").notNull().default(0),

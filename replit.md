@@ -32,7 +32,7 @@ Preferred communication style: Simple, everyday language.
 - **Forecast Accuracy Calculation**: TDP-level accuracy metric with demand-weighted rollup to round level.
 - **AI-Powered Initial Inventory Generator**: Uses Gemini 2.5 Flash to create strategic scarcity at game start, distributing initial inventory based on projected demand.
 - **Demand Engine**: TDP-level sales resolution system, allocating inventory, calculating fulfilled/lost sales, and tracking service levels.
-- **Gemini-Enhanced AI Engine**: Hybrid algorithmic + AI approach using Gemini 2.5 Flash for strategic decision-making, providing bounded adjustments and graceful fallbacks.
+- **Advanced ML-Based AI Engine**: Sophisticated machine learning system with four distinct AI personalities (aggressive, conservative, balanced, adaptive) and four difficulty levels (easy, medium, hard, expert). AI opponents learn from historical performance, analyze competitor strategies, and adapt their decision-making based on past mistakes. Uses Gemini 2.5 Flash for strategic reasoning with personality-driven prompts and adaptive learning.
 - **AI-Powered Capacity Determination**: Uses Gemini 2.5 Flash to calculate demand-driven production capacities at game setup.
 - **Production Simulation Engine**: Percentage-based priority allocation system with capacity constraints, efficiency losses, and changeover penalties.
 - **Distribution Engine**: Comprehensive shipment and inventory management system with route-based planning, spot-booking, and in-transit loss tracking.

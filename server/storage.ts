@@ -367,13 +367,21 @@ export class MemStorage implements IStorage {
     }
 
     const id = randomUUID();
+    
+    // Assign random AI personality and difficulty for AI teams
+    const personalities = ['aggressive', 'conservative', 'balanced', 'adaptive'];
+    const difficulties = ['easy', 'medium', 'hard', 'expert'];
+    const isAI = insertTeam.isAI ?? false;
+    
     const team: Team = {
       id,
       gameId: insertTeam.gameId,
       teamName: insertTeam.teamName,
       email: insertTeam.email ?? null,
       password: insertTeam.password ?? null,
-      isAI: insertTeam.isAI ?? false,
+      isAI,
+      aiPersonality: isAI ? (insertTeam.aiPersonality || personalities[Math.floor(Math.random() * personalities.length)]) : null,
+      aiDifficulty: isAI ? (insertTeam.aiDifficulty || difficulties[Math.floor(Math.random() * difficulties.length)]) : null,
       score: insertTeam.score ?? 0,
       cumulativeScore: insertTeam.cumulativeScore ?? 0,
       revenue: insertTeam.revenue ?? 0,
