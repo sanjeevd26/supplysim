@@ -1254,7 +1254,7 @@ export class MemStorage implements IStorage {
       factoryId: pimpor.id,
       name: 'PL1',
       capacityPerTDP: 300000,
-      productIds: [harmonia.id],
+      productIds: [avion.id],
     });
 
     await this.createProductionLine({
@@ -1262,7 +1262,7 @@ export class MemStorage implements IStorage {
       factoryId: pimpor.id,
       name: 'PL2',
       capacityPerTDP: 400000,
-      productIds: [harmonia.id, renara.id],
+      productIds: [avion.id, renara.id],
     });
 
     await this.createProductionLine({
@@ -1270,7 +1270,7 @@ export class MemStorage implements IStorage {
       factoryId: pimpor.id,
       name: 'PL3',
       capacityPerTDP: 400000,
-      productIds: [renara.id],
+      productIds: [avion.id, renara.id],
     });
 
     await this.createProductionLine({
