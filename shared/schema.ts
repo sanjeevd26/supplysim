@@ -203,6 +203,12 @@ export const forecasts = pgTable("forecasts", {
   tdp1: integer("tdp1").notNull().default(0),
   tdp2: integer("tdp2").notNull().default(0),
   tdp3: integer("tdp3").notNull().default(0),
+  tdp4: integer("tdp4").notNull().default(0),
+  tdp5: integer("tdp5").notNull().default(0),
+  tdp6: integer("tdp6").notNull().default(0),
+  tdp7: integer("tdp7").notNull().default(0),
+  tdp8: integer("tdp8").notNull().default(0),
+  tdp9: integer("tdp9").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -213,6 +219,12 @@ export const insertForecastSchema = createInsertSchema(forecasts).omit({
   tdp1: z.number().min(0, "Forecast cannot be negative").optional(),
   tdp2: z.number().min(0, "Forecast cannot be negative").optional(),
   tdp3: z.number().min(0, "Forecast cannot be negative").optional(),
+  tdp4: z.number().min(0, "Forecast cannot be negative").optional(),
+  tdp5: z.number().min(0, "Forecast cannot be negative").optional(),
+  tdp6: z.number().min(0, "Forecast cannot be negative").optional(),
+  tdp7: z.number().min(0, "Forecast cannot be negative").optional(),
+  tdp8: z.number().min(0, "Forecast cannot be negative").optional(),
+  tdp9: z.number().min(0, "Forecast cannot be negative").optional(),
 });
 
 export type InsertForecast = z.infer<typeof insertForecastSchema>;

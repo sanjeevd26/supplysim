@@ -375,7 +375,7 @@ export default function DecisionCenter() {
                 <p className="text-sm text-muted-foreground mb-4">
                   Submit demand forecasts for each region, depot, and product combination. Each month has 3 TDPs.
                 </p>
-                <div className="border rounded-lg overflow-hidden">
+                <div className="border rounded-lg overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -399,7 +399,7 @@ export default function DecisionCenter() {
                           <TableCell className="font-medium text-sm">{combo.region}</TableCell>
                           <TableCell className="text-sm">{combo.depot}</TableCell>
                           <TableCell className="text-sm">{combo.product}</TableCell>
-                          {[1, 2, 3].map((tdp) => (
+                          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((tdp) => (
                             <TableCell key={tdp} className="p-1">
                               <Input
                                 type="number"
@@ -412,9 +412,6 @@ export default function DecisionCenter() {
                               />
                             </TableCell>
                           ))}
-                          <TableCell colSpan={6} className="text-center text-muted-foreground text-xs">
-                            Future months
-                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
