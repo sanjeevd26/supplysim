@@ -1,12 +1,5 @@
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HelpTooltip } from "@/components/HelpTooltip";
-import ForecastForm from "@/components/ForecastForm";
-import PricingForm from "@/components/PricingForm";
-import ProductionForm from "@/components/ProductionForm";
-import DistributionForm from "@/components/DistributionForm";
 import type { Game, Team } from "@shared/schema";
 
 interface DashboardTabProps {
@@ -15,7 +8,6 @@ interface DashboardTabProps {
 }
 
 export function DashboardTab({ game, myTeam }: DashboardTabProps) {
-  const [openDialog, setOpenDialog] = useState<'forecast' | 'pricing' | 'production' | 'distribution' | null>(null);
 
   return (
     <div className="space-y-4">
@@ -142,45 +134,6 @@ export function DashboardTab({ game, myTeam }: DashboardTabProps) {
         </>
       )}
 
-      {game.status === 'in-progress' && myTeam && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Game Actions</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Submit your decisions for Round {game.currentRound}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <div className="flex items-center gap-1">
-                <Button variant="outline" onClick={() => setOpenDialog('forecast')} data-testid="button-forecast">
-                  Submit Forecast
-                </Button>
-                <HelpTooltip content="Predict future demand for each product and region. Accurate forecasts improve inventory planning and reduce costs." testId="help-forecast-button" />
-              </div>
-              <div className="flex items-center gap-1">
-                <Button variant="outline" onClick={() => setOpenDialog('pricing')} data-testid="button-pricing">
-                  Set Pricing
-                </Button>
-                <HelpTooltip content="Set product prices for each region. Balance competitiveness with profitability to maximize revenue and margin." testId="help-pricing-button" />
-              </div>
-              <div className="flex items-center gap-1">
-                <Button variant="outline" onClick={() => setOpenDialog('production')} data-testid="button-production">
-                  Plan Production
-                </Button>
-                <HelpTooltip content="Schedule manufacturing across production facilities. Optimize capacity utilization while meeting demand forecasts." testId="help-production-button" />
-              </div>
-              <div className="flex items-center gap-1">
-                <Button variant="outline" onClick={() => setOpenDialog('distribution')} data-testid="button-distribution">
-                  Plan Distribution
-                </Button>
-                <HelpTooltip content="Optimize product movement from factories to regions. Minimize transportation costs while maintaining service levels." testId="help-distribution-button" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {game.status === 'waiting' && (
         <Card>
           <CardContent className="py-8 text-center">
@@ -198,45 +151,6 @@ export function DashboardTab({ game, myTeam }: DashboardTabProps) {
         </Card>
       )}
 
-      {myTeam && (
-        <>
-          <Dialog open={openDialog === 'forecast'} onOpenChange={(open) => !open && setOpenDialog(null)}>
-            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Submit Forecast</DialogTitle>
-              </DialogHeader>
-              <ForecastForm gameId={game.id} teamId={myTeam.id} round={game.currentRound} />
-            </DialogContent>
-          </Dialog>
-
-          <Dialog open={openDialog === 'pricing'} onOpenChange={(open) => !open && setOpenDialog(null)}>
-            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Set Pricing</DialogTitle>
-              </DialogHeader>
-              <PricingForm gameId={game.id} teamId={myTeam.id} round={game.currentRound} />
-            </DialogContent>
-          </Dialog>
-
-          <Dialog open={openDialog === 'production'} onOpenChange={(open) => !open && setOpenDialog(null)}>
-            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Plan Production</DialogTitle>
-              </DialogHeader>
-              <ProductionForm gameId={game.id} teamId={myTeam.id} round={game.currentRound} />
-            </DialogContent>
-          </Dialog>
-
-          <Dialog open={openDialog === 'distribution'} onOpenChange={(open) => !open && setOpenDialog(null)}>
-            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Plan Distribution</DialogTitle>
-              </DialogHeader>
-              <DistributionForm gameId={game.id} teamId={myTeam.id} round={game.currentRound} />
-            </DialogContent>
-          </Dialog>
-        </>
-      )}
     </div>
   );
 }
