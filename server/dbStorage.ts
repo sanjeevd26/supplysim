@@ -730,7 +730,7 @@ export class DbStorage implements IStorage {
         type: "factory",
         productsCategory: factory.productsCategory,
         networkIndex,
-        storageCostPerPalletPerTDP: isDeveloped ? 2.5 : 1.8
+        storageCostPerPalletPerTDP: 4
       });
     });
     
@@ -746,7 +746,7 @@ export class DbStorage implements IStorage {
         name: hub.name,
         type: "hub",
         networkIndex,
-        storageCostPerPalletPerTDP: isDeveloped ? 3.0 : 2.2
+        storageCostPerPalletPerTDP: 1
       });
     });
     
@@ -762,7 +762,7 @@ export class DbStorage implements IStorage {
         name: depot.name,
         type: "depot",
         networkIndex,
-        storageCostPerPalletPerTDP: isDeveloped ? 3.5 : 2.5
+        storageCostPerPalletPerTDP: 2
       });
     });
 
