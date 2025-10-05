@@ -552,6 +552,12 @@ export class MemStorage implements IStorage {
         tdp1: insertForecast.tdp1 !== undefined ? insertForecast.tdp1 : existing.tdp1,
         tdp2: insertForecast.tdp2 !== undefined ? insertForecast.tdp2 : existing.tdp2,
         tdp3: insertForecast.tdp3 !== undefined ? insertForecast.tdp3 : existing.tdp3,
+        tdp4: insertForecast.tdp4 !== undefined ? insertForecast.tdp4 : existing.tdp4,
+        tdp5: insertForecast.tdp5 !== undefined ? insertForecast.tdp5 : existing.tdp5,
+        tdp6: insertForecast.tdp6 !== undefined ? insertForecast.tdp6 : existing.tdp6,
+        tdp7: insertForecast.tdp7 !== undefined ? insertForecast.tdp7 : existing.tdp7,
+        tdp8: insertForecast.tdp8 !== undefined ? insertForecast.tdp8 : existing.tdp8,
+        tdp9: insertForecast.tdp9 !== undefined ? insertForecast.tdp9 : existing.tdp9,
       };
       this.forecasts.set(existing.id, updated);
       return updated;
@@ -570,6 +576,12 @@ export class MemStorage implements IStorage {
       tdp1: insertForecast.tdp1 ?? 0,
       tdp2: insertForecast.tdp2 ?? 0,
       tdp3: insertForecast.tdp3 ?? 0,
+      tdp4: insertForecast.tdp4 ?? 0,
+      tdp5: insertForecast.tdp5 ?? 0,
+      tdp6: insertForecast.tdp6 ?? 0,
+      tdp7: insertForecast.tdp7 ?? 0,
+      tdp8: insertForecast.tdp8 ?? 0,
+      tdp9: insertForecast.tdp9 ?? 0,
       createdAt: new Date(),
     };
     this.forecasts.set(id, forecast);
