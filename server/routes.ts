@@ -1895,9 +1895,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      res.json({ success: true, aiTeamsCount: aiTeams.length });
+      const response = { success: true, aiTeamsCount: aiTeams.length };
+      if (isDev) {
+        console.log(`[Generate AI] Responding with:`, response);
+      }
+      res.json(response);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const isDev = process.env.NODE_ENV !== 'production';
+      if (isDev) {
+        console.error(`[Generate AI] Error:`, error);
+      }
       res.status(400).json({ message: errorMessage });
     }
   });
