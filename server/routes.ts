@@ -1064,6 +1064,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         tdp1: req.body.tdp1 ?? 0,
         tdp2: req.body.tdp2 ?? 0,
         tdp3: req.body.tdp3 ?? 0,
+        tdp4: req.body.tdp4 ?? 0,
+        tdp5: req.body.tdp5 ?? 0,
+        tdp6: req.body.tdp6 ?? 0,
+        tdp7: req.body.tdp7 ?? 0,
+        tdp8: req.body.tdp8 ?? 0,
+        tdp9: req.body.tdp9 ?? 0,
       });
 
       const forecast = await storage.upsertForecast(validated);
