@@ -17,8 +17,8 @@ import RegionsStep from "@/components/setup-wizard/RegionsStep";
 import ProductsStep from "@/components/setup-wizard/ProductsStep";
 import LocationsStep from "@/components/setup-wizard/LocationsStep";
 import ProductionLinesStep from "@/components/setup-wizard/ProductionLinesStep";
-import ReactFlowNetworkDiagram from "@/components/ReactFlowNetworkDiagram";
-import RoutesStep from "@/components/setup-wizard/RoutesStep";
+import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
+import RoutesTable from "@/components/RoutesTable";
 import SalesHistoryStep from "@/components/setup-wizard/SalesHistoryStep";
 import FinalizeStep from "@/components/setup-wizard/FinalizeStep";
 
@@ -29,10 +29,9 @@ const STEPS = [
   { id: 4, title: "Products", description: "Review product portfolio and categories" },
   { id: 5, title: "Locations", description: "Configure factories, hubs, and depots" },
   { id: 6, title: "Production", description: "Set up production lines and capabilities" },
-  { id: 7, title: "Network", description: "View distribution network diagram" },
-  { id: 8, title: "Routes", description: "Manage transportation routes" },
-  { id: 9, title: "History", description: "Review TDP-level sales data" },
-  { id: 10, title: "Finalize", description: "Complete setup and start game" },
+  { id: 7, title: "Network & Routes", description: "View network diagram and manage routes" },
+  { id: 8, title: "History", description: "Review TDP-level sales data" },
+  { id: 9, title: "Finalize", description: "Complete setup and start game" },
 ];
 
 export default function GameSetupWizard() {
@@ -228,10 +227,30 @@ export default function GameSetupWizard() {
             {currentStep === 4 && <ProductsStep gameId={gameId} categories={categories} products={products} />}
             {currentStep === 5 && <LocationsStep gameId={gameId} locations={locations} regions={regions} />}
             {currentStep === 6 && <ProductionLinesStep gameId={gameId} productionLines={productionLines} locations={locations} products={products} categories={categories} regions={regions} />}
-            {currentStep === 7 && <ReactFlowNetworkDiagram gameId={gameId} locations={locations} routes={routes} products={products} productionLines={productionLines} categories={categories} regions={regions} editable={true} />}
-            {currentStep === 8 && <RoutesStep gameId={gameId} routes={routes} locations={locations} />}
-            {currentStep === 9 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} regions={regions} categories={categories} />}
-            {currentStep === 10 && <FinalizeStep game={game} regions={regions} products={products} locations={locations} productionLines={productionLines} routes={routes} salesHistory={salesHistory} />}
+            {currentStep === 7 && (
+              <div className="space-y-6">
+                <MatrixNetworkDiagram
+                  locations={locations}
+                  routes={routes}
+                  products={products}
+                  productionLines={productionLines}
+                  categories={categories}
+                  regions={regions}
+                />
+                <div>
+                  <h3 className="text-lg font-semibold mb-4">Routes Management</h3>
+                  <RoutesTable
+                    gameId={gameId}
+                    routes={routes}
+                    locations={locations}
+                    regions={regions}
+                    categories={categories}
+                  />
+                </div>
+              </div>
+            )}
+            {currentStep === 8 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} regions={regions} categories={categories} />}
+            {currentStep === 9 && <FinalizeStep game={game} regions={regions} products={products} locations={locations} productionLines={productionLines} routes={routes} salesHistory={salesHistory} />}
           </CardContent>
         </Card>
 

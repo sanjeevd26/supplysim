@@ -371,7 +371,7 @@ export default function RoutesTable({ gameId, routes, locations, regions = [], c
       {editingEndpoints && (
         <EditRouteEndpointsDialog
           open={!!editingEndpoints}
-          onOpenChange={(open) => !open && setEditingEndpoints(null)}
+          onOpenChange={(open: boolean) => !open && setEditingEndpoints(null)}
           route={routes.find(r => r.id === editingEndpoints)!}
           locations={locations}
           gameId={gameId}
