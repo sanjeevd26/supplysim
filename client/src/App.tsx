@@ -32,7 +32,7 @@ function Router() {
       <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
       <ProtectedRoute path="/game/:gameId/comparison" component={TeamComparison} />
       <ProtectedRoute path="/game/:gameId/analytics" component={Analytics} />
-      <ProtectedRoute path="/briefing" component={Briefing} />
+      <ProtectedRoute path="/game/:gameId/briefing" component={Briefing} />
       <ProtectedRoute path="/game-setup" component={GameSetupWizard} requireAdmin={true} />
       <ProtectedRoute path="/users" component={Users} requireAdmin={true} />
       <ProtectedRoute path="/change-password" component={ChangePassword} />

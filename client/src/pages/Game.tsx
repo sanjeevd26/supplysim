@@ -406,16 +406,26 @@ export default function Game() {
               <CountdownTimer endTime={typeof game.roundEndsAt === 'string' ? game.roundEndsAt : new Date(game.roundEndsAt).toISOString()} />
             )}
 
-            {/* Player controls */}
-            {game.roundStatus === 'decision' && myTeam && (
-              <Button 
-                variant="default"
-                onClick={() => navigate(`/game/${gameId}/decisions`)}
-                data-testid="button-decision-center"
-              >
-                <ClipboardList className="h-4 w-4 mr-2" />
-                Decision Center
-              </Button>
+            {/* Player navigation - always accessible when game has started */}
+            {game.currentRound >= 1 && myTeam && (
+              <>
+                <Button 
+                  variant="outline"
+                  onClick={() => navigate(`/game/${gameId}/briefing`)}
+                  data-testid="button-game-briefing"
+                >
+                  <FileText className="h-4 w-4 mr-2" />
+                  Briefing
+                </Button>
+                <Button 
+                  variant="default"
+                  onClick={() => navigate(`/game/${gameId}/decisions`)}
+                  data-testid="button-decision-center"
+                >
+                  <ClipboardList className="h-4 w-4 mr-2" />
+                  Decision Center
+                </Button>
+              </>
             )}
 
             {/* Admin Round Lifecycle Controls */}
@@ -482,8 +492,8 @@ export default function Game() {
               </>
             )}
             
-            {/* Analytics and Results (all users when results are available) */}
-            {game.currentRound > 1 && (
+            {/* Analytics and Results (all users when results are available after Round 1) */}
+            {((game.currentRound === 1 && game.roundStatus === 'results') || game.currentRound > 1) && (
               <>
                 <Button 
                   variant="outline" 
@@ -493,14 +503,16 @@ export default function Game() {
                   <TrendingUp className="h-4 w-4 mr-2" />
                   Analytics
                 </Button>
-                <Button 
-                  variant="outline" 
-                  onClick={() => navigate(`/game/${gameId}/results/${game.currentRound - 1}`)}
-                  data-testid="button-view-results"
-                >
-                  <BarChart3 className="h-4 w-4 mr-2" />
-                  View Last Round Results
-                </Button>
+                {game.currentRound > 1 && (
+                  <Button 
+                    variant="outline" 
+                    onClick={() => navigate(`/game/${gameId}/results/${game.currentRound - 1}`)}
+                    data-testid="button-view-results"
+                  >
+                    <BarChart3 className="h-4 w-4 mr-2" />
+                    View Last Round Results
+                  </Button>
+                )}
               </>
             )}
 
@@ -537,10 +549,6 @@ export default function Game() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" data-testid="menu-help-dropdown">
-                <DropdownMenuItem onClick={() => navigate('/briefing')} data-testid="menu-item-game-briefing">
-                  <FileText className="mr-2 h-4 w-4" />
-                  Game Briefing
-                </DropdownMenuItem>
                 <DropdownMenuItem onClick={startTutorial} data-testid="menu-item-start-tutorial">
                   <GraduationCap className="mr-2 h-4 w-4" />
                   Start Tutorial
