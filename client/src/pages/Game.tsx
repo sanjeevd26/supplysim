@@ -37,8 +37,15 @@ export default function Game() {
     enabled: !!gameId,
   });
 
+  const { data: round1Results = [] } = useQuery<any[]>({
+    queryKey: [`/api/games/${gameId}/results?round=1`],
+    enabled: !!gameId,
+  });
+
   const myParticipant = participants.find(p => p.userId === user?.id);
   const myTeam = teams.find(t => t.id === myParticipant?.teamId);
+  
+  const hasRound1Results = round1Results && round1Results.length > 0;
 
   useEffect(() => {
     if (!gameId || !ws) return;
@@ -111,13 +118,15 @@ export default function Game() {
             </div>
 
             <div className="flex items-center gap-2">
-              <TabButton
-                active={true}
-                onClick={() => navigate(`/game/${gameId}`)}
-                icon={<LayoutDashboard className="h-4 w-4" />}
-                label="Dashboard"
-                testId="tab-dashboard"
-              />
+              {hasRound1Results && (
+                <TabButton
+                  active={true}
+                  onClick={() => navigate(`/game/${gameId}`)}
+                  icon={<LayoutDashboard className="h-4 w-4" />}
+                  label="Dashboard"
+                  testId="tab-dashboard"
+                />
+              )}
               <TabButton
                 active={false}
                 onClick={() => navigate(`/game/${gameId}/decisions`)}
@@ -145,7 +154,15 @@ export default function Game() {
       </header>
 
       <main className="container mx-auto px-4 py-6">
-        <DashboardTab game={game} myTeam={myTeam} />
+        {hasRound1Results ? (
+          <DashboardTab game={game} myTeam={myTeam} />
+        ) : (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <p className="text-muted-foreground">Dashboard will be available after Round 1 results are published.</p>
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );
