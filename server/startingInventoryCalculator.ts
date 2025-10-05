@@ -12,10 +12,19 @@ export interface StartingInventoryItem {
 }
 
 /**
- * Calculate starting inventory based on last month's sales
- * - Depot: 45-50% of last month's sales (region-product level, split randomly among depots)
- * - Hub: 35-40% of last month's sales (region-product level, split randomly among hubs)
- * - Factory: 25-30% of last month's sales (region-product level, distributed among factories that can produce that product)
+ * Calculate INITIAL starting inventory for when the game begins.
+ * This calculation is ONLY used at game initialization.
+ * 
+ * For subsequent rounds, ending inventory from the last TDP of the previous round 
+ * automatically becomes the starting inventory for the next round (handled by roundProgressionTDP.ts).
+ * 
+ * Uses a buffer stock approach with independent percentages for each tier:
+ * - Depot: 45-50% of last month's sales (split randomly among depots)
+ * - Hub: 35-40% of last month's sales (split randomly among hubs)
+ * - Factory: 25-30% of last month's sales (only factories that produce the product)
+ * - Total: 105-120% of last month's sales (intentional buffer stock)
+ * 
+ * All calculated values are rounded down to the nearest 100.
  */
 export function calculateStartingInventory(
   locations: Location[],
@@ -66,10 +75,10 @@ export function calculateStartingInventory(
 
     // Calculate inventory quantities for each tier independently
     // Each percentage is OF last month's sales, creating buffer stock across the supply chain
-    // Total starting inventory will be 105-120% of last month's sales (intentional)
-    const depotInventory = Math.round(totalSales * randomInRange(0.45, 0.50));
-    const hubInventory = Math.round(totalSales * randomInRange(0.35, 0.40));
-    const factoryInventory = Math.round(totalSales * randomInRange(0.25, 0.30));
+    // Round down to nearest 100
+    const depotInventory = Math.floor(totalSales * randomInRange(0.45, 0.50) / 100) * 100;
+    const hubInventory = Math.floor(totalSales * randomInRange(0.35, 0.40) / 100) * 100;
+    const factoryInventory = Math.floor(totalSales * randomInRange(0.25, 0.30) / 100) * 100;
 
     // Get locations in this region
     const regionDepots = locations.filter(l => l.regionId === regionId && l.type === 'depot');

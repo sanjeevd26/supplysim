@@ -334,12 +334,13 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
 
           {/* Starting Inventory */}
           <div>
-            <h4 className="font-semibold mb-3">Starting Inventory (Based on Last Month's Sales)</h4>
+            <h4 className="font-semibold mb-3">Starting Inventory (Game Initialization Only)</h4>
             <div className="text-sm text-muted-foreground mb-3">
               <p>• Depot: 45-50% of last month's sales (split randomly among depots)</p>
               <p>• Hub: 35-40% of last month's sales (split randomly among hubs)</p>
               <p>• Factory: 25-30% of last month's sales (only factories that produce the product)</p>
-              <p className="mt-2 font-medium">Total starting inventory: 105-120% of last month's sales (buffer stock)</p>
+              <p className="mt-2 font-medium">Total: 105-120% of last month's sales (buffer stock)</p>
+              <p className="mt-1 text-xs">All values rounded down to nearest 100. Subsequent rounds use TDP-based inventory continuation.</p>
             </div>
             <div className="max-h-96 overflow-y-auto">
               <Table>
