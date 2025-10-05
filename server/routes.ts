@@ -34,6 +34,7 @@ import { advanceRoundTDPbyTDP } from "./roundProgressionTDP";
 import { broadcastToGame, gameConnections, observerConnections, sendNotification, type WSMessage } from "./ws";
 import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
 import { randomBytes } from 'crypto';
+import { calculateStartingInventory } from "./startingInventoryCalculator";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
@@ -2699,6 +2700,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Sales history not found' });
       }
       res.json({ success: true });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Starting Inventory Calculation
+  app.get('/api/games/:gameId/starting-inventory', requireAuth, async (req, res) => {
+    try {
+      const gameId = req.params.gameId;
+      
+      // Fetch all required data
+      const [locations, products, regions, salesHistory, productionLines] = await Promise.all([
+        storage.getLocationsByGame(gameId),
+        storage.getProductsByGame(gameId),
+        storage.getRegionsByGame(gameId),
+        storage.getSalesHistoryByGame(gameId),
+        storage.getProductionLinesByGame(gameId),
+      ]);
+      
+      // Calculate starting inventory
+      const startingInventory = calculateStartingInventory(
+        locations,
+        products,
+        regions,
+        salesHistory,
+        productionLines
+      );
+      
+      res.json(startingInventory);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       res.status(400).json({ message: errorMessage });
