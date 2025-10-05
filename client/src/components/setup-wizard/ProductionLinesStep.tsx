@@ -47,6 +47,7 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<ProductionLine>>({});
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isEditProductsDialogOpen, setIsEditProductsDialogOpen] = useState(false);
   const [newLine, setNewLine] = useState({
     name: '',
     factoryId: '',
@@ -57,7 +58,8 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
     factory: '',
     name: '',
     capacity: '',
-    products: ''
+    products: '',
+    category: ''
   });
 
   const getLocationName = (locationId: string) => {
@@ -71,6 +73,15 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
   const getCategoryForProduct = (productId: string) => {
     const product = products.find(p => p.id === productId);
     return product ? categories.find(c => c.id === product.categoryId) : undefined;
+  };
+
+  const getCategoryNames = (productIds: string[]) => {
+    const categorySet = new Set<string>();
+    productIds.forEach(pid => {
+      const category = getCategoryForProduct(pid);
+      if (category) categorySet.add(category.name);
+    });
+    return Array.from(categorySet).join(', ') || 'N/A';
   };
 
   const validateCategoryExclusivity = (factoryId: string, proposedProductIds: string[], excludeLineId?: string): { valid: boolean; message?: string } => {
@@ -90,7 +101,7 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
       }
     }
     
-    const allCategories = new Set([...existingCategories, ...proposedCategories]);
+    const allCategories = new Set([...Array.from(existingCategories), ...Array.from(proposedCategories)]);
     const hasNutrition = allCategories.has('Nutrition');
     const hasPersonalCare = allCategories.has('Personal Care');
     
@@ -115,6 +126,10 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
     if (filters.products) {
       const productNames = getProductNames(line.productIds).toLowerCase();
       if (!productNames.includes(filters.products.toLowerCase())) return false;
+    }
+    if (filters.category) {
+      const categoryNames = getCategoryNames(line.productIds).toLowerCase();
+      if (!categoryNames.includes(filters.category.toLowerCase())) return false;
     }
     return true;
   });
@@ -197,6 +212,15 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
     const updatedFactoryId = editForm.factoryId || currentLine.factoryId;
     const updatedProductIds = editForm.productIds || currentLine.productIds;
     
+    if (updatedProductIds.length === 0) {
+      toast({
+        title: "Validation error",
+        description: "Production line must have at least one product assigned",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     const validation = validateCategoryExclusivity(updatedFactoryId, updatedProductIds, id);
     if (!validation.valid) {
       toast({
@@ -250,6 +274,15 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
       productIds: prev.productIds.includes(productId)
         ? prev.productIds.filter(id => id !== productId)
         : [...prev.productIds, productId]
+    }));
+  };
+
+  const toggleEditProductSelection = (productId: string) => {
+    setEditForm(prev => ({
+      ...prev,
+      productIds: (prev.productIds || []).includes(productId)
+        ? (prev.productIds || []).filter(id => id !== productId)
+        : [...(prev.productIds || []), productId]
     }));
   };
 
@@ -323,6 +356,7 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
             <SortableHeader column="factoryId">Factory</SortableHeader>
             <SortableHeader column="name">Line Name</SortableHeader>
             <SortableHeader column="capacityPerTDP">Capacity/TDP (units)</SortableHeader>
+            <TableHead>Category</TableHead>
             <TableHead>Products</TableHead>
             <TableHead className="w-[100px]">Actions</TableHead>
           </TableRow>
@@ -352,6 +386,15 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
                 onChange={(e) => setFilters({...filters, capacity: e.target.value})}
                 className="h-8"
                 data-testid="filter-capacity"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.category}
+                onChange={(e) => setFilters({...filters, category: e.target.value})}
+                className="h-8"
+                data-testid="filter-category"
               />
             </TableHead>
             <TableHead>
@@ -396,7 +439,21 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
                 )}
               </TableCell>
               <TableCell>
-                <span className="text-sm text-muted-foreground">{getProductNames(line.productIds)}</span>
+                <Badge variant="secondary">{getCategoryNames(line.productIds)}</Badge>
+              </TableCell>
+              <TableCell>
+                {editingId === line.id ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditProductsDialogOpen(true)}
+                    data-testid={`button-edit-products-${line.id}`}
+                  >
+                    Edit Products ({editForm.productIds?.length ?? line.productIds.length})
+                  </Button>
+                ) : (
+                  <span className="text-sm text-muted-foreground">{getProductNames(line.productIds)}</span>
+                )}
               </TableCell>
               <TableCell>
                 {editingId === line.id ? (
@@ -541,6 +598,61 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
               data-testid="button-confirm-add-line"
             >
               {createMutation.isPending ? "Creating..." : "Create Line"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Products Dialog */}
+      <Dialog open={isEditProductsDialogOpen} onOpenChange={setIsEditProductsDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Products</DialogTitle>
+            <DialogDescription>
+              Select products that this production line can manufacture. Remember: factories can only produce Nutrition OR Personal Care products, not both.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Products * (Select at least one)</Label>
+              <div className="border rounded-lg p-4 max-h-64 overflow-y-auto space-y-3">
+                {categories.map((category) => {
+                  const categoryProducts = products.filter(p => p.categoryId === category.id);
+                  return (
+                    <div key={category.id} className="space-y-2">
+                      <div className="font-semibold text-sm">{category.name}</div>
+                      {categoryProducts.map((product) => (
+                        <div key={product.id} className="flex items-center gap-2 pl-4">
+                          <Checkbox
+                            id={`edit-product-${product.id}`}
+                            checked={(editForm.productIds || []).includes(product.id)}
+                            onCheckedChange={() => toggleEditProductSelection(product.id)}
+                            data-testid={`checkbox-edit-product-${product.id}`}
+                          />
+                          <label htmlFor={`edit-product-${product.id}`} className="text-sm cursor-pointer">
+                            {product.name}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsEditProductsDialogOpen(false)}
+              data-testid="button-cancel-edit-products"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => setIsEditProductsDialogOpen(false)}
+              data-testid="button-confirm-edit-products"
+            >
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>
