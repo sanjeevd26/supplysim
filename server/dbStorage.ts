@@ -926,12 +926,14 @@ export class DbStorage implements IStorage {
     const novariaDepots = depots.filter(d => d.regionId === region0.id);
     
     if (novariaHub) {
-      // All Novaria factories → Novaria hub
+      // All Novaria factories → Novaria hub (category-specific routes)
       novariaFactories.forEach(factory => {
+        const categoryId = factory.productsCategory === 'Personal Care' ? personalCare.id : nutrition.id;
         routesToCreate.push({
           gameId,
           fromLocationId: factory.id,
           toLocationId: novariaHub.id,
+          categoryId,
           leadTimeTDPs: 1,
           truck30Cost: 800,
           truck60Cost: 1400,
@@ -940,12 +942,26 @@ export class DbStorage implements IStorage {
         });
       });
       
-      // Novaria hub → all Novaria depots
+      // Novaria hub → all Novaria depots (create routes for both categories)
       novariaDepots.forEach(depot => {
+        // Personal Care route
         routesToCreate.push({
           gameId,
           fromLocationId: novariaHub.id,
           toLocationId: depot.id,
+          categoryId: personalCare.id,
+          leadTimeTDPs: 1,
+          truck30Cost: 600,
+          truck60Cost: 1100,
+          truck30Efficiency: 0.95,
+          truck60Efficiency: 0.90
+        });
+        // Nutrition route
+        routesToCreate.push({
+          gameId,
+          fromLocationId: novariaHub.id,
+          toLocationId: depot.id,
+          categoryId: nutrition.id,
           leadTimeTDPs: 1,
           truck30Cost: 600,
           truck60Cost: 1100,
@@ -973,6 +989,7 @@ export class DbStorage implements IStorage {
         gameId,
         fromLocationId: pcFactory1.id,
         toLocationId: hub1.id,
+        categoryId: personalCare.id,
         leadTimeTDPs: 1,
         truck30Cost: 800,
         truck60Cost: 1400,
@@ -985,6 +1002,7 @@ export class DbStorage implements IStorage {
         gameId,
         fromLocationId: pcFactory2.id,
         toLocationId: hub2.id,
+        categoryId: personalCare.id,
         leadTimeTDPs: 1,
         truck30Cost: 800,
         truck60Cost: 1400,
@@ -997,6 +1015,7 @@ export class DbStorage implements IStorage {
         gameId,
         fromLocationId: lalalandNutritionFactory.id,
         toLocationId: hub1.id,
+        categoryId: nutrition.id,
         leadTimeTDPs: 1,
         truck30Cost: 800,
         truck60Cost: 1400,
@@ -1009,6 +1028,7 @@ export class DbStorage implements IStorage {
         gameId,
         fromLocationId: lalalandNutritionFactory.id,
         toLocationId: hub2.id,
+        categoryId: nutrition.id,
         leadTimeTDPs: 1,
         truck30Cost: 800,
         truck60Cost: 1400,
@@ -1016,11 +1036,23 @@ export class DbStorage implements IStorage {
         truck60Efficiency: 0.90
       });
       
-      // Hub 1 (Duniyabad) → Depot 1
+      // Hub 1 (Duniyabad) → Depot 1 (both categories)
       routesToCreate.push({
         gameId,
         fromLocationId: hub1.id,
         toLocationId: depot1.id,
+        categoryId: personalCare.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 600,
+        truck60Cost: 1100,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      routesToCreate.push({
+        gameId,
+        fromLocationId: hub1.id,
+        toLocationId: depot1.id,
+        categoryId: nutrition.id,
         leadTimeTDPs: 1,
         truck30Cost: 600,
         truck60Cost: 1100,
@@ -1028,11 +1060,23 @@ export class DbStorage implements IStorage {
         truck60Efficiency: 0.90
       });
       
-      // Hub 1 (Duniyabad) → Depot 2
+      // Hub 1 (Duniyabad) → Depot 2 (both categories)
       routesToCreate.push({
         gameId,
         fromLocationId: hub1.id,
         toLocationId: depot2.id,
+        categoryId: personalCare.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 600,
+        truck60Cost: 1100,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      routesToCreate.push({
+        gameId,
+        fromLocationId: hub1.id,
+        toLocationId: depot2.id,
+        categoryId: nutrition.id,
         leadTimeTDPs: 1,
         truck30Cost: 600,
         truck60Cost: 1100,
@@ -1040,11 +1084,23 @@ export class DbStorage implements IStorage {
         truck60Efficiency: 0.90
       });
       
-      // Hub 2 (Itahalli) → Depot 3
+      // Hub 2 (Itahalli) → Depot 3 (both categories)
       routesToCreate.push({
         gameId,
         fromLocationId: hub2.id,
         toLocationId: depot3.id,
+        categoryId: personalCare.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 600,
+        truck60Cost: 1100,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      routesToCreate.push({
+        gameId,
+        fromLocationId: hub2.id,
+        toLocationId: depot3.id,
+        categoryId: nutrition.id,
         leadTimeTDPs: 1,
         truck30Cost: 600,
         truck60Cost: 1100,
