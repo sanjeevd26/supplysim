@@ -311,7 +311,11 @@ export default function DecisionCenter() {
       const region = regions.find((r: any) => r.id === regionId);
       const regionName = region?.name || regionId;
       products.forEach((product: any) => {
-        combinations.push({ region: regionName, product: product.name });
+        combinations.push({ 
+          region: regionName, 
+          product: product.name,
+          category: product.categoryName || ''
+        });
       });
     });
     
@@ -523,6 +527,7 @@ export default function DecisionCenter() {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-48">Region</TableHead>
+                        <TableHead className="w-32">Category</TableHead>
                         <TableHead className="w-48">Product</TableHead>
                         <TableHead className="w-40">Price ($)</TableHead>
                         <TableHead className="w-40">Promotion Budget ($)</TableHead>
@@ -532,6 +537,7 @@ export default function DecisionCenter() {
                       {marketingCombinations.map((combo: any, idx: number) => (
                         <TableRow key={idx}>
                           <TableCell className="font-medium">{combo.region}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{combo.category}</TableCell>
                           <TableCell>{combo.product}</TableCell>
                           <TableCell className="p-1">
                             <Input
