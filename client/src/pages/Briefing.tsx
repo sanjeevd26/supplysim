@@ -11,17 +11,6 @@ import { useMemo } from "react";
 import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
 import { useLocation } from "wouter";
 
-interface StartingInventoryItem {
-  locationId: string;
-  locationName: string;
-  locationType: string;
-  regionId: string;
-  regionName: string;
-  productId: string;
-  productName: string;
-  quantity: number;
-}
-
 export default function Briefing() {
   const [, setLocation] = useLocation();
 
@@ -78,11 +67,6 @@ export default function Briefing() {
 
   const { data: salesHistory } = useQuery<SalesHistory[]>({
     queryKey: ['/api/games', userGame?.id, 'sales-history'],
-    enabled: !!userGame,
-  });
-
-  const { data: startingInventory = [] } = useQuery<StartingInventoryItem[]>({
-    queryKey: ['/api/games', userGame?.id, 'starting-inventory'],
     enabled: !!userGame,
   });
 
@@ -753,52 +737,6 @@ export default function Briefing() {
                   </TableRow>
                 </TableBody>
               </Table>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Starting Inventory</CardTitle>
-              <CardDescription>Based on last month's sales (Year 3, Month 12)</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-sm text-muted-foreground mb-3">
-                <p>• Depot: 45-50% of last month's sales (split randomly among depots)</p>
-                <p>• Hub: 35-40% of last month's sales (split randomly among hubs)</p>
-                <p>• Factory: 25-30% of last month's sales (only factories that produce the product)</p>
-                <p className="mt-2 font-medium">Total starting inventory: 105-120% of last month's sales (buffer stock)</p>
-              </div>
-              <div className="max-h-96 overflow-y-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Location</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Region</TableHead>
-                      <TableHead>Product</TableHead>
-                      <TableHead className="text-right">Quantity</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {startingInventory.map((item, idx) => (
-                      <TableRow key={idx}>
-                        <TableCell>{item.locationName}</TableCell>
-                        <TableCell className="capitalize">{item.locationType}</TableCell>
-                        <TableCell>{item.regionName}</TableCell>
-                        <TableCell>{item.productName}</TableCell>
-                        <TableCell className="text-right">{item.quantity.toLocaleString()}</TableCell>
-                      </TableRow>
-                    ))}
-                    {startingInventory.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center text-muted-foreground">
-                          No starting inventory data available
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
             </CardContent>
           </Card>
         </TabsContent>
