@@ -27,6 +27,12 @@ Preferred communication style: Simple, everyday language.
 **Runtime**: Node.js with Express.js.
 **Language**: TypeScript with ES modules.
 **API Design**: RESTful HTTP endpoints with WebSocket support for real-time features.
+**Player Experience Flow**: Structured round lifecycle with four distinct phases controlled by admin:
+- **Briefing Phase** (`roundStatus: 'briefing'`): Players view game briefing; admin starts round when ready
+- **Decision Phase** (`roundStatus: 'decision'`): Players access Decision Center; countdown timer shows time remaining; admin can lock submissions
+- **Locked Phase** (`roundStatus: 'locked'`): Players locked out; admin processes round results and publishes when validated
+- **Results Phase** (`roundStatus: 'results'`): Players view Analytics/results; admin moves to next round briefing
+**Round Lifecycle API**: Admin-only endpoints for phase transitions: `/start-round`, `/lock-round`, `/publish-results`, `/next-round`. WebSocket broadcasts notify all participants of phase changes.
 **Business Logic**:
 - **Round Progression System**: Each round represents 1 month of business activity, processed as 3 sequential TDPs (Time Decision Periods) with specific phases for demand, production, and distribution.
 - **TDP-by-TDP Sequential Processing**: Core architecture for processing game rounds, including inventory balancing, lead time reconciliation, and sales constraints. Includes comprehensive 8-validation framework inspired by SCM optimization patterns: (1) Inventory Balance, (2) Period Continuity, (3) Sales Constraints, (4) Production-Distribution Balance, (5) Enhanced Lead Time Logging, (6) Production Capacity Utilization, (7) Production Output Bounds, (8) Distribution Feasibility.

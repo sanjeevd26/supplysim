@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ArrowLeft, BarChart3, Download, TrendingUp, HelpCircle, BookOpen, GraduationCap, FileText, ClipboardList, Network } from "lucide-react";
+import { ArrowLeft, BarChart3, Download, TrendingUp, HelpCircle, BookOpen, GraduationCap, FileText, ClipboardList, Network, Play, Lock, Eye, SkipForward } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -23,6 +23,7 @@ import { NotificationCenter } from "@/components/NotificationCenter";
 import { HelpTooltip } from "@/components/HelpTooltip";
 import { Tutorial, useTutorial } from "@/components/Tutorial";
 import { StrategyGuide } from "@/components/StrategyGuide";
+import { CountdownTimer } from "@/components/CountdownTimer";
 
 export default function Game() {
   const [, navigate] = useLocation();
@@ -120,6 +121,79 @@ export default function Game() {
         description: error.message,
         variant: 'destructive',
       });
+    },
+  });
+
+  // Round lifecycle mutations (Admin only)
+  const startRoundMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/start-round`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to start round');
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({ title: 'Round started!', description: 'Players can now submit decisions.' });
+    },
+    onError: (error: any) => {
+      toast({ title: 'Failed to start round', description: error.message, variant: 'destructive' });
+    },
+  });
+
+  const lockRoundMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/lock-round`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to lock round');
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({ title: 'Round locked!', description: 'Players can no longer submit decisions.' });
+    },
+    onError: (error: any) => {
+      toast({ title: 'Failed to lock round', description: error.message, variant: 'destructive' });
+    },
+  });
+
+  const publishResultsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/publish-results`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to publish results');
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({ title: 'Results published!', description: 'Players can now view results.' });
+    },
+    onError: (error: any) => {
+      toast({ title: 'Failed to publish results', description: error.message, variant: 'destructive' });
+    },
+  });
+
+  const nextRoundMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/next-round`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to move to next round');
+      }
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({ title: 'Moved to next round!', description: 'Players can now view briefing.' });
+    },
+    onError: (error: any) => {
+      toast({ title: 'Failed to move to next round', description: error.message, variant: 'destructive' });
     },
   });
 
@@ -273,6 +347,39 @@ export default function Game() {
     );
   }
 
+  // Handle round-status based routing for players
+  if (user?.role !== 'admin') {
+    if (game.roundStatus === 'briefing') {
+      // Redirect to briefing page
+      navigate(`/briefing`);
+      return null;
+    } else if (game.roundStatus === 'decision') {
+      // Allow access to decision center
+      // This is the default view
+    } else if (game.roundStatus === 'locked') {
+      // Show locked message - players can't access game
+      return (
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <Card className="max-w-md">
+            <CardHeader>
+              <CardTitle>Round Locked</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">
+                The round has ended and decisions are being processed. 
+                Please wait for the admin to publish results before accessing the game again.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    } else if (game.roundStatus === 'results') {
+      // Redirect to analytics page
+      navigate(`/game/${gameId}/analytics`);
+      return null;
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
@@ -289,12 +396,18 @@ export default function Game() {
             <div>
               <h1 className="font-bold text-lg">{game.name}</h1>
               <p className="text-xs text-muted-foreground">
-                Round {game.currentRound} of {game.totalRounds}
+                Round {game.currentRound} of {game.totalRounds} • {game.roundStatus}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {game.status === 'in-progress' && myTeam && (
+            {/* Countdown Timer for active rounds */}
+            {game.roundStatus === 'decision' && game.roundEndsAt && (
+              <CountdownTimer endTime={typeof game.roundEndsAt === 'string' ? game.roundEndsAt : new Date(game.roundEndsAt).toISOString()} />
+            )}
+
+            {/* Player controls */}
+            {game.roundStatus === 'decision' && myTeam && (
               <Button 
                 variant="default"
                 onClick={() => navigate(`/game/${gameId}/decisions`)}
@@ -304,6 +417,72 @@ export default function Game() {
                 Decision Center
               </Button>
             )}
+
+            {/* Admin Round Lifecycle Controls */}
+            {user?.role === 'admin' && (
+              <>
+                {game.roundStatus === 'briefing' && (
+                  <Button 
+                    onClick={() => startRoundMutation.mutate()} 
+                    disabled={startRoundMutation.isPending}
+                    data-testid="button-start-round"
+                  >
+                    <Play className="h-4 w-4 mr-2" />
+                    {startRoundMutation.isPending ? 'Starting...' : 'Start Round'}
+                  </Button>
+                )}
+                {game.roundStatus === 'decision' && (
+                  <Button 
+                    onClick={() => lockRoundMutation.mutate()} 
+                    disabled={lockRoundMutation.isPending}
+                    variant="destructive"
+                    data-testid="button-lock-round"
+                  >
+                    <Lock className="h-4 w-4 mr-2" />
+                    {lockRoundMutation.isPending ? 'Locking...' : 'Lock Round'}
+                  </Button>
+                )}
+                {game.roundStatus === 'locked' && (
+                  <>
+                    <Button 
+                      onClick={() => processRoundMutation.mutate()}
+                      disabled={processRoundMutation.isPending}
+                      data-testid="button-process-round"
+                    >
+                      {processRoundMutation.isPending ? 'Processing...' : 'Process Round'}
+                    </Button>
+                    <Button 
+                      onClick={() => publishResultsMutation.mutate()} 
+                      disabled={publishResultsMutation.isPending}
+                      data-testid="button-publish-results"
+                    >
+                      <Eye className="h-4 w-4 mr-2" />
+                      {publishResultsMutation.isPending ? 'Publishing...' : 'Publish Results'}
+                    </Button>
+                  </>
+                )}
+                {game.roundStatus === 'results' && (
+                  <Button 
+                    onClick={() => nextRoundMutation.mutate()} 
+                    disabled={nextRoundMutation.isPending}
+                    data-testid="button-next-round"
+                  >
+                    <SkipForward className="h-4 w-4 mr-2" />
+                    {nextRoundMutation.isPending ? 'Moving...' : 'Next Round'}
+                  </Button>
+                )}
+                <Button 
+                  variant="outline"
+                  onClick={() => navigate(`/game/${gameId}/network`)}
+                  data-testid="button-network-management"
+                >
+                  <Network className="h-4 w-4 mr-2" />
+                  Network
+                </Button>
+              </>
+            )}
+            
+            {/* Analytics and Results (all users when results are available) */}
             {game.currentRound > 1 && (
               <>
                 <Button 
@@ -322,17 +501,11 @@ export default function Game() {
                   <BarChart3 className="h-4 w-4 mr-2" />
                   View Last Round Results
                 </Button>
-                <Button 
-                  variant="outline" 
-                  onClick={() => navigate(`/game/${gameId}/comparison`)}
-                  data-testid="button-compare-teams-game"
-                >
-                  <BarChart3 className="h-4 w-4 mr-2" />
-                  Compare Teams
-                </Button>
               </>
             )}
-            {game.currentRound > 1 && (
+
+            {/* Export buttons (admin only) */}
+            {game.currentRound > 1 && user?.role === 'admin' && (
               <>
                 <Button
                   variant="outline"
@@ -355,34 +528,6 @@ export default function Game() {
                   {isExportingExcel ? 'Exporting...' : 'Export Excel'}
                 </Button>
               </>
-            )}
-            {game.status === 'waiting' && user?.role === 'admin' && (
-              <Button 
-                onClick={() => startGameMutation.mutate()} 
-                disabled={startGameMutation.isPending}
-                data-testid="button-start-game"
-              >
-                {startGameMutation.isPending ? 'Starting...' : 'Start Game'}
-              </Button>
-            )}
-            {game.status === 'in-progress' && user?.role === 'admin' && (
-              <Button 
-                onClick={() => processRoundMutation.mutate()}
-                disabled={processRoundMutation.isPending}
-                data-testid="button-process-round"
-              >
-                {processRoundMutation.isPending ? 'Processing...' : 'Process Round'}
-              </Button>
-            )}
-            {user?.role === 'admin' && (
-              <Button 
-                variant="outline"
-                onClick={() => navigate(`/game/${gameId}/network`)}
-                data-testid="button-network-management"
-              >
-                <Network className="h-4 w-4 mr-2" />
-                Network
-              </Button>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
