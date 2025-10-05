@@ -351,6 +351,20 @@ export class DbStorage implements IStorage {
     );
   }
 
+  async getRoundResultsByTeam(teamId: string): Promise<RoundResult[]> {
+    const results = await db.select().from(roundResults)
+      .where(eq(roundResults.teamId, teamId))
+      .orderBy(roundResults.round);
+    return results;
+  }
+
+  async getRoundResultsByGame(gameId: string): Promise<RoundResult[]> {
+    const results = await db.select().from(roundResults)
+      .where(eq(roundResults.gameId, gameId))
+      .orderBy(roundResults.round);
+    return results;
+  }
+
   async createRegion(region: InsertRegion): Promise<Region> {
     const result = await db.insert(regions).values(region).returning();
     return result[0];

@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-import type { Region, Product, Location, Route, SalesHistory, Category, ProductionLine } from "@shared/schema";
+import type { Region, Product, Location, Route, SalesHistory, InsertSalesHistory, Category, ProductionLine } from "@shared/schema";
 
 // Blueprint integration: javascript_gemini
 // Using Gemini 2.5 Flash for fast strategic decision-making
@@ -477,7 +477,7 @@ const initialInventoryResponseSchema = z.object({
 export async function generateInitialInventoryWithAI(
   locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
-  salesHistory: SalesHistory[],
+  salesHistory: InsertSalesHistory[] | SalesHistory[],
   scarcityLevel: 'high' | 'medium' | 'low' = 'medium'
 ): Promise<Map<string, Map<string, number>>> {
   try {
@@ -707,7 +707,7 @@ export async function generateAIDecisionsWithGeminiML(
  */
 export async function calculateInitialInventory(
   gameId: string,
-  salesHistory: SalesHistory[],
+  salesHistory: InsertSalesHistory[] | SalesHistory[],
   locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
   routes: Route[]
