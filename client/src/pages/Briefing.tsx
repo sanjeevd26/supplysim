@@ -166,7 +166,7 @@ export default function Briefing() {
                 Welcome to the world of supply chain management! In this new multiplayer game, you will be tasked with managing the supply chain for a large company. You will need to make decisions about production, inventory, transportation, and marketing in order to keep your company profitable.
               </p>
               <p className="text-muted-foreground">
-                The game is played over a series of 12 rounds (1 year). In each round, you will be given a set of tasks to complete. You will need to use your knowledge of supply chain management to complete these tasks as efficiently as possible. There are 8 teams participating in the game, each representing a company in the market. All teams start at the same level; however, you can quickly differentiate your company in the market based on your decisions in Supply Chain Strategy, Planning and Operations.
+                The game is played over a series of {userGame.totalRounds} rounds ({userGame.totalRounds} months). In each round, you will be given a set of tasks to complete. You will need to use your knowledge of supply chain management to complete these tasks as efficiently as possible. There are 8 teams participating in the game, each representing a company in the market. All teams start at the same level; however, you can quickly differentiate your company in the market based on your decisions in Supply Chain Strategy, Planning and Operations.
               </p>
               <p className="font-semibold text-foreground">
                 The game is scored based on your performance across a wide range of Supply Chain KPIs. The team with the highest score at the end of the game wins!
@@ -211,7 +211,7 @@ export default function Briefing() {
                 In the past few months, Brightside's previous SC management team has been struggling to keep the Demand – Supply balance. While some of the products in their portfolio have low service levels, some have high inventories as well.
               </p>
               <p className="text-muted-foreground mt-4">
-                They have been replaced because of this non-performance and the management expects you to turn it around in the next 12 months. This is due to a perceived lack of innovation in managing the supply chain, a stagnating economy in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} and disappointing growth in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'} inspite of a robust growing market.
+                They have been replaced because of this non-performance and the management expects you to turn it around in the next {userGame.totalRounds} months. This is due to a perceived lack of innovation in managing the supply chain, a stagnating economy in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} and disappointing growth in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'} inspite of a robust growing market.
               </p>
               <p className="text-muted-foreground mt-4">
                 The declining sales volume in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} is primarily due to economic uncertainty leading to increased price sensitivity of consumers. These value conscious consumers and reduced brand loyalty have made it harder for large incumbent Consumer Products companies such as Brightside to maintain market share. In addition, Brightside has experienced increased competitive pressures from discounters, value-for-money private labels, and local, niche craft companies. However, the growth forecasts in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'} are encouraging and the market is expected to exhibit strong growth in the upcoming years.
@@ -457,7 +457,7 @@ export default function Briefing() {
               <div>
                 <h4 className="font-semibold mb-2">Forecasting</h4>
                 <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-                  <li>The game will have 12 rounds, with each round being equivalent to 1 month in the simulation.</li>
+                  <li>The game will have {userGame.totalRounds} rounds, with each round being equivalent to 1 month in the simulation.</li>
                   <li>Each month is divided into 3 Ten Day Periods (TDPs), and the planning is done at TDP level.</li>
                   <li>Manufacturing happens at Factory level. Stock flows from Factories → Hubs → Depots. Sales to customers can only happen from the Depot level.</li>
                   <li>The forecast needs to be shared for 3 months in advance, i.e. for 9 TDPs. For e.g in Round 1, teams need to submit their forecast at Product-Depot level for 3 months ahead (TDPs 1-9).</li>
