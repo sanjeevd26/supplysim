@@ -459,7 +459,7 @@ export default function Briefing() {
                 <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
                   <li>The game will have 12 rounds, with each round being equivalent to 1 month in the simulation.</li>
                   <li>Each month is divided into 3 Ten Day Periods (TDPs), and the planning is done at TDP level.</li>
-                  <li>Sales to customers can happen only from the Depot level – manufacturing needs to happen at Depot level as well.</li>
+                  <li>Manufacturing happens at Factory level. Stock flows from Factories → Hubs → Depots. Sales to customers can only happen from the Depot level.</li>
                   <li>The forecast needs to be shared for 3 months in advance, i.e. for 9 TDPs. For e.g in Round 1, teams need to submit their forecast at Product-Depot level for 3 months ahead (TDPs 1-9).</li>
                   <li>Forecast submission is mandatory for all products, all TDPs applicable for the round and all depots even if the quantity is zero.</li>
                   <li>Teams can decide on Product price to get advantage over competitors, however beware of incurring losses.</li>
