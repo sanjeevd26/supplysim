@@ -26,7 +26,14 @@ export default function AdminResultsReview() {
   // Fetch round results for current round
   const currentRound = game?.currentRound;
   const { data: roundResults = [] } = useQuery<any[]>({
-    queryKey: [`/api/games/${gameId}/results?round=${currentRound}`],
+    queryKey: ["/api/games", gameId, "results", currentRound],
+    queryFn: async () => {
+      const res = await fetch(`/api/games/${gameId}/results?round=${currentRound}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch results");
+      return res.json();
+    },
     enabled: !!gameId && !!game && !!currentRound,
   });
 
