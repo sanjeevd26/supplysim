@@ -43,12 +43,16 @@ export const games = pgTable("games", {
   roundDurationMinutes: integer("round_duration_minutes").notNull().default(1440), // default 1 day
   status: text("status").notNull().default('waiting'), // waiting, in-progress, completed
   configurationStatus: text("configuration_status").notNull().default('draft'), // draft, configured, finalized
+  roundStatus: text("round_status").notNull().default('briefing'), // briefing, decision, locked, results
+  roundStartedAt: timestamp("round_started_at"),
+  roundEndsAt: timestamp("round_ends_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
 export const gameStatusEnum = z.enum(['waiting', 'in-progress', 'completed']);
 export const configurationStatusEnum = z.enum(['draft', 'configured', 'finalized']);
+export const roundStatusEnum = z.enum(['briefing', 'decision', 'locked', 'results']);
 
 export const insertGameSchema = createInsertSchema(games).omit({
   id: true,
@@ -57,6 +61,7 @@ export const insertGameSchema = createInsertSchema(games).omit({
 }).extend({
   status: gameStatusEnum.optional(),
   configurationStatus: configurationStatusEnum.optional(),
+  roundStatus: roundStatusEnum.optional(),
   roundDurationMinutes: z.number().min(120, "Minimum round duration is 2 hours").max(10080, "Maximum round duration is 7 days").optional(),
   adminEmail: z.preprocess(
     (val) => (val === "" ? undefined : val),
