@@ -23,18 +23,19 @@ export default function AdminResultsReview() {
     enabled: !!gameId,
   });
 
-  // Fetch round results for current round
-  const currentRound = game?.currentRound;
+  // Fetch round results for the processed round
+  // After processing, currentRound is advanced, so we need to query the previous round
+  const processedRound = game?.currentRound ? game.currentRound - 1 : 0;
   const { data: roundResults = [] } = useQuery<any[]>({
-    queryKey: ["/api/games", gameId, "results", currentRound],
+    queryKey: ["/api/games", gameId, "results", processedRound],
     queryFn: async () => {
-      const res = await fetch(`/api/games/${gameId}/results?round=${currentRound}`, {
+      const res = await fetch(`/api/games/${gameId}/results?round=${processedRound}`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch results");
       return res.json();
     },
-    enabled: !!gameId && !!game && !!currentRound,
+    enabled: !!gameId && !!game && !!processedRound && processedRound > 0,
   });
 
   const publishResultsMutation = useMutation({
@@ -93,7 +94,7 @@ export default function AdminResultsReview() {
 
   // Build team results summary
   const teamSummary = teams.map((team: any) => {
-    const result = roundResults.find((r: any) => r.teamId === team.id && r.round === game.currentRound);
+    const result = roundResults.find((r: any) => r.teamId === team.id && r.round === processedRound);
     
     return {
       team,
@@ -135,7 +136,7 @@ export default function AdminResultsReview() {
               <div>
                 <h1 className="font-bold text-lg">Admin Results Review</h1>
                 <p className="text-xs text-muted-foreground">
-                  {game.name} - Round {game.currentRound} of {game.totalRounds}
+                  {game.name} - Round {processedRound} of {game.totalRounds}
                 </p>
               </div>
             </div>
@@ -150,7 +151,7 @@ export default function AdminResultsReview() {
       <main className="container mx-auto px-4 py-6 max-w-7xl">
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle>Round {game.currentRound} Results Summary</CardTitle>
+            <CardTitle>Round {processedRound} Results Summary</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="rounded-md border">
@@ -203,7 +204,7 @@ export default function AdminResultsReview() {
                 <div>
                   <p className="font-medium text-sm">Results Ready for Review</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Round {game.currentRound} has been processed. Review the results above, then publish them to make them visible to all players.
+                    Round {processedRound} has been processed. Review the results above, then publish them to make them visible to all players.
                   </p>
                 </div>
               </div>
