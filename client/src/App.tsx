@@ -26,6 +26,7 @@ function Router() {
     <Switch>
       <Route path="/login" component={Login} />
       <ProtectedRoute path="/" component={Lobby} />
+      <ProtectedRoute path="/lobby" component={Lobby} />
       <ProtectedRoute path="/game/:gameId" component={Game} />
       <ProtectedRoute path="/game/:gameId/decisions" component={DecisionCenter} />
       <ProtectedRoute path="/game/:gameId/submissions" component={AdminSubmissions} requireAdmin={true} />
