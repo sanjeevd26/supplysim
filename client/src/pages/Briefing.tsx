@@ -732,7 +732,7 @@ export default function Briefing() {
               </div>
 
               <div>
-                <h4 className="font-semibold mb-3">Storage Cost/Pallet/TDP (Per Unit)</h4>
+                <h4 className="font-semibold mb-3">Storage Cost/Pallet/TDP</h4>
                 <Table>
                   <TableHeader>
                     <TableRow>
