@@ -15,19 +15,27 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Edit, Save, X, Trash2, ArrowRight } from 'lucide-react';
 import EditRouteEndpointsDialog from '@/components/EditRouteEndpointsDialog';
-import type { Route, Location } from '@shared/schema';
+import type { Route, Location, Region, Category } from '@shared/schema';
 
 interface RoutesTableProps {
   gameId: string;
   routes: Route[];
   locations: Location[];
+  regions?: Region[];
+  categories?: Category[];
 }
 
-export default function RoutesTable({ gameId, routes, locations }: RoutesTableProps) {
+export default function RoutesTable({ gameId, routes, locations, regions = [], categories = [] }: RoutesTableProps) {
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Route>>({});
   const [editingEndpoints, setEditingEndpoints] = useState<string | null>(null);
+  const [filters, setFilters] = useState({
+    from: '',
+    to: '',
+    region: '',
+    category: '',
+  });
 
   const getLocationName = (id: string) => {
     return locations.find(l => l.id === id)?.name || 'Unknown';
@@ -36,6 +44,39 @@ export default function RoutesTable({ gameId, routes, locations }: RoutesTablePr
   const getLocationType = (id: string) => {
     return locations.find(l => l.id === id)?.type || 'unknown';
   };
+
+  const getRegionName = (locationId: string) => {
+    const location = locations.find(l => l.id === locationId);
+    if (!location) return 'Unknown';
+    const region = regions.find(r => r.id === location.regionId);
+    return region?.name || 'Unknown';
+  };
+
+  const getCategory = (locationId: string) => {
+    const location = locations.find(l => l.id === locationId);
+    if (!location) return null;
+    // For factories, use productsCategory directly
+    if (location.type === 'factory' && location.productsCategory) {
+      return location.productsCategory;
+    }
+    // For hubs and depots, we need to infer from connected factories
+    // For now, return null as they can serve multiple categories
+    return null;
+  };
+
+  const filteredRoutes = routes.filter(route => {
+    const fromName = getLocationName(route.fromLocationId).toLowerCase();
+    const toName = getLocationName(route.toLocationId).toLowerCase();
+    const regionName = getRegionName(route.fromLocationId).toLowerCase();
+    const category = getCategory(route.fromLocationId)?.toLowerCase() || '';
+
+    return (
+      fromName.includes(filters.from.toLowerCase()) &&
+      toName.includes(filters.to.toLowerCase()) &&
+      regionName.includes(filters.region.toLowerCase()) &&
+      category.includes(filters.category.toLowerCase())
+    );
+  });
 
   const updateRouteMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<Route> }) => {
@@ -104,6 +145,8 @@ export default function RoutesTable({ gameId, routes, locations }: RoutesTablePr
               <TableHead>From</TableHead>
               <TableHead className="w-12"></TableHead>
               <TableHead>To</TableHead>
+              <TableHead>Region</TableHead>
+              <TableHead>Category</TableHead>
               <TableHead>Lead Time (TDPs)</TableHead>
               <TableHead>30-Pallet Cost</TableHead>
               <TableHead>30-Pallet Efficiency</TableHead>
@@ -111,16 +154,61 @@ export default function RoutesTable({ gameId, routes, locations }: RoutesTablePr
               <TableHead>60-Pallet Efficiency</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
+            <TableRow>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.from}
+                  onChange={(e) => setFilters({...filters, from: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-from"
+                />
+              </TableHead>
+              <TableHead></TableHead>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.to}
+                  onChange={(e) => setFilters({...filters, to: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-to"
+                />
+              </TableHead>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.region}
+                  onChange={(e) => setFilters({...filters, region: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-region"
+                />
+              </TableHead>
+              <TableHead>
+                <Input
+                  placeholder="Filter..."
+                  value={filters.category}
+                  onChange={(e) => setFilters({...filters, category: e.target.value})}
+                  className="h-8"
+                  data-testid="filter-category"
+                />
+              </TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+            </TableRow>
           </TableHeader>
           <TableBody>
-            {routes.length === 0 ? (
+            {filteredRoutes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center text-muted-foreground">
+                <TableCell colSpan={11} className="text-center text-muted-foreground">
                   No routes configured
                 </TableCell>
               </TableRow>
             ) : (
-              routes.map((route) => (
+              filteredRoutes.map((route) => (
                 <TableRow key={route.id}>
                   <TableCell>
                     <div>
@@ -140,6 +228,16 @@ export default function RoutesTable({ gameId, routes, locations }: RoutesTablePr
                         {getLocationType(route.toLocationId)}
                       </Badge>
                     </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{getRegionName(route.fromLocationId)}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    {getCategory(route.fromLocationId) ? (
+                      <Badge variant="outline">{getCategory(route.fromLocationId)}</Badge>
+                    ) : (
+                      <span className="text-muted-foreground text-sm">-</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     {editingId === route.id ? (

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, Network as NetworkIcon, Table as TableIcon } from 'lucide-react';
-import ReactFlowNetworkDiagram from '@/components/ReactFlowNetworkDiagram';
+import MatrixNetworkDiagram from '@/components/MatrixNetworkDiagram';
 import RoutesTable from '@/components/RoutesTable';
 import AddRouteDialog from '@/components/AddRouteDialog';
 import AddLocationDialog from '@/components/AddLocationDialog';
@@ -81,90 +81,38 @@ export default function Network() {
         </div>
       </div>
 
-      <Tabs defaultValue="combined" className="w-full">
-        <TabsList>
-          <TabsTrigger value="combined" data-testid="tab-combined">
-            <NetworkIcon className="h-4 w-4 mr-2" />
-            Network & Routes
-          </TabsTrigger>
-          <TabsTrigger value="diagram" data-testid="tab-diagram">
-            <NetworkIcon className="h-4 w-4 mr-2" />
-            Diagram Only
-          </TabsTrigger>
-          <TabsTrigger value="table" data-testid="tab-table">
-            <TableIcon className="h-4 w-4 mr-2" />
-            Table Only
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="diagram" className="mt-4">
-          <ReactFlowNetworkDiagram
-            gameId={gameId}
+      {/* Network Diagram */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Distribution Network</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <MatrixNetworkDiagram
             locations={locations}
             routes={routes}
             products={products}
             productionLines={productionLines}
             categories={categories}
             regions={regions}
-            editable={true}
           />
-        </TabsContent>
+        </CardContent>
+      </Card>
 
-        <TabsContent value="combined" className="mt-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
-                <CardTitle>Network Diagram</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="h-[calc(100vh-280px)] min-h-[500px]">
-                  <ReactFlowNetworkDiagram
-                    gameId={gameId}
-                    locations={locations}
-                    routes={routes}
-                    products={products}
-                    productionLines={productionLines}
-                    categories={categories}
-                    regions={regions}
-                    editable={true}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
-                <CardTitle>Routes Management</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="h-[calc(100vh-280px)] min-h-[500px] overflow-auto">
-                  <div className="p-4">
-                    <RoutesTable
-                      gameId={gameId}
-                      routes={routes}
-                      locations={locations}
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="table" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>All Routes</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <RoutesTable
-                gameId={gameId}
-                routes={routes}
-                locations={locations}
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+      {/* Routes Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Routes Management</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <RoutesTable
+            gameId={gameId}
+            routes={routes}
+            locations={locations}
+            regions={regions}
+            categories={categories}
+          />
+        </CardContent>
+      </Card>
 
       <AddRouteDialog
         open={showAddRoute}
