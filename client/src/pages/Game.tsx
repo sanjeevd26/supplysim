@@ -7,18 +7,14 @@ import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut } from "lucide-
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
-import { useGameTab, type GameTab } from "@/hooks/use-game-tab";
 import type { Game, Team, User } from "@shared/schema";
 import { DashboardTab } from "@/components/game-tabs/DashboardTab";
-import { DecisionTab } from "@/components/game-tabs/DecisionTab";
-import { BriefingTab } from "@/components/game-tabs/BriefingTab";
 import { CountdownTimer } from "@/components/CountdownTimer";
 
 export default function Game() {
   const [, navigate] = useLocation();
   const params = useParams();
   const gameId = params.gameId;
-  const [currentTab, setCurrentTab] = useGameTab('dashboard');
   const { toast } = useToast();
   const ws = useWebSocket();
 
@@ -47,16 +43,13 @@ export default function Game() {
   useEffect(() => {
     if (!gameId || !ws) return;
 
-    const handleGameUpdate = (update: any) => {
-      if (update.gameId === gameId) {
+    const unsubscribe = ws.subscribe((message) => {
+      if (message.type === 'game_updated' && message.gameId === gameId) {
         queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
       }
-    };
+    });
 
-    ws.on('game-update', handleGameUpdate);
-    return () => {
-      ws.off('game-update', handleGameUpdate);
-    };
+    return unsubscribe;
   }, [gameId, ws]);
 
   const handleLogout = async () => {
@@ -119,22 +112,22 @@ export default function Game() {
 
             <div className="flex items-center gap-2">
               <TabButton
-                active={currentTab === 'dashboard'}
-                onClick={() => setCurrentTab('dashboard')}
+                active={true}
+                onClick={() => navigate(`/game/${gameId}`)}
                 icon={<LayoutDashboard className="h-4 w-4" />}
                 label="Dashboard"
                 testId="tab-dashboard"
               />
               <TabButton
-                active={currentTab === 'decision'}
-                onClick={() => setCurrentTab('decision')}
+                active={false}
+                onClick={() => navigate(`/game/${gameId}/decisions`)}
                 icon={<ClipboardList className="h-4 w-4" />}
                 label="Decision Centre"
                 testId="tab-decision"
               />
               <TabButton
-                active={currentTab === 'briefing'}
-                onClick={() => setCurrentTab('briefing')}
+                active={false}
+                onClick={() => navigate(`/game/${gameId}/briefing`)}
                 icon={<FileText className="h-4 w-4" />}
                 label="Briefing"
                 testId="tab-briefing"
@@ -152,9 +145,7 @@ export default function Game() {
       </header>
 
       <main className="container mx-auto px-4 py-6">
-        {currentTab === 'dashboard' && <DashboardTab game={game} myTeam={myTeam} />}
-        {currentTab === 'decision' && <DecisionTab />}
-        {currentTab === 'briefing' && <BriefingTab />}
+        <DashboardTab game={game} myTeam={myTeam} />
       </main>
     </div>
   );

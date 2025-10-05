@@ -198,41 +198,45 @@ export function DashboardTab({ game, myTeam }: DashboardTabProps) {
         </Card>
       )}
 
-      <Dialog open={openDialog === 'forecast'} onOpenChange={(open) => !open && setOpenDialog(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Submit Forecast</DialogTitle>
-          </DialogHeader>
-          <ForecastForm gameId={game.id} />
-        </DialogContent>
-      </Dialog>
+      {myTeam && (
+        <>
+          <Dialog open={openDialog === 'forecast'} onOpenChange={(open) => !open && setOpenDialog(null)}>
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Submit Forecast</DialogTitle>
+              </DialogHeader>
+              <ForecastForm gameId={game.id} teamId={myTeam.id} round={game.currentRound} />
+            </DialogContent>
+          </Dialog>
 
-      <Dialog open={openDialog === 'pricing'} onOpenChange={(open) => !open && setOpenDialog(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Set Pricing</DialogTitle>
-          </DialogHeader>
-          <PricingForm gameId={game.id} />
-        </DialogContent>
-      </Dialog>
+          <Dialog open={openDialog === 'pricing'} onOpenChange={(open) => !open && setOpenDialog(null)}>
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Set Pricing</DialogTitle>
+              </DialogHeader>
+              <PricingForm gameId={game.id} teamId={myTeam.id} round={game.currentRound} />
+            </DialogContent>
+          </Dialog>
 
-      <Dialog open={openDialog === 'production'} onOpenChange={(open) => !open && setOpenDialog(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Plan Production</DialogTitle>
-          </DialogHeader>
-          <ProductionForm gameId={game.id} />
-        </DialogContent>
-      </Dialog>
+          <Dialog open={openDialog === 'production'} onOpenChange={(open) => !open && setOpenDialog(null)}>
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Plan Production</DialogTitle>
+              </DialogHeader>
+              <ProductionForm gameId={game.id} teamId={myTeam.id} round={game.currentRound} />
+            </DialogContent>
+          </Dialog>
 
-      <Dialog open={openDialog === 'distribution'} onOpenChange={(open) => !open && setOpenDialog(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Plan Distribution</DialogTitle>
-          </DialogHeader>
-          <DistributionForm gameId={game.id} />
-        </DialogContent>
-      </Dialog>
+          <Dialog open={openDialog === 'distribution'} onOpenChange={(open) => !open && setOpenDialog(null)}>
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Plan Distribution</DialogTitle>
+              </DialogHeader>
+              <DistributionForm gameId={game.id} teamId={myTeam.id} round={game.currentRound} />
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
     </div>
   );
 }
