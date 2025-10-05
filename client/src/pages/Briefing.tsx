@@ -632,20 +632,22 @@ export default function Briefing() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Location</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Region</TableHead>
                       <TableHead className="text-right">Storage Cost</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {locations?.map(location => (
-                      <TableRow key={location.id}>
-                        <TableCell>{location.name}</TableCell>
-                        <TableCell className="capitalize">{location.type}</TableCell>
-                        <TableCell>{getRegionName(location.regionId)}</TableCell>
-                        <TableCell className="text-right">${location.storageCostPerPalletPerTDP.toFixed(1)}</TableCell>
-                      </TableRow>
-                    ))}
+                    <TableRow>
+                      <TableCell>Factory</TableCell>
+                      <TableCell className="text-right">4</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Hub</TableCell>
+                      <TableCell className="text-right">1</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Depot</TableCell>
+                      <TableCell className="text-right">2</TableCell>
+                    </TableRow>
                   </TableBody>
                 </Table>
               </div>
