@@ -694,7 +694,7 @@ export class DbStorage implements IStorage {
       // Varied pricing and costs based on product index
       const prices = [45.0, 52.0, 38.0, 28.0, 35.0, 42.0];
       const costs = [18.0, 21.0, 15.0, 11.0, 14.0, 17.0];
-      const palletSizes = [120, 100, 140, 160, 150, 130];
+      const palletSizes = [120, 120, 80, 60, 80, 60];
       
       return {
         gameId,

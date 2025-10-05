@@ -705,17 +705,36 @@ export default function Briefing() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {products?.map(product => {
-                    const category = categories?.find(c => c.id === product.categoryId);
-                    
-                    return (
-                      <TableRow key={product.id}>
-                        <TableCell>{category?.name}</TableCell>
-                        <TableCell>{product.name}</TableCell>
-                        <TableCell className="text-right">{product.palletSize}</TableCell>
-                      </TableRow>
-                    );
-                  })}
+                  <TableRow>
+                    <TableCell>Nutrition</TableCell>
+                    <TableCell>Nutron</TableCell>
+                    <TableCell className="text-right">120</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Nutrition</TableCell>
+                    <TableCell>SuperFuel</TableCell>
+                    <TableCell className="text-right">120</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Nutrition</TableCell>
+                    <TableCell>VitaMax</TableCell>
+                    <TableCell className="text-right">80</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Personal Care</TableCell>
+                    <TableCell>Avion</TableCell>
+                    <TableCell className="text-right">60</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Personal Care</TableCell>
+                    <TableCell>Harmonia</TableCell>
+                    <TableCell className="text-right">80</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Personal Care</TableCell>
+                    <TableCell>Renara</TableCell>
+                    <TableCell className="text-right">60</TableCell>
+                  </TableRow>
                 </TableBody>
               </Table>
             </CardContent>
