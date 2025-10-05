@@ -1,10 +1,10 @@
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, CheckCircle2, AlertCircle, Save } from "lucide-react";
+import { ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -684,206 +684,327 @@ export default function DecisionCenter() {
 
 // Distribution Table Component
 function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions }: any) {
-  const [localDecisions, setLocalDecisions] = useState<any[]>([]);
-  const [orderedRoutes, setOrderedRoutes] = useState<any[]>(routes);
+  const [rows, setRows] = useState<any[]>([]);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const getDecision = (routeId: string) => {
-    const local = localDecisions.find((d: any) => d.routeId === routeId);
-    if (local) return local;
+  // Initialize rows from existing decisions, sorted by priority
+  useEffect(() => {
+    const existingRows = decisions
+      .filter((d: any) => d.teamId === teamId && d.round === currentRound)
+      .sort((a: any, b: any) => (a.priority || 0) - (b.priority || 0))
+      .map((d: any, idx: number) => ({
+        id: `${d.fromLocationId}-${d.toLocationId}-${d.productId}-${d.tdp}`,
+        regionId: d.regionId || '',
+        sourceId: d.fromLocationId || '',
+        destinationId: d.toLocationId || '',
+        tdp: d.tdp || 1,
+        productId: d.productId || products[0]?.id || '',
+        truckType: d.truck30Count > 0 ? '30P' : '60P',
+        quantity: d.quantityRequested || 0,
+        priority: idx + 1,
+      }));
     
-    const existing = decisions.find(
-      (d: any) => d.teamId === teamId && d.round === currentRound && 
-      (d.fromLocationId + '-' + d.toLocationId) === routeId
-    );
-    
-    return existing || { 
-      tdp: 1, 
-      productId: products[0]?.id || '', 
+    if (existingRows.length > 0) {
+      setRows(existingRows);
+    } else {
+      setRows([{
+        id: `new-${Date.now()}-${Math.random()}`,
+        regionId: regions[0]?.id || '',
+        sourceId: '',
+        destinationId: '',
+        tdp: 1,
+        productId: products[0]?.id || '',
+        truckType: '30P',
+        quantity: 0,
+      }]);
+    }
+  }, [decisions, teamId, currentRound, products, regions]);
+
+  function createEmptyRow() {
+    return {
+      id: `new-${Date.now()}-${Math.random()}`,
+      regionId: regions[0]?.id || '',
+      sourceId: '',
+      destinationId: '',
+      tdp: 1,
+      productId: products[0]?.id || '',
       truckType: '30P',
-      quantityRequested: 0
+      quantity: 0,
     };
+  }
+
+  const addRow = () => {
+    setRows([...rows, createEmptyRow()]);
   };
 
-  const updateDecision = (routeId: string, field: string, value: any) => {
-    const route = orderedRoutes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
-    if (!route) return;
-
-    const decision = getDecision(routeId);
-    const updated = { ...decision, [field]: value, routeId };
+  const updateRow = (index: number, field: string, value: any) => {
+    const newRows = [...rows];
+    newRows[index] = { ...newRows[index], [field]: value };
     
-    setLocalDecisions((prev: any[]) => {
-      const filtered = prev.filter((d: any) => d.routeId !== routeId);
-      return [...filtered, updated];
-    });
+    // Reset dependent fields when parent changes
+    if (field === 'regionId') {
+      newRows[index].sourceId = '';
+      newRows[index].destinationId = '';
+    } else if (field === 'sourceId') {
+      newRows[index].destinationId = '';
+    }
+    
+    setRows(newRows);
+    
+    // Auto-save the row
+    saveRow(newRows[index], index + 1);
   };
 
-  const saveDecision = (routeId: string, priority: number) => {
-    const route = orderedRoutes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
-    if (!route) return;
-
-    const decision = getDecision(routeId);
+  const saveRow = (row: any, priority: number) => {
+    if (!row.sourceId || !row.destinationId || !row.productId) return;
     
-    // Convert truckType to truck counts
-    const truck30Count = decision.truckType === '30P' ? 1 : 0;
-    const truck60Count = decision.truckType === '60P' ? 1 : 0;
+    const source = locations.find((l: any) => l.id === row.sourceId);
+    const destination = locations.find((l: any) => l.id === row.destinationId);
+    
+    const truck30Count = row.truckType === '30P' ? 1 : 0;
+    const truck60Count = row.truckType === '60P' ? 1 : 0;
     
     onSave({
       teamId,
       gameId,
       round: currentRound,
       priority,
-      tdp: parseInt(decision.tdp),
-      fromLocation: route.fromLocation,
-      toLocation: route.toLocation,
-      fromLocationId: route.fromLocationId,
-      toLocationId: route.toLocationId,
-      productId: decision.productId,
-      quantityRequested: parseInt(decision.quantityRequested) || 0,
+      tdp: parseInt(row.tdp),
+      fromLocation: source?.name,
+      toLocation: destination?.name,
+      fromLocationId: row.sourceId,
+      toLocationId: row.destinationId,
+      productId: row.productId,
+      quantityRequested: parseInt(row.quantity) || 0,
       truck30Count,
       truck60Count,
+      regionId: row.regionId,
     });
-
-    setLocalDecisions((prev: any[]) => prev.filter((d: any) => d.routeId !== routeId));
   };
 
-  const getRegionName = (locationId: string) => {
-    const location = locations.find((l: any) => l.id === locationId);
-    if (!location) return '';
-    const region = regions.find((r: any) => r.id === location.regionId);
-    return region?.name || '';
+  const getSourceOptions = (regionId: string) => {
+    return locations.filter((l: any) => 
+      l.regionId === regionId && (l.type === 'factory' || l.type === 'hub')
+    );
   };
 
-  const handleDragStart = (index: number) => {
+  const getDestinationOptions = (sourceId: string) => {
+    if (!sourceId) return [];
+    
+    const connectedRoutes = routes.filter((r: any) => r.fromLocationId === sourceId);
+    const destinationIds = connectedRoutes.map((r: any) => r.toLocationId);
+    
+    return locations.filter((l: any) => 
+      destinationIds.includes(l.id) && (l.type === 'hub' || l.type === 'depot')
+    );
+  };
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
     setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
   };
 
   const handleDragOver = (e: React.DragEvent, index: number) => {
     e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    
+    if (draggedIndex === null || draggedIndex === index) return;
+    setDragOverIndex(index);
+  };
+
+  const handleDragLeave = () => {
+    setDragOverIndex(null);
+  };
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    
     if (draggedIndex === null || draggedIndex === index) return;
 
-    const newRoutes = [...orderedRoutes];
-    const draggedItem = newRoutes[draggedIndex];
-    newRoutes.splice(draggedIndex, 1);
-    newRoutes.splice(index, 0, draggedItem);
+    const newRows = [...rows];
+    const [draggedRow] = newRows.splice(draggedIndex, 1);
+    newRows.splice(index, 0, draggedRow);
     
-    setOrderedRoutes(newRoutes);
-    setDraggedIndex(index);
+    // Update priorities and save all affected rows
+    newRows.forEach((row, idx) => {
+      saveRow(row, idx + 1);
+    });
+    
+    setRows(newRows);
+    setDraggedIndex(null);
+    setDragOverIndex(null);
   };
 
   const handleDragEnd = () => {
     setDraggedIndex(null);
+    setDragOverIndex(null);
   };
 
+  // Sort rows by priority whenever they change
+  const sortedRows = [...rows].sort((a, b) => (a.priority || 0) - (b.priority || 0));
+
   return (
-    <div className="border rounded-lg overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-24">Priority</TableHead>
-            <TableHead className="w-32">Region</TableHead>
-            <TableHead className="w-40">Source</TableHead>
-            <TableHead className="w-40">Destination</TableHead>
-            <TableHead className="w-24">TDP</TableHead>
-            <TableHead className="w-40">Product</TableHead>
-            <TableHead className="w-32">Type of Truck</TableHead>
-            <TableHead className="w-32">Quantity</TableHead>
-            <TableHead className="w-24">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {orderedRoutes.map((route: any, index: number) => {
-            const routeId = route.fromLocationId + '-' + route.toLocationId;
-            const decision = getDecision(routeId);
-            const regionName = getRegionName(route.toLocationId);
-            const priority = index + 1;
-            
-            return (
-              <TableRow 
-                key={routeId}
-                draggable={!isSubmitted}
-                onDragStart={() => handleDragStart(index)}
-                onDragOver={(e) => handleDragOver(e, index)}
-                onDragEnd={handleDragEnd}
-                className={`${!isSubmitted ? 'cursor-move' : ''} ${draggedIndex === index ? 'opacity-50' : ''}`}
-              >
-                <TableCell className="text-center font-medium">{priority}</TableCell>
-                <TableCell className="font-medium text-sm">{regionName}</TableCell>
-                <TableCell className="text-sm">{route.fromLocation}</TableCell>
-                <TableCell className="text-sm">{route.toLocation}</TableCell>
-                <TableCell className="p-1">
-                  <Select
-                    value={decision.tdp?.toString()}
-                    onValueChange={(val) => updateDecision(routeId, 'tdp', val)}
-                    disabled={isSubmitted}
-                  >
-                    <SelectTrigger className="h-8">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1">TDP1</SelectItem>
-                      <SelectItem value="2">TDP2</SelectItem>
-                      <SelectItem value="3">TDP3</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </TableCell>
-                <TableCell className="p-1">
-                  <Select
-                    value={decision.productId}
-                    onValueChange={(val) => updateDecision(routeId, 'productId', val)}
-                    disabled={isSubmitted}
-                  >
-                    <SelectTrigger className="h-8">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.map((p: any) => (
-                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </TableCell>
-                <TableCell className="p-1">
-                  <Select
-                    value={decision.truckType}
-                    onValueChange={(val) => updateDecision(routeId, 'truckType', val)}
-                    disabled={isSubmitted}
-                  >
-                    <SelectTrigger className="h-8">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="30P">30P</SelectItem>
-                      <SelectItem value="60P">60P</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </TableCell>
-                <TableCell className="p-1">
-                  <Input
-                    type="number"
-                    min="0"
-                    className="h-8"
-                    value={decision.quantityRequested}
-                    onChange={(e) => updateDecision(routeId, 'quantityRequested', e.target.value)}
-                    disabled={isSubmitted}
-                  />
-                </TableCell>
-                <TableCell className="p-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => saveDecision(routeId, priority)}
-                    disabled={isSubmitted}
-                    data-testid={`button-save-distribution-${routeId}`}
-                  >
-                    <Save className="h-3 w-3" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+    <div className="space-y-4">
+      <div className="border rounded-lg overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-20 text-center">Priority</TableHead>
+              <TableHead className="w-36">Region</TableHead>
+              <TableHead className="w-40">Source</TableHead>
+              <TableHead className="w-40">Destination</TableHead>
+              <TableHead className="w-28">TDP</TableHead>
+              <TableHead className="w-40">Product</TableHead>
+              <TableHead className="w-32">Type of Truck</TableHead>
+              <TableHead className="w-28">Quantity</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row: any, index: number) => {
+              const priority = index + 1;
+              const isDragging = draggedIndex === index;
+              const isDropTarget = dragOverIndex === index;
+              
+              return (
+                <TableRow 
+                  key={row.id}
+                  draggable={!isSubmitted}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragLeave={handleDragLeave}
+                  onDrop={(e) => handleDrop(e, index)}
+                  onDragEnd={handleDragEnd}
+                  className={`
+                    ${!isSubmitted ? 'cursor-grab active:cursor-grabbing' : ''} 
+                    ${isDragging ? 'opacity-40 bg-muted' : ''} 
+                    ${isDropTarget ? 'border-t-2 border-t-primary' : ''}
+                  `}
+                  data-testid={`row-distribution-${index}`}
+                >
+                  <TableCell className="text-center font-medium">{priority}</TableCell>
+                  <TableCell className="p-1">
+                    <Select
+                      value={row.regionId}
+                      onValueChange={(val) => updateRow(index, 'regionId', val)}
+                      disabled={isSubmitted}
+                    >
+                      <SelectTrigger className="h-8" data-testid={`select-region-${index}`}>
+                        <SelectValue placeholder="Select region" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {regions.map((r: any) => (
+                          <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="p-1">
+                    <Select
+                      value={row.sourceId}
+                      onValueChange={(val) => updateRow(index, 'sourceId', val)}
+                      disabled={isSubmitted || !row.regionId}
+                    >
+                      <SelectTrigger className="h-8" data-testid={`select-source-${index}`}>
+                        <SelectValue placeholder="Select source" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {getSourceOptions(row.regionId).map((l: any) => (
+                          <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="p-1">
+                    <Select
+                      value={row.destinationId}
+                      onValueChange={(val) => updateRow(index, 'destinationId', val)}
+                      disabled={isSubmitted || !row.sourceId}
+                    >
+                      <SelectTrigger className="h-8" data-testid={`select-destination-${index}`}>
+                        <SelectValue placeholder="Select destination" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {getDestinationOptions(row.sourceId).map((l: any) => (
+                          <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="p-1">
+                    <Select
+                      value={row.tdp?.toString()}
+                      onValueChange={(val) => updateRow(index, 'tdp', val)}
+                      disabled={isSubmitted}
+                    >
+                      <SelectTrigger className="h-8" data-testid={`select-tdp-${index}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">TDP1</SelectItem>
+                        <SelectItem value="2">TDP2</SelectItem>
+                        <SelectItem value="3">TDP3</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="p-1">
+                    <Select
+                      value={row.productId}
+                      onValueChange={(val) => updateRow(index, 'productId', val)}
+                      disabled={isSubmitted}
+                    >
+                      <SelectTrigger className="h-8" data-testid={`select-product-${index}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {products.map((p: any) => (
+                          <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="p-1">
+                    <Select
+                      value={row.truckType}
+                      onValueChange={(val) => updateRow(index, 'truckType', val)}
+                      disabled={isSubmitted}
+                    >
+                      <SelectTrigger className="h-8" data-testid={`select-truck-${index}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="30P">30P</SelectItem>
+                        <SelectItem value="60P">60P</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="p-1">
+                    <Input
+                      type="number"
+                      min="0"
+                      className="h-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      value={row.quantity}
+                      onChange={(e) => updateRow(index, 'quantity', e.target.value)}
+                      disabled={isSubmitted}
+                      data-testid={`input-quantity-${index}`}
+                    />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+      
+      {!isSubmitted && (
+        <Button 
+          variant="outline" 
+          onClick={addRow}
+          data-testid="button-add-distribution-row"
+        >
+          + Add Row
+        </Button>
+      )}
     </div>
   );
 }

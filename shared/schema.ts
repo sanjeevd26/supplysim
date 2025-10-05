@@ -262,7 +262,9 @@ export const distribution = pgTable("distribution", {
   teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
   round: integer("round").notNull(),
+  priority: integer("priority").notNull().default(1), // 1, 2, 3... (lower = higher priority)
   tdp: integer("tdp").notNull(), // 1, 2, or 3
+  regionId: varchar("region_id").references(() => regions.id, { onDelete: 'cascade' }),
   fromLocation: text("from_location").notNull(),
   toLocation: text("to_location").notNull(),
   fromLocationId: varchar("from_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
@@ -278,6 +280,7 @@ export const insertDistributionSchema = createInsertSchema(distribution).omit({
   id: true,
   createdAt: true,
 }).extend({
+  priority: z.number().min(1, "Priority must be at least 1").optional(),
   tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
   quantityRequested: z.number().min(0, "Quantity cannot be negative"),
   truck30Count: z.number().min(0, "Truck count cannot be negative").optional(),
