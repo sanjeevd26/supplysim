@@ -16,6 +16,11 @@ const COLORS = {
   depot: 'bg-[#475569] text-white',
 };
 
+// Truncate name to 10 characters
+const truncateName = (name: string) => {
+  return name.length > 10 ? name.substring(0, 10) : name;
+};
+
 export default function MatrixNetworkDiagram({
   locations,
   routes,
@@ -101,7 +106,7 @@ export default function MatrixNetworkDiagram({
           <div></div>
           {regions.map(region => (
             <div key={region.id} className="text-center font-bold text-lg border-b-2 border-primary pb-2">
-              {region.name.toUpperCase()}
+              {truncateName(region.name).toUpperCase()}
             </div>
           ))}
         </div>
@@ -112,7 +117,7 @@ export default function MatrixNetworkDiagram({
             {/* Category Label */}
             <div className="flex items-center justify-center">
               <div className="transform -rotate-180 text-lg font-bold text-center bg-primary text-primary-foreground px-3 py-8 rounded-md" style={{ writingMode: 'vertical-rl' }}>
-                {category.name.toUpperCase()}
+                {truncateName(category.name).toUpperCase()}
               </div>
             </div>
 
@@ -203,7 +208,7 @@ export default function MatrixNetworkDiagram({
                           <div className="flex-shrink-0 space-y-3">
                             {cellData.factories.map(factory => (
                               <div key={factory.id} className={`${COLORS.factory} rounded-md px-3 py-2 text-center text-xs font-medium min-w-[110px]`}>
-                                {factory.name}
+                                {truncateName(factory.name)}
                               </div>
                             ))}
                           </div>
@@ -214,7 +219,7 @@ export default function MatrixNetworkDiagram({
                           <div className="flex-shrink-0 space-y-3">
                             {cellData.hubs.map(hub => (
                               <div key={hub.id} className={`${COLORS.hub} rounded-md px-3 py-2 text-center text-xs font-medium min-w-[110px]`}>
-                                {hub.name}
+                                {truncateName(hub.name)}
                               </div>
                             ))}
                           </div>
@@ -225,7 +230,7 @@ export default function MatrixNetworkDiagram({
                           <div className="flex-shrink-0 space-y-3">
                             {cellData.depots.map(depot => (
                               <div key={depot.id} className={`${COLORS.depot} rounded-md px-3 py-2 text-center text-xs font-medium min-w-[110px]`}>
-                                {depot.name}
+                                {truncateName(depot.name)}
                               </div>
                             ))}
                           </div>
