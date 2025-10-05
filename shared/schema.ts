@@ -508,6 +508,7 @@ export const routes = pgTable("routes", {
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
   fromLocationId: varchar("from_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
   toLocationId: varchar("to_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  categoryId: varchar("category_id").notNull().references(() => categories.id, { onDelete: 'cascade' }),
   leadTimeTDPs: integer("lead_time_tdps").notNull().default(1),
   truck30Cost: real("truck30_cost").notNull(), // cost per 30-pallet truck
   truck60Cost: real("truck60_cost").notNull(), // cost per 60-pallet truck
@@ -518,6 +519,7 @@ export const routes = pgTable("routes", {
 export const insertRouteSchema = createInsertSchema(routes).omit({
   id: true,
 }).extend({
+  categoryId: z.string().min(1, "Category is required"),
   leadTimeTDPs: z.number().min(1, "Lead time must be at least 1 TDP").optional(),
   truck30Cost: z.number().min(0, "Cost cannot be negative"),
   truck60Cost: z.number().min(0, "Cost cannot be negative"),

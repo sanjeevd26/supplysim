@@ -49,8 +49,11 @@ export default function MatrixNetworkDiagram({
           
           reachableLocationIds.add(currentId);
           
-          // Find all locations this one connects to
-          const connectedRoutes = routes.filter(r => r.fromLocationId === currentId);
+          // Find all locations this one connects to via category-specific routes
+          const connectedRoutes = routes.filter(r => 
+            r.fromLocationId === currentId && 
+            r.categoryId === category.id
+          );
           connectedRoutes.forEach(route => {
             const toLoc = locations.find(l => l.id === route.toLocationId);
             // Only include locations in the same region
@@ -91,9 +94,12 @@ export default function MatrixNetworkDiagram({
   const getNetworkRoutes = (regionId: string, categoryName: string) => {
     const networkLocs = networkData[regionId]?.[categoryName] || [];
     const locIds = new Set(networkLocs.map(l => l.id));
+    const category = categories.find(c => c.name === categoryName);
     
     return routes.filter(route => 
-      locIds.has(route.fromLocationId) && locIds.has(route.toLocationId)
+      locIds.has(route.fromLocationId) && 
+      locIds.has(route.toLocationId) &&
+      route.categoryId === category?.id
     );
   };
 
@@ -218,12 +224,23 @@ export default function MatrixNetworkDiagram({
                     )}
                   </div>
 
-                  {/* Routes Info */}
+                  {/* Individual Routes */}
                   {networkRoutes.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-border">
-                      <div className="text-xs text-muted-foreground">
-                        {networkRoutes.length} route{networkRoutes.length !== 1 ? 's' : ''}
+                    <div className="mt-3 pt-3 border-t border-border space-y-1">
+                      <div className="text-xs font-medium text-muted-foreground mb-2">
+                        Routes ({networkRoutes.length}):
                       </div>
+                      {networkRoutes.map((route) => {
+                        const fromLoc = locations.find(l => l.id === route.fromLocationId);
+                        const toLoc = locations.find(l => l.id === route.toLocationId);
+                        return (
+                          <div key={route.id} className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <span className="font-medium">{fromLoc?.name}</span>
+                            <ArrowRight className="h-3 w-3" />
+                            <span className="font-medium">{toLoc?.name}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

@@ -19,6 +19,7 @@ import LocationsStep from "@/components/setup-wizard/LocationsStep";
 import ProductionLinesStep from "@/components/setup-wizard/ProductionLinesStep";
 import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
 import RoutesTable from "@/components/RoutesTable";
+import AddRouteDialog from "@/components/AddRouteDialog";
 import SalesHistoryStep from "@/components/setup-wizard/SalesHistoryStep";
 import FinalizeStep from "@/components/setup-wizard/FinalizeStep";
 
@@ -48,6 +49,7 @@ export default function GameSetupWizard() {
   }
 
   const [currentStep, setCurrentStep] = useState(1);
+  const [showAddRoute, setShowAddRoute] = useState(false);
 
   // Fetch game data
   const { data: game, isLoading: gameLoading } = useQuery<Game>({
@@ -238,7 +240,13 @@ export default function GameSetupWizard() {
                   regions={regions}
                 />
                 <div>
-                  <h3 className="text-lg font-semibold mb-4">Routes Management</h3>
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-lg font-semibold">Routes Management</h3>
+                    <Button onClick={() => setShowAddRoute(true)} data-testid="button-add-route">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Route
+                    </Button>
+                  </div>
                   <RoutesTable
                     gameId={gameId}
                     routes={routes}
@@ -281,6 +289,14 @@ export default function GameSetupWizard() {
           </Button>
         </div>
       </main>
+
+      <AddRouteDialog
+        open={showAddRoute}
+        onOpenChange={setShowAddRoute}
+        gameId={gameId}
+        locations={locations}
+        categories={categories}
+      />
     </div>
   );
 }

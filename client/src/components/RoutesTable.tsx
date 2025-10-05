@@ -13,6 +13,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Edit, Save, X, Trash2, ArrowRight } from 'lucide-react';
 import EditRouteEndpointsDialog from '@/components/EditRouteEndpointsDialog';
 import type { Route, Location, Region, Category } from '@shared/schema';
@@ -52,29 +59,22 @@ export default function RoutesTable({ gameId, routes, locations, regions = [], c
     return region?.name || 'Unknown';
   };
 
-  const getCategory = (locationId: string) => {
-    const location = locations.find(l => l.id === locationId);
-    if (!location) return null;
-    // For factories, use productsCategory directly
-    if (location.type === 'factory' && location.productsCategory) {
-      return location.productsCategory;
-    }
-    // For hubs and depots, we need to infer from connected factories
-    // For now, return null as they can serve multiple categories
-    return null;
+  const getCategoryName = (categoryId: string) => {
+    const category = categories.find(c => c.id === categoryId);
+    return category?.name || 'Unknown';
   };
 
   const filteredRoutes = routes.filter(route => {
     const fromName = getLocationName(route.fromLocationId).toLowerCase();
     const toName = getLocationName(route.toLocationId).toLowerCase();
     const regionName = getRegionName(route.fromLocationId).toLowerCase();
-    const category = getCategory(route.fromLocationId)?.toLowerCase() || '';
+    const categoryName = route.categoryId ? getCategoryName(route.categoryId).toLowerCase() : '';
 
     return (
       fromName.includes(filters.from.toLowerCase()) &&
       toName.includes(filters.to.toLowerCase()) &&
       regionName.includes(filters.region.toLowerCase()) &&
-      category.includes(filters.category.toLowerCase())
+      categoryName.includes(filters.category.toLowerCase())
     );
   });
 
@@ -147,11 +147,6 @@ export default function RoutesTable({ gameId, routes, locations, regions = [], c
               <TableHead>To</TableHead>
               <TableHead>Region</TableHead>
               <TableHead>Category</TableHead>
-              <TableHead>Lead Time (TDPs)</TableHead>
-              <TableHead>30-Pallet Cost</TableHead>
-              <TableHead>30-Pallet Efficiency</TableHead>
-              <TableHead>60-Pallet Cost</TableHead>
-              <TableHead>60-Pallet Efficiency</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
             <TableRow>
@@ -193,17 +188,12 @@ export default function RoutesTable({ gameId, routes, locations, regions = [], c
                 />
               </TableHead>
               <TableHead></TableHead>
-              <TableHead></TableHead>
-              <TableHead></TableHead>
-              <TableHead></TableHead>
-              <TableHead></TableHead>
-              <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredRoutes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={11} className="text-center text-muted-foreground">
+                <TableCell colSpan={6} className="text-center text-muted-foreground">
                   No routes configured
                 </TableCell>
               </TableRow>
@@ -233,79 +223,24 @@ export default function RoutesTable({ gameId, routes, locations, regions = [], c
                     <Badge variant="outline">{getRegionName(route.fromLocationId)}</Badge>
                   </TableCell>
                   <TableCell>
-                    {getCategory(route.fromLocationId) ? (
-                      <Badge variant="outline">{getCategory(route.fromLocationId)}</Badge>
-                    ) : (
-                      <span className="text-muted-foreground text-sm">-</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
                     {editingId === route.id ? (
-                      <Input
-                        type="number"
-                        value={editForm.leadTimeTDPs || 0}
-                        onChange={(e) => setEditForm({ ...editForm, leadTimeTDPs: parseInt(e.target.value) })}
-                        className="h-8 w-20"
-                        data-testid={`input-leadtime-${route.id}`}
-                      />
+                      <Select
+                        value={editForm.categoryId || route.categoryId}
+                        onValueChange={(value) => setEditForm({ ...editForm, categoryId: value })}
+                      >
+                        <SelectTrigger className="h-8">
+                          <SelectValue placeholder="Select category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {categories.map((category) => (
+                            <SelectItem key={category.id} value={category.id}>
+                              {category.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     ) : (
-                      route.leadTimeTDPs
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingId === route.id ? (
-                      <Input
-                        type="number"
-                        step="10"
-                        value={editForm.truck30Cost || 0}
-                        onChange={(e) => setEditForm({ ...editForm, truck30Cost: parseFloat(e.target.value) })}
-                        className="h-8"
-                        data-testid={`input-truck30cost-${route.id}`}
-                      />
-                    ) : (
-                      `$${route.truck30Cost}`
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingId === route.id ? (
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={editForm.truck30Efficiency || 0}
-                        onChange={(e) => setEditForm({ ...editForm, truck30Efficiency: parseFloat(e.target.value) })}
-                        className="h-8 w-20"
-                        data-testid={`input-truck30eff-${route.id}`}
-                      />
-                    ) : (
-                      `${(route.truck30Efficiency * 100).toFixed(0)}%`
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingId === route.id ? (
-                      <Input
-                        type="number"
-                        step="10"
-                        value={editForm.truck60Cost || 0}
-                        onChange={(e) => setEditForm({ ...editForm, truck60Cost: parseFloat(e.target.value) })}
-                        className="h-8"
-                        data-testid={`input-truck60cost-${route.id}`}
-                      />
-                    ) : (
-                      `$${route.truck60Cost}`
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingId === route.id ? (
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={editForm.truck60Efficiency || 0}
-                        onChange={(e) => setEditForm({ ...editForm, truck60Efficiency: parseFloat(e.target.value) })}
-                        className="h-8 w-20"
-                        data-testid={`input-truck60eff-${route.id}`}
-                      />
-                    ) : (
-                      `${(route.truck60Efficiency * 100).toFixed(0)}%`
+                      <Badge variant="outline">{route.categoryId ? getCategoryName(route.categoryId) : '-'}</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-right">

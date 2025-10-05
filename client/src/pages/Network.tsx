@@ -118,6 +118,7 @@ export default function Network() {
         onOpenChange={setShowAddRoute}
         gameId={gameId}
         locations={locations}
+        categories={categories}
       />
 
       <AddLocationDialog

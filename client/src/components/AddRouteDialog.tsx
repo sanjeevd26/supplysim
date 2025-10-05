@@ -30,11 +30,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import type { Location } from '@shared/schema';
+import type { Location, Category } from '@shared/schema';
 
 const routeFormSchema = z.object({
   fromLocationId: z.string().min(1, 'Please select a source location'),
   toLocationId: z.string().min(1, 'Please select a destination location'),
+  categoryId: z.string().min(1, 'Please select a category'),
   leadTimeTDPs: z.number().min(1, 'Lead time must be at least 1 TDP'),
   truck30Cost: z.number().min(0, 'Cost must be positive'),
   truck30Efficiency: z.number().min(0).max(1, 'Efficiency must be between 0 and 1'),
@@ -49,6 +50,7 @@ interface AddRouteDialogProps {
   onOpenChange: (open: boolean) => void;
   gameId: string;
   locations: Location[];
+  categories: Category[];
 }
 
 export default function AddRouteDialog({
@@ -56,6 +58,7 @@ export default function AddRouteDialog({
   onOpenChange,
   gameId,
   locations,
+  categories,
 }: AddRouteDialogProps) {
   const { toast } = useToast();
 
@@ -64,6 +67,7 @@ export default function AddRouteDialog({
     defaultValues: {
       fromLocationId: '',
       toLocationId: '',
+      categoryId: '',
       leadTimeTDPs: 1,
       truck30Cost: 100,
       truck30Efficiency: 0.95,
@@ -173,6 +177,31 @@ export default function AddRouteDialog({
                             </div>
                           </SelectItem>
                         ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="categoryId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Category</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-category">
+                        <SelectValue placeholder="Select category" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {categories.map((category) => (
+                        <SelectItem key={category.id} value={category.id}>
+                          {category.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <FormMessage />
