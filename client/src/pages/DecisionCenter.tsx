@@ -597,6 +597,8 @@ export default function DecisionCenter() {
                   currentRound={game.currentRound}
                   isSubmitted={isSubmitted}
                   onSave={saveDistributionMutation.mutate}
+                  locations={locations}
+                  regions={regions}
                 />
               </CardContent>
             </Card>
@@ -681,7 +683,7 @@ export default function DecisionCenter() {
 }
 
 // Distribution Table Component
-function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave }: any) {
+function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions }: any) {
   const [localDecisions, setLocalDecisions] = useState<any[]>([]);
 
   const getDecision = (routeId: string) => {
@@ -694,11 +696,11 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     );
     
     return existing || { 
+      priority: 1,
       tdp: 1, 
       productId: products[0]?.id || '', 
-      quantityRequested: 0,
-      truck30Count: 0,
-      truck60Count: 0
+      truckType: '30P',
+      quantityRequested: 0
     };
   };
 
@@ -720,6 +722,11 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     if (!route) return;
 
     const decision = getDecision(routeId);
+    
+    // Convert truckType to truck counts
+    const truck30Count = decision.truckType === '30P' ? 1 : 0;
+    const truck60Count = decision.truckType === '60P' ? 1 : 0;
+    
     onSave({
       teamId,
       gameId,
@@ -731,25 +738,33 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       toLocationId: route.toLocationId,
       productId: decision.productId,
       quantityRequested: parseInt(decision.quantityRequested) || 0,
-      truck30Count: parseInt(decision.truck30Count) || 0,
-      truck60Count: parseInt(decision.truck60Count) || 0,
+      truck30Count,
+      truck60Count,
     });
 
     setLocalDecisions((prev: any[]) => prev.filter((d: any) => d.routeId !== routeId));
   };
 
+  const getRegionName = (locationId: string) => {
+    const location = locations.find((l: any) => l.id === locationId);
+    if (!location) return '';
+    const region = regions.find((r: any) => r.id === location.regionId);
+    return region?.name || '';
+  };
+
   return (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="border rounded-lg overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-40">From</TableHead>
-            <TableHead className="w-40">To</TableHead>
+            <TableHead className="w-24">Priority</TableHead>
+            <TableHead className="w-32">Region</TableHead>
+            <TableHead className="w-40">Source</TableHead>
+            <TableHead className="w-40">Destination</TableHead>
             <TableHead className="w-24">TDP</TableHead>
-            <TableHead className="w-48">Product</TableHead>
+            <TableHead className="w-40">Product</TableHead>
+            <TableHead className="w-32">Type of Truck</TableHead>
             <TableHead className="w-32">Quantity</TableHead>
-            <TableHead className="w-32">30-Trucks</TableHead>
-            <TableHead className="w-32">60-Trucks</TableHead>
             <TableHead className="w-24">Action</TableHead>
           </TableRow>
         </TableHeader>
@@ -757,10 +772,22 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
           {routes.map((route: any) => {
             const routeId = route.fromLocationId + '-' + route.toLocationId;
             const decision = getDecision(routeId);
+            const regionName = getRegionName(route.toLocationId);
             
             return (
               <TableRow key={routeId}>
-                <TableCell className="font-medium text-sm">{route.fromLocation}</TableCell>
+                <TableCell className="p-1">
+                  <Input
+                    type="number"
+                    min="1"
+                    className="h-8"
+                    value={decision.priority}
+                    onChange={(e) => updateDecision(routeId, 'priority', e.target.value)}
+                    disabled={isSubmitted}
+                  />
+                </TableCell>
+                <TableCell className="font-medium text-sm">{regionName}</TableCell>
+                <TableCell className="text-sm">{route.fromLocation}</TableCell>
                 <TableCell className="text-sm">{route.toLocation}</TableCell>
                 <TableCell className="p-1">
                   <Select
@@ -772,9 +799,9 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="1">1</SelectItem>
-                      <SelectItem value="2">2</SelectItem>
-                      <SelectItem value="3">3</SelectItem>
+                      <SelectItem value="1">TDP1</SelectItem>
+                      <SelectItem value="2">TDP2</SelectItem>
+                      <SelectItem value="3">TDP3</SelectItem>
                     </SelectContent>
                   </Select>
                 </TableCell>
@@ -795,32 +822,27 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                   </Select>
                 </TableCell>
                 <TableCell className="p-1">
+                  <Select
+                    value={decision.truckType}
+                    onValueChange={(val) => updateDecision(routeId, 'truckType', val)}
+                    disabled={isSubmitted}
+                  >
+                    <SelectTrigger className="h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="30P">30P</SelectItem>
+                      <SelectItem value="60P">60P</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
                   <Input
                     type="number"
                     min="0"
                     className="h-8"
                     value={decision.quantityRequested}
                     onChange={(e) => updateDecision(routeId, 'quantityRequested', e.target.value)}
-                    disabled={isSubmitted}
-                  />
-                </TableCell>
-                <TableCell className="p-1">
-                  <Input
-                    type="number"
-                    min="0"
-                    className="h-8"
-                    value={decision.truck30Count}
-                    onChange={(e) => updateDecision(routeId, 'truck30Count', e.target.value)}
-                    disabled={isSubmitted}
-                  />
-                </TableCell>
-                <TableCell className="p-1">
-                  <Input
-                    type="number"
-                    min="0"
-                    className="h-8"
-                    value={decision.truck60Count}
-                    onChange={(e) => updateDecision(routeId, 'truck60Count', e.target.value)}
                     disabled={isSubmitted}
                   />
                 </TableCell>
