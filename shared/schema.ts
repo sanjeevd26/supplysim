@@ -467,15 +467,19 @@ export const locations = pgTable("locations", {
   regionId: varchar("region_id").notNull().references(() => regions.id, { onDelete: 'cascade' }),
   name: text("name").notNull(),
   type: text("type").notNull(), // factory, hub, depot
+  productsCategory: text("products_category"), // Personal Care or Nutrition (nullable, only for factories)
+  networkIndex: integer("network_index"), // Index within region/type to identify specific locations
   storageCostPerPalletPerTDP: real("storage_cost_per_pallet_per_tdp").notNull(), // Static costs from PDF
 });
 
 export const locationTypeEnum = z.enum(['factory', 'hub', 'depot']);
+export const productsCategoryEnum = z.enum(['Personal Care', 'Nutrition']);
 
 export const insertLocationSchema = createInsertSchema(locations).omit({
   id: true,
 }).extend({
   type: locationTypeEnum,
+  productsCategory: productsCategoryEnum.optional(),
 });
 
 export type InsertLocation = z.infer<typeof insertLocationSchema>;

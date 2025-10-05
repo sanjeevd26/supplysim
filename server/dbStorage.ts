@@ -699,41 +699,55 @@ export class DbStorage implements IStorage {
     // Create locations from generated names
     const locationsToCreate: InsertLocation[] = [];
     
-    // Add factories
+    // Add factories with networkIndex
+    const factoryCountsByRegionCategory: { [key: string]: number } = {};
     generatedNames.factories.forEach(factory => {
       const regionId = factory.regionIndex === 0 ? region0.id : region1.id;
       const isDeveloped = factory.regionIndex === 0;
+      const key = `${factory.regionIndex}-${factory.productsCategory}`;
+      if (!factoryCountsByRegionCategory[key]) {
+        factoryCountsByRegionCategory[key] = 0;
+      }
+      const networkIndex = factoryCountsByRegionCategory[key]++;
       locationsToCreate.push({
         gameId,
         regionId,
         name: factory.name,
         type: "factory",
+        productsCategory: factory.productsCategory,
+        networkIndex,
         storageCostPerPalletPerTDP: isDeveloped ? 2.5 : 1.8
       });
     });
     
-    // Add hubs
+    // Add hubs with networkIndex
+    const hubCountsByRegion: { [key: number]: number } = { 0: 0, 1: 0 };
     generatedNames.hubs.forEach(hub => {
       const regionId = hub.regionIndex === 0 ? region0.id : region1.id;
       const isDeveloped = hub.regionIndex === 0;
+      const networkIndex = hubCountsByRegion[hub.regionIndex]++;
       locationsToCreate.push({
         gameId,
         regionId,
         name: hub.name,
         type: "hub",
+        networkIndex,
         storageCostPerPalletPerTDP: isDeveloped ? 3.0 : 2.2
       });
     });
     
-    // Add depots
+    // Add depots with networkIndex
+    const depotCountsByRegion: { [key: number]: number } = { 0: 0, 1: 0 };
     generatedNames.depots.forEach(depot => {
       const regionId = depot.regionIndex === 0 ? region0.id : region1.id;
       const isDeveloped = depot.regionIndex === 0;
+      const networkIndex = depotCountsByRegion[depot.regionIndex]++;
       locationsToCreate.push({
         gameId,
         regionId,
         name: depot.name,
         type: "depot",
+        networkIndex,
         storageCostPerPalletPerTDP: isDeveloped ? 3.5 : 2.5
       });
     });
@@ -901,41 +915,143 @@ export class DbStorage implements IStorage {
     );
 
     const routesToCreate: InsertRoute[] = [];
-    
-    factories.forEach(factory => {
-      hubs.forEach(hub => {
-        if (factory.regionId === hub.regionId) {
-          routesToCreate.push({
-            gameId,
-            fromLocationId: factory.id,
-            toLocationId: hub.id,
-            leadTimeTDPs: 1,
-            truck30Cost: 800,
-            truck60Cost: 1400,
-            truck30Efficiency: 0.95,
-            truck60Efficiency: 0.90
-          });
-        }
-      });
-    });
-
     const depots = createdLocations.filter(l => l.type === 'depot');
-    hubs.forEach(hub => {
-      depots.forEach(depot => {
-        if (hub.regionId === depot.regionId) {
-          routesToCreate.push({
-            gameId,
-            fromLocationId: hub.id,
-            toLocationId: depot.id,
-            leadTimeTDPs: 1,
-            truck30Cost: 600,
-            truck60Cost: 1100,
-            truck30Efficiency: 0.95,
-            truck60Efficiency: 0.90
-          });
-        }
+    
+    // Create routes based on the network diagram structure
+    // Use category metadata to correctly identify factories
+    
+    // NOVARIA (Region 0): All factories → single hub → all depots
+    const novariaHub = hubs.find(h => h.regionId === region0.id);
+    const novariaFactories = factories.filter(f => f.regionId === region0.id);
+    const novariaDepots = depots.filter(d => d.regionId === region0.id);
+    
+    if (novariaHub) {
+      // All Novaria factories → Novaria hub
+      novariaFactories.forEach(factory => {
+        routesToCreate.push({
+          gameId,
+          fromLocationId: factory.id,
+          toLocationId: novariaHub.id,
+          leadTimeTDPs: 1,
+          truck30Cost: 800,
+          truck60Cost: 1400,
+          truck30Efficiency: 0.95,
+          truck60Efficiency: 0.90
+        });
       });
-    });
+      
+      // Novaria hub → all Novaria depots
+      novariaDepots.forEach(depot => {
+        routesToCreate.push({
+          gameId,
+          fromLocationId: novariaHub.id,
+          toLocationId: depot.id,
+          leadTimeTDPs: 1,
+          truck30Cost: 600,
+          truck60Cost: 1100,
+          truck30Efficiency: 0.95,
+          truck60Efficiency: 0.90
+        });
+      });
+    }
+    
+    // LALALAND (Region 1): Different network structure
+    // Use networkIndex to deterministically identify all locations
+    const pcFactory1 = factories.find(f => f.regionId === region1.id && f.productsCategory === 'Personal Care' && f.networkIndex === 0);
+    const pcFactory2 = factories.find(f => f.regionId === region1.id && f.productsCategory === 'Personal Care' && f.networkIndex === 1);
+    const lalalandNutritionFactory = factories.find(f => f.regionId === region1.id && f.productsCategory === 'Nutrition');
+    const hub1 = hubs.find(h => h.regionId === region1.id && h.networkIndex === 0); // Duniyabad (first hub)
+    const hub2 = hubs.find(h => h.regionId === region1.id && h.networkIndex === 1); // Itahalli (second hub)
+    const depot1 = depots.find(d => d.regionId === region1.id && d.networkIndex === 0); // First depot
+    const depot2 = depots.find(d => d.regionId === region1.id && d.networkIndex === 1); // Second depot
+    const depot3 = depots.find(d => d.regionId === region1.id && d.networkIndex === 2); // Third depot
+    
+    if (pcFactory1 && pcFactory2 && lalalandNutritionFactory && hub1 && hub2 && depot1 && depot2 && depot3) {
+      
+      // Personal Care Factory 1 → Hub 1
+      routesToCreate.push({
+        gameId,
+        fromLocationId: pcFactory1.id,
+        toLocationId: hub1.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 800,
+        truck60Cost: 1400,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      
+      // Personal Care Factory 2 → Hub 2
+      routesToCreate.push({
+        gameId,
+        fromLocationId: pcFactory2.id,
+        toLocationId: hub2.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 800,
+        truck60Cost: 1400,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      
+      // Nutrition Factory → Hub 1 (Duniyabad)
+      routesToCreate.push({
+        gameId,
+        fromLocationId: lalalandNutritionFactory.id,
+        toLocationId: hub1.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 800,
+        truck60Cost: 1400,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      
+      // Nutrition Factory → Hub 2 (Itahalli)
+      routesToCreate.push({
+        gameId,
+        fromLocationId: lalalandNutritionFactory.id,
+        toLocationId: hub2.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 800,
+        truck60Cost: 1400,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      
+      // Hub 1 (Duniyabad) → Depot 1
+      routesToCreate.push({
+        gameId,
+        fromLocationId: hub1.id,
+        toLocationId: depot1.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 600,
+        truck60Cost: 1100,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      
+      // Hub 1 (Duniyabad) → Depot 2
+      routesToCreate.push({
+        gameId,
+        fromLocationId: hub1.id,
+        toLocationId: depot2.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 600,
+        truck60Cost: 1100,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+      
+      // Hub 2 (Itahalli) → Depot 3
+      routesToCreate.push({
+        gameId,
+        fromLocationId: hub2.id,
+        toLocationId: depot3.id,
+        leadTimeTDPs: 1,
+        truck30Cost: 600,
+        truck60Cost: 1100,
+        truck30Efficiency: 0.95,
+        truck60Efficiency: 0.90
+      });
+    }
 
     const createdRoutes = await Promise.all(
       routesToCreate.map(r => this.createRoute(r))
