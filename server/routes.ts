@@ -1718,6 +1718,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Round lifecycle management (Admin only)
+
+  // Start round - opens decision center for players
+  app.post('/api/games/:gameId/start-round', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      if (game.roundStatus !== 'briefing') {
+        return res.status(400).json({ message: 'Round can only be started from briefing status' });
+      }
+
+      const roundStartedAt = new Date();
+      const roundEndsAt = new Date(roundStartedAt.getTime() + game.roundDurationMinutes * 60 * 1000);
+
+      const updated = await storage.updateGame(req.params.gameId, {
+        status: 'in-progress',
+        roundStatus: 'decision',
+        roundStartedAt,
+        roundEndsAt,
+      });
+
+      broadcastToGame(req.params.gameId, {
+        type: 'round_started',
+        gameId: req.params.gameId,
+        round: game.currentRound,
+        roundEndsAt: roundEndsAt.toISOString(),
+      });
+
+      res.json(updated);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Lock round - prevents further decision submissions
+  app.post('/api/games/:gameId/lock-round', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      if (game.roundStatus !== 'decision') {
+        return res.status(400).json({ message: 'Round can only be locked from decision status' });
+      }
+
+      const updated = await storage.updateGame(req.params.gameId, {
+        roundStatus: 'locked',
+      });
+
+      broadcastToGame(req.params.gameId, {
+        type: 'round_locked',
+        gameId: req.params.gameId,
+        round: game.currentRound,
+      });
+
+      res.json(updated);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Publish results - opens analytics/results view for players
+  app.post('/api/games/:gameId/publish-results', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      if (game.roundStatus !== 'locked') {
+        return res.status(400).json({ message: 'Results can only be published from locked status' });
+      }
+
+      const updated = await storage.updateGame(req.params.gameId, {
+        roundStatus: 'results',
+      });
+
+      broadcastToGame(req.params.gameId, {
+        type: 'results_published',
+        gameId: req.params.gameId,
+        round: game.currentRound,
+      });
+
+      res.json(updated);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Move to next round briefing - resets to briefing for next round
+  app.post('/api/games/:gameId/next-round', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      if (game.roundStatus !== 'results') {
+        return res.status(400).json({ message: 'Can only move to next round from results status' });
+      }
+
+      const nextRound = game.currentRound + 1;
+      const isGameCompleted = nextRound > game.totalRounds;
+
+      const updated = await storage.updateGame(req.params.gameId, {
+        currentRound: isGameCompleted ? game.currentRound : nextRound,
+        status: isGameCompleted ? 'completed' : 'in-progress',
+        roundStatus: isGameCompleted ? 'results' : 'briefing',
+        roundStartedAt: null,
+        roundEndsAt: null,
+      });
+
+      broadcastToGame(req.params.gameId, {
+        type: isGameCompleted ? 'game_completed' : 'next_round',
+        gameId: req.params.gameId,
+        round: isGameCompleted ? game.currentRound : nextRound,
+      });
+
+      res.json(updated);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Get round results for a team and round
   app.get('/api/teams/:teamId/results', async (req, res) => {
     try {

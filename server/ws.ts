@@ -30,6 +30,11 @@ export type WSMessage =
   | { type: 'decision_submitted', gameId: string, teamId: string, decisionType: string }
   | { type: 'round_submitted', gameId: string, teamId: string, round: number }
   | { type: 'round_completed', gameId: string, round: number }
+  | { type: 'round_started', gameId: string, round: number, roundEndsAt: string }
+  | { type: 'round_locked', gameId: string, round: number }
+  | { type: 'results_published', gameId: string, round: number }
+  | { type: 'next_round', gameId: string, round: number }
+  | { type: 'game_completed', gameId: string, round: number }
   | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }
   | { type: 'joined', gameId: string }
   | { type: 'observer_joined', gameId: string }
