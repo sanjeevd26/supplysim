@@ -93,16 +93,29 @@ export default function AdminResultsReview() {
     );
   }
 
-  // Build team results summary
+  // Build team results summary with all KPIs
   const teamSummary = teams.map((team: any) => {
     const result = roundResults.find((r: any) => r.teamId === team.id && r.round === processedRound);
     
     return {
       team,
+      result,
       revenue: result?.revenue || 0,
-      cost: result?.cost || 0,
-      profit: result?.profit || 0,
+      cogs: result?.cogs || 0,
+      grossProfit: result?.grossProfit || 0,
+      grossMargin: result?.grossMargin || 0,
       serviceLevel: result?.serviceLevel || 0,
+      forecastAccuracy: result?.forecastAccuracy || 0,
+      inventoryCost: result?.inventoryCost || 0,
+      distributionCost: result?.distributionCost || 0,
+      daysOnHand: result?.daysOnHand || 0,
+      marketShare: result?.marketShare || 0,
+      capacityUtilization: result?.capacityUtilization || 0,
+      costToServe: result?.costToServe || 0,
+      priceRealization: result?.priceRealization || 100,
+      spotReliance: result?.spotReliance || 0,
+      score: result?.score || 0,
+      zScore: result?.zScore || 0,
       hasResults: !!result,
     };
   });
@@ -114,10 +127,6 @@ export default function AdminResultsReview() {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(value);
-  };
-
-  const formatPercentage = (value: number) => {
-    return `${(value * 100).toFixed(1)}%`;
   };
 
   return (
@@ -152,7 +161,7 @@ export default function AdminResultsReview() {
       <main className="container mx-auto px-4 py-6 max-w-7xl">
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle>Round {processedRound} Results Summary</CardTitle>
+            <CardTitle>Round {processedRound} Financial Results</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="rounded-md border">
@@ -161,9 +170,10 @@ export default function AdminResultsReview() {
                   <TableRow>
                     <TableHead>Team</TableHead>
                     <TableHead className="text-right">Revenue</TableHead>
-                    <TableHead className="text-right">Cost</TableHead>
-                    <TableHead className="text-right">Profit</TableHead>
-                    <TableHead className="text-right">Service Level</TableHead>
+                    <TableHead className="text-right">COGS</TableHead>
+                    <TableHead className="text-right">Gross Profit</TableHead>
+                    <TableHead className="text-right">Gross Margin</TableHead>
+                    <TableHead className="text-right">Market Share</TableHead>
                     <TableHead className="text-center">Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -172,20 +182,120 @@ export default function AdminResultsReview() {
                     <TableRow key={summary.team.id} data-testid={`result-row-${summary.team.id}`}>
                       <TableCell className="font-medium">{summary.team.teamName}</TableCell>
                       <TableCell className="text-right">{formatCurrency(summary.revenue)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(summary.cost)}</TableCell>
+                      <TableCell className="text-right">{formatCurrency(summary.cogs)}</TableCell>
                       <TableCell className="text-right">
-                        <span className={summary.profit >= 0 ? "text-primary" : "text-destructive"}>
-                          {formatCurrency(summary.profit)}
+                        <span className={summary.grossProfit >= 0 ? "text-primary" : "text-destructive"}>
+                          {formatCurrency(summary.grossProfit)}
                         </span>
                       </TableCell>
-                      <TableCell className="text-right">{formatPercentage(summary.serviceLevel)}</TableCell>
+                      <TableCell className="text-right">{summary.grossMargin.toFixed(1)}%</TableCell>
+                      <TableCell className="text-right">{summary.marketShare.toFixed(1)}%</TableCell>
                       <TableCell className="text-center">
                         {summary.hasResults ? (
-                          <CheckCircle2 className="h-5 w-5 text-primary inline" />
+                          <CheckCircle2 className="h-5 w-5 text-primary inline" data-testid={`status-success-${summary.team.id}`} />
                         ) : (
-                          <span className="text-xs text-muted-foreground">No data</span>
+                          <span className="text-xs text-muted-foreground" data-testid={`status-no-data-${summary.team.id}`}>No data</span>
                         )}
                       </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Cost Breakdown Details</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Team</TableHead>
+                    <TableHead className="text-right">Production Cost</TableHead>
+                    <TableHead className="text-right">Distribution Cost</TableHead>
+                    <TableHead className="text-right">Inventory Cost</TableHead>
+                    <TableHead className="text-right">Total COGS</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {teamSummary.map((summary) => {
+                    const productionCost = summary.cogs - summary.distributionCost - summary.inventoryCost;
+                    return (
+                      <TableRow key={summary.team.id} data-testid={`cost-row-${summary.team.id}`}>
+                        <TableCell className="font-medium">{summary.team.teamName}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(productionCost)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(summary.distributionCost)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(summary.inventoryCost)}</TableCell>
+                        <TableCell className="text-right font-medium">{formatCurrency(summary.cogs)}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Operational Metrics</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Team</TableHead>
+                    <TableHead className="text-right">Service Level</TableHead>
+                    <TableHead className="text-right">Forecast Accuracy</TableHead>
+                    <TableHead className="text-right">Days on Hand</TableHead>
+                    <TableHead className="text-right">Cost to Serve</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {teamSummary.map((summary) => (
+                    <TableRow key={summary.team.id} data-testid={`metrics-row-${summary.team.id}`}>
+                      <TableCell className="font-medium">{summary.team.teamName}</TableCell>
+                      <TableCell className="text-right">{summary.serviceLevel.toFixed(1)}%</TableCell>
+                      <TableCell className="text-right">{summary.forecastAccuracy.toFixed(1)}%</TableCell>
+                      <TableCell className="text-right">{summary.daysOnHand.toFixed(1)} days</TableCell>
+                      <TableCell className="text-right">{formatCurrency(summary.costToServe)}/unit</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Advanced KPIs</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Team</TableHead>
+                    <TableHead className="text-right">Capacity Utilization</TableHead>
+                    <TableHead className="text-right">Price Realization</TableHead>
+                    <TableHead className="text-right">Spot Reliance</TableHead>
+                    <TableHead className="text-right">Z-Score</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {teamSummary.map((summary) => (
+                    <TableRow key={summary.team.id} data-testid={`kpi-row-${summary.team.id}`}>
+                      <TableCell className="font-medium">{summary.team.teamName}</TableCell>
+                      <TableCell className="text-right">{summary.capacityUtilization.toFixed(1)}%</TableCell>
+                      <TableCell className="text-right">{summary.priceRealization.toFixed(1)}%</TableCell>
+                      <TableCell className="text-right">{summary.spotReliance.toFixed(1)}%</TableCell>
+                      <TableCell className="text-right font-medium">{summary.zScore.toFixed(3)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
