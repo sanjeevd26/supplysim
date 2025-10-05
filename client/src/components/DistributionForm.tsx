@@ -45,6 +45,7 @@ interface Product {
   id: string;
   name: string;
   unitCost: number;
+  palletSize: number;
 }
 
 interface Location {

@@ -305,9 +305,12 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[])
         // Add safety buffer (15%)
         requiredCapacity = Math.round(requiredCapacity * 1.15);
 
+        // Convert units to pallets using product's pallet size
+        const requiredPallets = Math.ceil(requiredCapacity / product.palletSize);
+
         // Optimize truck mix (prefer 60-pallet trucks for efficiency)
-        const truck60Count = Math.floor(requiredCapacity / 60);
-        const remainingCapacity = requiredCapacity - (truck60Count * 60);
+        const truck60Count = Math.floor(requiredPallets / 60);
+        const remainingCapacity = requiredPallets - (truck60Count * 60);
         const truck30Count = Math.ceil(remainingCapacity / 30);
 
         distribution.push({
