@@ -470,6 +470,7 @@ export default function DecisionCenter() {
                   <Table>
                     <TableHeader>
                       <TableRow>
+                        <TableHead className="w-16 text-center">#</TableHead>
                         <TableHead className="w-32">Region</TableHead>
                         <TableHead className="w-32">Depot</TableHead>
                         <TableHead className="w-32">Product</TableHead>
@@ -487,6 +488,7 @@ export default function DecisionCenter() {
                     <TableBody>
                       {forecastCombinations.map((combo: any, idx: number) => (
                         <TableRow key={idx}>
+                          <TableCell className="text-center text-sm text-muted-foreground">{idx + 1}</TableCell>
                           <TableCell className="font-medium text-sm">{combo.region}</TableCell>
                           <TableCell className="text-sm">{combo.depot}</TableCell>
                           <TableCell className="text-sm">{combo.product}</TableCell>
@@ -526,6 +528,7 @@ export default function DecisionCenter() {
                   <Table>
                     <TableHeader>
                       <TableRow>
+                        <TableHead className="w-16 text-center">#</TableHead>
                         <TableHead className="w-48">Region</TableHead>
                         <TableHead className="w-32">Category</TableHead>
                         <TableHead className="w-48">Product</TableHead>
@@ -536,6 +539,7 @@ export default function DecisionCenter() {
                     <TableBody>
                       {marketingCombinations.map((combo: any, idx: number) => (
                         <TableRow key={idx}>
+                          <TableCell className="text-center text-sm text-muted-foreground">{idx + 1}</TableCell>
                           <TableCell className="font-medium">{combo.region}</TableCell>
                           <TableCell className="text-sm text-muted-foreground">{combo.category}</TableCell>
                           <TableCell>{combo.product}</TableCell>
