@@ -229,6 +229,45 @@ export default function DecisionCenter() {
     });
   };
 
+  const handleForecastPaste = (
+    e: React.ClipboardEvent<HTMLInputElement>,
+    currentCombo: any,
+    currentTdp: number,
+    rowIndex: number
+  ) => {
+    const pasteData = e.clipboardData.getData('text');
+    
+    // Parse pasted data - could be tab-separated (from Excel) or comma-separated
+    const rows = pasteData.split('\n').filter(row => row.trim());
+    
+    if (rows.length === 0) return;
+    
+    // Prevent default paste behavior
+    e.preventDefault();
+    
+    rows.forEach((row, rowOffset) => {
+      const values = row.split(/[\t,]/).map(v => v.trim()).filter(v => v);
+      
+      if (values.length === 0) return;
+      
+      const targetRowIndex = rowIndex + rowOffset;
+      const targetCombo = forecastCombinations[targetRowIndex];
+      
+      if (!targetCombo) return;
+      
+      values.forEach((value, colOffset) => {
+        const targetTdp = currentTdp + colOffset;
+        
+        if (targetTdp > 9) return;
+        
+        const numValue = parseInt(value);
+        if (!isNaN(numValue) && numValue >= 0) {
+          saveForecast(targetCombo.region, targetCombo.depot, targetCombo.product, targetTdp, value);
+        }
+      });
+    });
+  };
+
   // Helper functions for marketing
   const getRegionProducts = () => {
     const depotRegionIds = [...new Set(locations.filter((l: any) => l.type === "depot").map((l: any) => l.regionId))];
@@ -380,9 +419,15 @@ export default function DecisionCenter() {
                 <CardTitle>Forecast Planning - Next 3 Months (9 TDPs)</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Submit demand forecasts for each region, depot, and product combination. Each month has 3 TDPs.
-                </p>
+                <div className="mb-4 space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Submit demand forecasts for each region, depot, and product combination. Each month has 3 TDPs.
+                  </p>
+                  <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded border">
+                    💡 Tip: Copy forecast data from Excel and paste into any cell to fill multiple cells at once. 
+                    Values will spread across columns and rows automatically.
+                  </p>
+                </div>
                 <div className="border rounded-lg overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -415,6 +460,7 @@ export default function DecisionCenter() {
                                 className="h-8 text-center"
                                 value={getForecastValue(combo.region, combo.depot, combo.product, tdp)}
                                 onChange={(e) => saveForecast(combo.region, combo.depot, combo.product, tdp, e.target.value)}
+                                onPaste={(e) => handleForecastPaste(e, combo, tdp, idx)}
                                 disabled={isSubmitted}
                                 data-testid={`input-forecast-${combo.region}-${combo.depot}-${combo.product}-${tdp}`}
                               />
