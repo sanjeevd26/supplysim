@@ -707,8 +707,12 @@ export default function DecisionCenter() {
 // Distribution Table Component
 function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions, productionLines }: any) {
   const [rows, setRows] = useState<any[]>([]);
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   // Initialize rows from existing decisions, sorted by priority
   useEffect(() => {
@@ -716,7 +720,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       .filter((d: any) => d.teamId === teamId && d.round === currentRound)
       .sort((a: any, b: any) => (a.priority || 0) - (b.priority || 0))
       .map((d: any, idx: number) => ({
-        id: `${d.fromLocationId}-${d.toLocationId}-${d.productId}-${d.tdp}`,
+        id: d.id || `existing-${idx}`,
         regionId: d.regionId || '',
         sourceId: d.fromLocationId || '',
         destinationId: d.toLocationId || '',
@@ -739,12 +743,13 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
         productId: products[0]?.id || '',
         truckType: '30P',
         quantity: 0,
+        priority: 1,
       }]);
     }
   }, [decisions, teamId, currentRound, products, regions]);
 
-  function createEmptyRow() {
-    return {
+  const addRow = () => {
+    setRows([...rows, {
       id: `new-${Date.now()}-${Math.random()}`,
       regionId: regions[0]?.id || '',
       sourceId: '',
@@ -753,11 +758,8 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       productId: products[0]?.id || '',
       truckType: '30P',
       quantity: 0,
-    };
-  }
-
-  const addRow = () => {
-    setRows([...rows, createEmptyRow()]);
+      priority: rows.length + 1,
+    }]);
   };
 
   const updateRow = (index: number, field: string, value: any) => {
@@ -781,10 +783,10 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     setRows(newRows);
     
     // Auto-save the row
-    saveRow(newRows[index], index + 1);
+    saveRow(newRows[index]);
   };
 
-  const saveRow = (row: any, priority: number) => {
+  const saveRow = (row: any) => {
     if (!row.sourceId || !row.destinationId || !row.productId) return;
     
     const source = locations.find((l: any) => l.id === row.sourceId);
@@ -797,7 +799,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       teamId,
       gameId,
       round: currentRound,
-      priority,
+      priority: row.priority,
       tdp: parseInt(row.tdp),
       fromLocation: source?.name,
       toLocation: destination?.name,
@@ -809,6 +811,22 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       truck60Count,
       regionId: row.regionId,
     });
+  };
+
+  const handleDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = rows.findIndex((r: any) => r.id === active.id);
+    const newIndex = rows.findIndex((r: any) => r.id === over.id);
+
+    const reordered = arrayMove(rows, oldIndex, newIndex).map((row: any, index: number) => ({
+      ...row,
+      priority: index + 1,
+    }));
+
+    setRows(reordered);
+    reordered.forEach((row: any) => saveRow(row));
   };
 
   const getSourceOptions = (regionId: string) => {
@@ -851,200 +869,47 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     return products;
   };
 
-  const handleDragStart = (e: React.DragEvent, index: number) => {
-    setDraggedIndex(index);
-    e.dataTransfer.effectAllowed = 'move';
-  };
-
-  const handleDragOver = (e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    
-    if (draggedIndex === null || draggedIndex === index) return;
-    setDragOverIndex(index);
-  };
-
-  const handleDragLeave = () => {
-    setDragOverIndex(null);
-  };
-
-  const handleDrop = (e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    
-    if (draggedIndex === null || draggedIndex === index) return;
-
-    const newRows = [...rows];
-    const [draggedRow] = newRows.splice(draggedIndex, 1);
-    newRows.splice(index, 0, draggedRow);
-    
-    // Update priorities and save all affected rows
-    newRows.forEach((row, idx) => {
-      saveRow(row, idx + 1);
-    });
-    
-    setRows(newRows);
-    setDraggedIndex(null);
-    setDragOverIndex(null);
-  };
-
-  const handleDragEnd = () => {
-    setDraggedIndex(null);
-    setDragOverIndex(null);
-  };
-
-  // Sort rows by priority whenever they change
-  const sortedRows = [...rows].sort((a, b) => (a.priority || 0) - (b.priority || 0));
-
   return (
     <div className="space-y-4">
       <div className="border rounded-lg overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-20 text-center">Priority</TableHead>
-              <TableHead className="w-36">Region</TableHead>
-              <TableHead className="w-40">Source</TableHead>
-              <TableHead className="w-40">Destination</TableHead>
-              <TableHead className="w-28">TDP</TableHead>
-              <TableHead className="w-40">Product</TableHead>
-              <TableHead className="w-32">Type of Truck</TableHead>
-              <TableHead className="w-28">Quantity</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row: any, index: number) => {
-              const priority = index + 1;
-              const isDragging = draggedIndex === index;
-              const isDropTarget = dragOverIndex === index;
-              
-              return (
-                <TableRow 
-                  key={row.id}
-                  draggable={!isSubmitted}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragLeave={handleDragLeave}
-                  onDrop={(e) => handleDrop(e, index)}
-                  onDragEnd={handleDragEnd}
-                  className={`
-                    ${!isSubmitted ? 'cursor-grab active:cursor-grabbing' : ''} 
-                    ${isDragging ? 'opacity-40 bg-muted' : ''} 
-                    ${isDropTarget ? 'border-t-2 border-t-primary' : ''}
-                  `}
-                  data-testid={`row-distribution-${index}`}
-                >
-                  <TableCell className="text-center font-medium">{priority}</TableCell>
-                  <TableCell className="p-1">
-                    <Select
-                      value={row.regionId}
-                      onValueChange={(val) => updateRow(index, 'regionId', val)}
-                      disabled={isSubmitted}
-                    >
-                      <SelectTrigger className="h-8" data-testid={`select-region-${index}`}>
-                        <SelectValue placeholder="Select region" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {regions.map((r: any) => (
-                          <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="p-1">
-                    <Select
-                      value={row.sourceId}
-                      onValueChange={(val) => updateRow(index, 'sourceId', val)}
-                      disabled={isSubmitted || !row.regionId}
-                    >
-                      <SelectTrigger className="h-8" data-testid={`select-source-${index}`}>
-                        <SelectValue placeholder="Select source" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {getSourceOptions(row.regionId).map((l: any) => (
-                          <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="p-1">
-                    <Select
-                      value={row.destinationId}
-                      onValueChange={(val) => updateRow(index, 'destinationId', val)}
-                      disabled={isSubmitted || !row.sourceId}
-                    >
-                      <SelectTrigger className="h-8" data-testid={`select-destination-${index}`}>
-                        <SelectValue placeholder="Select destination" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {getDestinationOptions(row.sourceId).map((l: any) => (
-                          <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="p-1">
-                    <Select
-                      value={row.tdp?.toString()}
-                      onValueChange={(val) => updateRow(index, 'tdp', val)}
-                      disabled={isSubmitted}
-                    >
-                      <SelectTrigger className="h-8" data-testid={`select-tdp-${index}`}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">TDP1</SelectItem>
-                        <SelectItem value="2">TDP2</SelectItem>
-                        <SelectItem value="3">TDP3</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="p-1">
-                    <Select
-                      value={row.productId}
-                      onValueChange={(val) => updateRow(index, 'productId', val)}
-                      disabled={isSubmitted || !row.sourceId}
-                    >
-                      <SelectTrigger className="h-8" data-testid={`select-product-${index}`}>
-                        <SelectValue placeholder="Select product" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {getProductOptions(row.sourceId).map((p: any) => (
-                          <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="p-1">
-                    <Select
-                      value={row.truckType}
-                      onValueChange={(val) => updateRow(index, 'truckType', val)}
-                      disabled={isSubmitted}
-                    >
-                      <SelectTrigger className="h-8" data-testid={`select-truck-${index}`}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="30P">30P</SelectItem>
-                        <SelectItem value="60P">60P</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="p-1">
-                    <Input
-                      type="number"
-                      min="0"
-                      className="h-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                      value={row.quantity}
-                      onChange={(e) => updateRow(index, 'quantity', e.target.value)}
-                      disabled={isSubmitted}
-                      data-testid={`input-quantity-${index}`}
-                    />
-                  </TableCell>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext items={rows.map((r: any) => r.id)} strategy={verticalListSortingStrategy}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-20">Priority</TableHead>
+                  <TableHead className="w-36">Region</TableHead>
+                  <TableHead className="w-40">Source</TableHead>
+                  <TableHead className="w-40">Destination</TableHead>
+                  <TableHead className="w-28">TDP</TableHead>
+                  <TableHead className="w-40">Product</TableHead>
+                  <TableHead className="w-32">Type of Truck</TableHead>
+                  <TableHead className="w-28">Quantity</TableHead>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row: any, index: number) => (
+                  <SortableDistributionRow
+                    key={row.id}
+                    id={row.id}
+                    row={row}
+                    index={index}
+                    isSubmitted={isSubmitted}
+                    updateRow={updateRow}
+                    regions={regions}
+                    getSourceOptions={getSourceOptions}
+                    getDestinationOptions={getDestinationOptions}
+                    getProductOptions={getProductOptions}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </SortableContext>
+        </DndContext>
       </div>
       
       {!isSubmitted && (
@@ -1057,6 +922,153 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
         </Button>
       )}
     </div>
+  );
+}
+
+function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, regions, getSourceOptions, getDestinationOptions, getProductOptions }: any) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled: isSubmitted });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <TableRow 
+      ref={setNodeRef} 
+      style={style}
+      data-testid={`row-distribution-${index}`}
+      className={isDragging ? 'bg-muted' : ''}
+    >
+      <TableCell className="p-1">
+        <div className="flex items-center gap-2">
+          <button
+            {...attributes}
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing p-1 hover-elevate rounded"
+            disabled={isSubmitted}
+            data-testid={`drag-handle-${index}`}
+          >
+            <GripVertical className="h-4 w-4 text-muted-foreground" />
+          </button>
+          <span className="text-sm font-medium">{row.priority}</span>
+        </div>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.regionId}
+          onValueChange={(val) => updateRow(index, 'regionId', val)}
+          disabled={isSubmitted}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-region-${index}`}>
+            <SelectValue placeholder="Select region" />
+          </SelectTrigger>
+          <SelectContent>
+            {regions.map((r: any) => (
+              <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.sourceId}
+          onValueChange={(val) => updateRow(index, 'sourceId', val)}
+          disabled={isSubmitted || !row.regionId}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-source-${index}`}>
+            <SelectValue placeholder="Select source" />
+          </SelectTrigger>
+          <SelectContent>
+            {getSourceOptions(row.regionId).map((l: any) => (
+              <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.destinationId}
+          onValueChange={(val) => updateRow(index, 'destinationId', val)}
+          disabled={isSubmitted || !row.sourceId}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-destination-${index}`}>
+            <SelectValue placeholder="Select destination" />
+          </SelectTrigger>
+          <SelectContent>
+            {getDestinationOptions(row.sourceId).map((l: any) => (
+              <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.tdp?.toString()}
+          onValueChange={(val) => updateRow(index, 'tdp', val)}
+          disabled={isSubmitted}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-tdp-${index}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="1">TDP1</SelectItem>
+            <SelectItem value="2">TDP2</SelectItem>
+            <SelectItem value="3">TDP3</SelectItem>
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.productId}
+          onValueChange={(val) => updateRow(index, 'productId', val)}
+          disabled={isSubmitted || !row.sourceId}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-product-${index}`}>
+            <SelectValue placeholder="Select product" />
+          </SelectTrigger>
+          <SelectContent>
+            {getProductOptions(row.sourceId).map((p: any) => (
+              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.truckType}
+          onValueChange={(val) => updateRow(index, 'truckType', val)}
+          disabled={isSubmitted}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-truck-${index}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="30P">30P</SelectItem>
+            <SelectItem value="60P">60P</SelectItem>
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Input
+          type="number"
+          min="0"
+          className="h-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          value={row.quantity}
+          onChange={(e) => updateRow(index, 'quantity', e.target.value)}
+          disabled={isSubmitted}
+          data-testid={`input-quantity-${index}`}
+        />
+      </TableCell>
+    </TableRow>
   );
 }
 
