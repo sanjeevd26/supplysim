@@ -599,6 +599,7 @@ export default function DecisionCenter() {
                   onSave={saveDistributionMutation.mutate}
                   locations={locations}
                   regions={regions}
+                  productionLines={productionLines}
                 />
               </CardContent>
             </Card>
@@ -683,7 +684,7 @@ export default function DecisionCenter() {
 }
 
 // Distribution Table Component
-function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions }: any) {
+function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions, productionLines }: any) {
   const [rows, setRows] = useState<any[]>([]);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -746,8 +747,14 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     if (field === 'regionId') {
       newRows[index].sourceId = '';
       newRows[index].destinationId = '';
+      newRows[index].productId = products[0]?.id || '';
     } else if (field === 'sourceId') {
       newRows[index].destinationId = '';
+      // Reset product if the new source doesn't support the currently selected product
+      const availableProducts = getProductOptions(value);
+      if (!availableProducts.find((p: any) => p.id === newRows[index].productId)) {
+        newRows[index].productId = availableProducts[0]?.id || '';
+      }
     }
     
     setRows(newRows);
@@ -798,6 +805,29 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     return locations.filter((l: any) => 
       destinationIds.includes(l.id) && (l.type === 'hub' || l.type === 'depot')
     );
+  };
+
+  const getProductOptions = (sourceId: string) => {
+    if (!sourceId) return products;
+    
+    const sourceLocation = locations.find((l: any) => l.id === sourceId);
+    
+    // If source is a factory, only show products that can be produced there
+    if (sourceLocation?.type === 'factory') {
+      const factoryLines = productionLines.filter((pl: any) => pl.factoryId === sourceId);
+      const availableProductIds = new Set<string>();
+      
+      factoryLines.forEach((line: any) => {
+        if (line.productIds && Array.isArray(line.productIds)) {
+          line.productIds.forEach((id: string) => availableProductIds.add(id));
+        }
+      });
+      
+      return products.filter((p: any) => availableProductIds.has(p.id));
+    }
+    
+    // For hubs and depots, all products are available
+    return products;
   };
 
   const handleDragStart = (e: React.DragEvent, index: number) => {
@@ -951,13 +981,13 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                     <Select
                       value={row.productId}
                       onValueChange={(val) => updateRow(index, 'productId', val)}
-                      disabled={isSubmitted}
+                      disabled={isSubmitted || !row.sourceId}
                     >
                       <SelectTrigger className="h-8" data-testid={`select-product-${index}`}>
-                        <SelectValue />
+                        <SelectValue placeholder="Select product" />
                       </SelectTrigger>
                       <SelectContent>
-                        {products.map((p: any) => (
+                        {getProductOptions(row.sourceId).map((p: any) => (
                           <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                         ))}
                       </SelectContent>
