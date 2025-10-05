@@ -2736,6 +2736,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Location Inventory
+  app.get('/api/games/:gameId/location-inventory', requireAuth, async (req, res) => {
+    try {
+      const inventory = await storage.getLocationInventoryByGame(req.params.gameId);
+      res.json(inventory);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   const httpServer = createServer(app);
 
   // Set up WebSocket server
