@@ -76,20 +76,6 @@ export default function MatrixNetworkDiagram({
     return data;
   }, [locations, routes, categories, regions]);
 
-  // Get product names for a factory
-  const getFactoryProducts = (factoryId: string) => {
-    const lines = productionLines.filter(pl => pl.factoryId === factoryId);
-    const productIds = new Set<string>();
-    lines.forEach(line => {
-      line.productIds.forEach(id => productIds.add(id));
-    });
-    
-    return Array.from(productIds)
-      .map(id => products.find(p => p.id === id)?.name)
-      .filter(Boolean)
-      .join(', ');
-  };
-
   // Get routes for a specific region-category network
   const getNetworkRoutes = (regionId: string, categoryName: string) => {
     const networkLocs = networkData[regionId]?.[categoryName] || [];
@@ -154,90 +140,33 @@ export default function MatrixNetworkDiagram({
 
             {/* Network Cells for each Region */}
             {regions.map(region => {
-              const networkLocs = networkData[region.id]?.[category.name] || [];
               const networkRoutes = getNetworkRoutes(region.id, category.name);
-              
-              const factories = networkLocs.filter(l => l.type === 'factory');
-              const hubs = networkLocs.filter(l => l.type === 'hub');
-              const depots = networkLocs.filter(l => l.type === 'depot');
 
               return (
-                <div key={`${region.id}-${category.id}`} className="border-2 border-border rounded-lg p-4 min-h-[300px] bg-card">
-                  <div className="flex gap-2 h-full items-center">
-                    {/* Factories Column */}
-                    {factories.length > 0 && (
-                      <div className="flex-shrink-0 space-y-3">
-                        {factories.map(factory => (
-                          <div key={factory.id} className="space-y-1">
-                            <div className="text-xs text-muted-foreground text-center px-1">
-                              {getFactoryProducts(factory.id)}
-                            </div>
-                            <div className={`${COLORS.factory} rounded-md px-3 py-2 text-center text-sm font-medium min-w-[100px]`}>
-                              {factory.name}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Arrow from Factories to Hubs */}
-                    {factories.length > 0 && hubs.length > 0 && (
-                      <div className="flex items-center">
-                        <ArrowRight className="h-5 w-5 text-primary" />
-                      </div>
-                    )}
-
-                    {/* Hubs Column */}
-                    {hubs.length > 0 && (
-                      <div className="flex-shrink-0 space-y-3">
-                        {hubs.map(hub => (
-                          <div key={hub.id} className={`${COLORS.hub} rounded-md px-3 py-2 text-center text-sm font-medium min-w-[90px]`}>
-                            {hub.name}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Arrow from Factories/Hubs to Depots */}
-                    {((factories.length > 0 && depots.length > 0) || (hubs.length > 0 && depots.length > 0)) && (
-                      <div className="flex items-center">
-                        <ArrowRight className="h-5 w-5 text-primary" />
-                      </div>
-                    )}
-
-                    {/* Depots Column */}
-                    {depots.length > 0 && (
-                      <div className="flex-shrink-0 space-y-3">
-                        {depots.map(depot => (
-                          <div key={depot.id} className={`${COLORS.depot} rounded-md px-3 py-2 text-center text-sm font-medium min-w-[90px]`}>
-                            {depot.name}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Show message if no locations */}
-                    {networkLocs.length === 0 && (
-                      <div className="flex items-center justify-center w-full text-muted-foreground text-sm">
-                        No network configured
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Individual Routes */}
-                  {networkRoutes.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-border space-y-1">
-                      <div className="text-xs font-medium text-muted-foreground mb-2">
-                        Routes ({networkRoutes.length}):
-                      </div>
+                <div key={`${region.id}-${category.id}`} className="border-2 border-border rounded-lg p-4 min-h-[200px] bg-card">
+                  {/* Show message if no routes */}
+                  {networkRoutes.length === 0 ? (
+                    <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
+                      No routes configured
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {/* Individual Routes with Arrows */}
                       {networkRoutes.map((route) => {
                         const fromLoc = locations.find(l => l.id === route.fromLocationId);
                         const toLoc = locations.find(l => l.id === route.toLocationId);
+                        const fromColor = fromLoc?.type === 'factory' ? COLORS.factory : fromLoc?.type === 'hub' ? COLORS.hub : COLORS.depot;
+                        const toColor = toLoc?.type === 'factory' ? COLORS.factory : toLoc?.type === 'hub' ? COLORS.hub : COLORS.depot;
+                        
                         return (
-                          <div key={route.id} className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <span className="font-medium">{fromLoc?.name}</span>
-                            <ArrowRight className="h-3 w-3" />
-                            <span className="font-medium">{toLoc?.name}</span>
+                          <div key={route.id} className="flex items-center gap-2">
+                            <div className={`${fromColor} rounded-md px-3 py-1.5 text-center text-xs font-medium min-w-[100px]`}>
+                              {fromLoc?.name}
+                            </div>
+                            <ArrowRight className="h-4 w-4 text-primary flex-shrink-0" />
+                            <div className={`${toColor} rounded-md px-3 py-1.5 text-center text-xs font-medium min-w-[100px]`}>
+                              {toLoc?.name}
+                            </div>
                           </div>
                         );
                       })}
