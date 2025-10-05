@@ -46,6 +46,11 @@ export default function DecisionCenter() {
     enabled: !!gameId && !!myTeam,
   });
 
+  const { data: regions = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "regions"],
+    enabled: !!gameId && !!myTeam,
+  });
+
   const { data: locations = [] } = useQuery<any[]>({
     queryKey: ["/api/games", gameId, "locations"],
     enabled: !!gameId && !!myTeam,
@@ -183,9 +188,10 @@ export default function DecisionCenter() {
     const combinations: any[] = [];
     
     depots.forEach((depot: any) => {
+      const region = regions.find((r: any) => r.id === depot.regionId);
       products.forEach((product: any) => {
         combinations.push({
-          region: depot.region,
+          region: region?.name || depot.regionId,
           depot: depot.name,
           product: product.name,
         });
@@ -225,12 +231,14 @@ export default function DecisionCenter() {
 
   // Helper functions for marketing
   const getRegionProducts = () => {
-    const regions = [...new Set(locations.filter((l: any) => l.type === "depot").map((l: any) => l.region))];
+    const depotRegionIds = [...new Set(locations.filter((l: any) => l.type === "depot").map((l: any) => l.regionId))];
     const combinations: any[] = [];
     
-    regions.forEach((region: string) => {
+    depotRegionIds.forEach((regionId: string) => {
+      const region = regions.find((r: any) => r.id === regionId);
+      const regionName = region?.name || regionId;
       products.forEach((product: any) => {
-        combinations.push({ region, product: product.name });
+        combinations.push({ region: regionName, product: product.name });
       });
     });
     
