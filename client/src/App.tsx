@@ -26,13 +26,13 @@ function Router() {
       <Route path="/login" component={Login} />
       <ProtectedRoute path="/" component={Lobby} />
       <ProtectedRoute path="/game/:gameId" component={Game} />
-      <ProtectedRoute path="/game/:gameId/decisions" component={DecisionCenter} />
+      <ProtectedRoute path="/game/:gameId/decisions" component={() => { window.location.href = `/game/${window.location.pathname.split('/')[2]}?tab=decision`; return null; }} />
       <ProtectedRoute path="/game/:gameId/network" component={Network} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/observe" component={ObserverGameView} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
       <ProtectedRoute path="/game/:gameId/comparison" component={TeamComparison} />
       <ProtectedRoute path="/game/:gameId/analytics" component={Analytics} />
-      <ProtectedRoute path="/game/:gameId/briefing" component={Briefing} />
+      <ProtectedRoute path="/game/:gameId/briefing" component={() => { window.location.href = `/game/${window.location.pathname.split('/')[2]}?tab=briefing`; return null; }} />
       <ProtectedRoute path="/game-setup" component={GameSetupWizard} requireAdmin={true} />
       <ProtectedRoute path="/users" component={Users} requireAdmin={true} />
       <ProtectedRoute path="/change-password" component={ChangePassword} />
