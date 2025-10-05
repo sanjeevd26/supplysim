@@ -4,13 +4,29 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, CheckCircle2, AlertCircle, Save } from "lucide-react";
+import { ArrowLeft, CheckCircle2, AlertCircle, Save, GripVertical } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 export default function DecisionCenter() {
   const { gameId } = useParams<{ gameId: string }>();
@@ -647,6 +663,9 @@ export default function DecisionCenter() {
                   currentRound={game.currentRound}
                   isSubmitted={isSubmitted}
                   onSave={saveProductionMutation.mutate}
+                  locations={locations}
+                  regions={regions}
+                  categories={categories}
                 />
               </CardContent>
             </Card>
@@ -1276,143 +1295,359 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
 }
 
 // Production Table Component
-function ProductionTable({ productionLines, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave }: any) {
-  const [localDecisions, setLocalDecisions] = useState<any[]>([]);
+function ProductionTable({ 
+  productionLines, 
+  products, 
+  decisions, 
+  teamId, 
+  gameId, 
+  currentRound, 
+  isSubmitted, 
+  onSave,
+  locations,
+  regions,
+  categories
+}: any) {
+  const [rows, setRows] = useState<any[]>([]);
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
-  const getDecision = (lineId: string) => {
-    const local = localDecisions.find((d: any) => d.lineId === lineId);
-    if (local) return local;
+  useEffect(() => {
+    const existingRows = decisions
+      .filter((d: any) => d.teamId === teamId && d.round === currentRound)
+      .sort((a: any, b: any) => (a.priority || 0) - (b.priority || 0))
+      .map((d: any, index: number) => {
+        const line = productionLines.find((l: any) => l.id === d.productionLineId);
+        const factory = locations.find((loc: any) => loc.id === line?.factoryId);
+        const product = products.find((p: any) => p.id === d.productId);
+        
+        return {
+          id: d.id || `existing-${index}`,
+          priority: index + 1,
+          regionId: factory?.regionId || '',
+          factoryId: line?.factoryId || '',
+          tdp: d.tdp || 1,
+          categoryId: product?.categoryId || '',
+          productId: d.productId || '',
+          productionLineId: d.productionLineId || '',
+          quantity: d.quantity || 0,
+        };
+      });
     
-    const line = productionLines.find((l: any) => l.id === lineId);
-    const existing = decisions.find(
-      (d: any) => d.teamId === teamId && d.round === currentRound && d.productionLineId === lineId
-    );
-    
-    return existing || { 
-      tdp: 1, 
-      productId: line?.productIds[0] || products[0]?.id || '', 
+    if (existingRows.length > 0) {
+      setRows(existingRows);
+    } else {
+      setRows([{
+        id: `new-${Date.now()}-${Math.random()}`,
+        priority: 1,
+        regionId: regions[0]?.id || '',
+        factoryId: '',
+        tdp: 1,
+        categoryId: categories[0]?.id || '',
+        productId: '',
+        productionLineId: '',
+        quantity: 0,
+      }]);
+    }
+  }, [decisions, teamId, currentRound, productionLines, locations, regions, categories, products]);
+
+  const addRow = () => {
+    setRows([...rows, {
+      id: `new-${Date.now()}-${Math.random()}`,
+      priority: rows.length + 1,
+      regionId: regions[0]?.id || '',
+      factoryId: '',
+      tdp: 1,
+      categoryId: categories[0]?.id || '',
+      productId: '',
+      productionLineId: '',
       quantity: 0,
-      priority: 1
-    };
+    }]);
   };
 
-  const updateDecision = (lineId: string, field: string, value: any) => {
-    const decision = getDecision(lineId);
-    const updated = { ...decision, [field]: value, lineId };
+  const updateRow = (index: number, field: string, value: any) => {
+    const newRows = [...rows];
+    newRows[index] = { ...newRows[index], [field]: value };
     
-    setLocalDecisions((prev: any[]) => {
-      const filtered = prev.filter((d: any) => d.lineId !== lineId);
-      return [...filtered, updated];
-    });
+    if (field === 'regionId') {
+      newRows[index].factoryId = '';
+      newRows[index].productionLineId = '';
+      newRows[index].productId = '';
+    } else if (field === 'factoryId') {
+      newRows[index].productionLineId = '';
+      newRows[index].productId = '';
+    } else if (field === 'categoryId') {
+      newRows[index].productId = '';
+      newRows[index].productionLineId = '';
+    } else if (field === 'productId') {
+      newRows[index].productionLineId = '';
+    }
+    
+    setRows(newRows);
+    saveRow(newRows[index]);
   };
 
-  const saveDecision = (lineId: string) => {
-    const decision = getDecision(lineId);
+  const saveRow = (row: any) => {
+    if (!row.factoryId || !row.productId || !row.productionLineId) return;
+    
     onSave({
       teamId,
       gameId,
       round: currentRound,
-      productionLineId: lineId,
-      productId: decision.productId,
-      tdp: parseInt(decision.tdp),
-      quantity: parseInt(decision.quantity) || 0,
-      priority: parseInt(decision.priority) || 1,
+      productionLineId: row.productionLineId,
+      productId: row.productId,
+      tdp: parseInt(row.tdp),
+      quantity: parseInt(row.quantity) || 0,
+      priority: row.priority,
     });
+  };
 
-    setLocalDecisions((prev: any[]) => prev.filter((d: any) => d.lineId !== lineId));
+  const handleDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = rows.findIndex((r: any) => r.id === active.id);
+    const newIndex = rows.findIndex((r: any) => r.id === over.id);
+
+    const reordered = arrayMove(rows, oldIndex, newIndex).map((row: any, index: number) => ({
+      ...row,
+      priority: index + 1,
+    }));
+
+    setRows(reordered);
+    reordered.forEach((row: any) => saveRow(row));
+  };
+
+  const getFactoryOptions = (regionId: string) => {
+    return locations.filter((l: any) => 
+      l.regionId === regionId && l.type === 'factory'
+    );
+  };
+
+  const getProductOptions = (categoryId: string, factoryId: string) => {
+    if (!categoryId || !factoryId) return [];
+    
+    const factoryLines = productionLines.filter((pl: any) => pl.factoryId === factoryId);
+    const factoryProductIds = new Set(factoryLines.flatMap((pl: any) => pl.productIds));
+    
+    return products.filter((p: any) => 
+      p.categoryId === categoryId && factoryProductIds.has(p.id)
+    );
+  };
+
+  const getProductionLineOptions = (factoryId: string, productId: string) => {
+    if (!factoryId || !productId) return [];
+    
+    return productionLines.filter((pl: any) => 
+      pl.factoryId === factoryId && pl.productIds.includes(productId)
+    );
   };
 
   return (
-    <div className="border rounded-lg overflow-hidden">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-48">Production Line</TableHead>
-            <TableHead className="w-40">Capacity/TDP</TableHead>
-            <TableHead className="w-24">TDP</TableHead>
-            <TableHead className="w-48">Product</TableHead>
-            <TableHead className="w-32">Quantity</TableHead>
-            <TableHead className="w-32">Priority</TableHead>
-            <TableHead className="w-24">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {productionLines.map((line: any) => {
-            const decision = getDecision(line.id);
-            const lineProducts = products.filter((p: any) => line.productIds.includes(p.id));
-            
-            return (
-              <TableRow key={line.id}>
-                <TableCell className="font-medium text-sm">{line.name}</TableCell>
-                <TableCell className="text-sm">{line.capacityPerTDP} units</TableCell>
-                <TableCell className="p-1">
-                  <Select
-                    value={decision.tdp?.toString()}
-                    onValueChange={(val) => updateDecision(line.id, 'tdp', val)}
-                    disabled={isSubmitted}
-                  >
-                    <SelectTrigger className="h-8">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1">1</SelectItem>
-                      <SelectItem value="2">2</SelectItem>
-                      <SelectItem value="3">3</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </TableCell>
-                <TableCell className="p-1">
-                  <Select
-                    value={decision.productId}
-                    onValueChange={(val) => updateDecision(line.id, 'productId', val)}
-                    disabled={isSubmitted}
-                  >
-                    <SelectTrigger className="h-8">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {lineProducts.map((p: any) => (
-                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </TableCell>
-                <TableCell className="p-1">
-                  <Input
-                    type="number"
-                    min="0"
-                    className="h-8"
-                    value={decision.quantity}
-                    onChange={(e) => updateDecision(line.id, 'quantity', e.target.value)}
-                    disabled={isSubmitted}
+    <div className="space-y-4">
+      <div className="border rounded-lg overflow-x-auto">
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext items={rows.map((r: any) => r.id)} strategy={verticalListSortingStrategy}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-20">Priority</TableHead>
+                  <TableHead className="w-36">Region</TableHead>
+                  <TableHead className="w-40">Factory</TableHead>
+                  <TableHead className="w-28">TDP</TableHead>
+                  <TableHead className="w-36">Category</TableHead>
+                  <TableHead className="w-40">Product</TableHead>
+                  <TableHead className="w-40">Production Line</TableHead>
+                  <TableHead className="w-32">Quantity</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row: any, index: number) => (
+                  <SortableRow
+                    key={row.id}
+                    id={row.id}
+                    row={row}
+                    index={index}
+                    isSubmitted={isSubmitted}
+                    updateRow={updateRow}
+                    regions={regions}
+                    getFactoryOptions={getFactoryOptions}
+                    categories={categories}
+                    getProductOptions={getProductOptions}
+                    getProductionLineOptions={getProductionLineOptions}
                   />
-                </TableCell>
-                <TableCell className="p-1">
-                  <Input
-                    type="number"
-                    min="1"
-                    className="h-8"
-                    value={decision.priority}
-                    onChange={(e) => updateDecision(line.id, 'priority', e.target.value)}
-                    disabled={isSubmitted}
-                  />
-                </TableCell>
-                <TableCell className="p-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => saveDecision(line.id)}
-                    disabled={isSubmitted}
-                    data-testid={`button-save-production-${line.id}`}
-                  >
-                    <Save className="h-3 w-3" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+                ))}
+              </TableBody>
+            </Table>
+          </SortableContext>
+        </DndContext>
+      </div>
+      
+      {!isSubmitted && (
+        <Button 
+          variant="outline" 
+          onClick={addRow}
+          data-testid="button-add-production-row"
+        >
+          + Add Row
+        </Button>
+      )}
     </div>
+  );
+}
+
+function SortableRow({ id, row, index, isSubmitted, updateRow, regions, getFactoryOptions, categories, getProductOptions, getProductionLineOptions }: any) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled: isSubmitted });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <TableRow 
+      ref={setNodeRef} 
+      style={style}
+      data-testid={`row-production-${index}`}
+      className={isDragging ? 'bg-muted' : ''}
+    >
+      <TableCell className="p-1">
+        <div className="flex items-center gap-2">
+          <button
+            {...attributes}
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing p-1 hover-elevate rounded"
+            disabled={isSubmitted}
+            data-testid={`drag-handle-${index}`}
+          >
+            <GripVertical className="h-4 w-4 text-muted-foreground" />
+          </button>
+          <span className="text-sm font-medium">{row.priority}</span>
+        </div>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.regionId}
+          onValueChange={(val) => updateRow(index, 'regionId', val)}
+          disabled={isSubmitted}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-region-${index}`}>
+            <SelectValue placeholder="Select region" />
+          </SelectTrigger>
+          <SelectContent>
+            {regions.map((r: any) => (
+              <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.factoryId}
+          onValueChange={(val) => updateRow(index, 'factoryId', val)}
+          disabled={isSubmitted || !row.regionId}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-factory-${index}`}>
+            <SelectValue placeholder="Select factory" />
+          </SelectTrigger>
+          <SelectContent>
+            {getFactoryOptions(row.regionId).map((l: any) => (
+              <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.tdp?.toString()}
+          onValueChange={(val) => updateRow(index, 'tdp', val)}
+          disabled={isSubmitted}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-tdp-${index}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="1">TDP1</SelectItem>
+            <SelectItem value="2">TDP2</SelectItem>
+            <SelectItem value="3">TDP3</SelectItem>
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.categoryId}
+          onValueChange={(val) => updateRow(index, 'categoryId', val)}
+          disabled={isSubmitted}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-category-${index}`}>
+            <SelectValue placeholder="Select category" />
+          </SelectTrigger>
+          <SelectContent>
+            {categories.map((c: any) => (
+              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.productId}
+          onValueChange={(val) => updateRow(index, 'productId', val)}
+          disabled={isSubmitted || !row.categoryId || !row.factoryId}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-product-${index}`}>
+            <SelectValue placeholder="Select product" />
+          </SelectTrigger>
+          <SelectContent>
+            {getProductOptions(row.categoryId, row.factoryId).map((p: any) => (
+              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Select
+          value={row.productionLineId}
+          onValueChange={(val) => updateRow(index, 'productionLineId', val)}
+          disabled={isSubmitted || !row.factoryId || !row.productId}
+        >
+          <SelectTrigger className="h-8" data-testid={`select-line-${index}`}>
+            <SelectValue placeholder="Select line" />
+          </SelectTrigger>
+          <SelectContent>
+            {getProductionLineOptions(row.factoryId, row.productId).map((pl: any) => (
+              <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell className="p-1">
+        <Input
+          type="number"
+          min="0"
+          className="h-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          value={row.quantity}
+          onChange={(e) => updateRow(index, 'quantity', e.target.value)}
+          disabled={isSubmitted}
+          data-testid={`input-quantity-${index}`}
+        />
+      </TableCell>
+    </TableRow>
   );
 }
