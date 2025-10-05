@@ -489,26 +489,54 @@ export default function Briefing() {
         <TabsContent value="data" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Reference Data</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex justify-end mb-4">
-                <Button variant="outline" size="sm">
-                  <Download className="h-4 w-4 mr-2" />
-                  Download as CSV
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
               <CardTitle>Historical Sales Data (3 Years)</CardTitle>
               <CardDescription>
                 Below is the sales history for the past three years, broken down by Ten Day Period (TDP) and Depot.
               </CardDescription>
             </CardHeader>
             <CardContent>
+              <div className="flex justify-end mb-4">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => {
+                    if (!salesHistory || !locations || !products || !regions) return;
+                    
+                    const csvData = salesHistory.map(sale => {
+                      const depot = locations.find(l => l.id === sale.depotId);
+                      const product = products.find(p => p.id === sale.productId);
+                      return {
+                        Year: sale.year,
+                        Month: sale.month,
+                        TDP: sale.tdp,
+                        Region: depot ? getRegionName(depot.regionId) : 'N/A',
+                        Depot: getLocationName(sale.depotId),
+                        Category: getCategoryName(product?.categoryId || ''),
+                        Product: getProductName(sale.productId),
+                        'Units Sold': sale.units
+                      };
+                    });
+                    
+                    const headers = Object.keys(csvData[0] || {});
+                    const csvContent = [
+                      headers.join(','),
+                      ...csvData.map(row => headers.map(h => row[h as keyof typeof row]).join(','))
+                    ].join('\n');
+                    
+                    const blob = new Blob([csvContent], { type: 'text/csv' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'historical-sales-data.csv';
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                  }}
+                  data-testid="button-download-sales-data"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Download as CSV
+                </Button>
+              </div>
               <div className="max-h-96 overflow-y-auto">
                 <Table>
                   <TableHeader>
@@ -521,7 +549,6 @@ export default function Briefing() {
                       <TableHead>Category</TableHead>
                       <TableHead>Product</TableHead>
                       <TableHead className="text-right">Units Sold</TableHead>
-                      <TableHead className="text-right">Revenue</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -538,7 +565,6 @@ export default function Briefing() {
                           <TableCell>{getCategoryName(products?.find(p => p.id === sale.productId)?.categoryId || '')}</TableCell>
                           <TableCell>{getProductName(sale.productId)}</TableCell>
                           <TableCell className="text-right">{sale.units}</TableCell>
-                          <TableCell className="text-right">${sale.revenue.toFixed(2)}</TableCell>
                         </TableRow>
                       );
                     })}
