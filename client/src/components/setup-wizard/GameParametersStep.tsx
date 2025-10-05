@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pencil, Save, X } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -207,6 +208,112 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
               </Button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Reference Data Section */}
+      <div className="border rounded-lg p-6">
+        <h3 className="text-lg font-semibold mb-6">Reference Data</h3>
+        
+        <div className="space-y-6">
+          {/* Transportation Cost */}
+          <div>
+            <h4 className="font-semibold mb-3">Transportation Cost (Per Truck)</h4>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Region</TableHead>
+                  <TableHead className="text-right">30P Cost</TableHead>
+                  <TableHead className="text-right">60P Cost</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell>Developed</TableCell>
+                  <TableCell className="text-right">$1,000</TableCell>
+                  <TableCell className="text-right">$1,900</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Emerging</TableCell>
+                  <TableCell className="text-right">$800</TableCell>
+                  <TableCell className="text-right">$1,520</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Storage Cost */}
+          <div>
+            <h4 className="font-semibold mb-3">Storage Cost/Pallet/TDP (Per Unit)</h4>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Location</TableHead>
+                  <TableHead className="text-right">Storage Cost</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell>Factory</TableCell>
+                  <TableCell className="text-right">$4</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Hub</TableCell>
+                  <TableCell className="text-right">$1</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Depot</TableCell>
+                  <TableCell className="text-right">$2</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Units per Pallet */}
+          <div>
+            <h4 className="font-semibold mb-3">Number of Units in a Pallet</h4>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Product</TableHead>
+                  <TableHead className="text-right">Units in Pallet</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell>Nutrition</TableCell>
+                  <TableCell>Nutron</TableCell>
+                  <TableCell className="text-right">120</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Nutrition</TableCell>
+                  <TableCell>SuperFuel</TableCell>
+                  <TableCell className="text-right">120</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Nutrition</TableCell>
+                  <TableCell>VitaMax</TableCell>
+                  <TableCell className="text-right">80</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Personal Care</TableCell>
+                  <TableCell>Avion</TableCell>
+                  <TableCell className="text-right">60</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Personal Care</TableCell>
+                  <TableCell>Harmonia</TableCell>
+                  <TableCell className="text-right">80</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Personal Care</TableCell>
+                  <TableCell>Renara</TableCell>
+                  <TableCell className="text-right">60</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
         </div>
       </div>
     </div>

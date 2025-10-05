@@ -615,10 +615,10 @@ export default function Briefing() {
                       <TableRow key={region.id}>
                         <TableCell>{region.name}</TableCell>
                         <TableCell className="text-right">
-                          {region.marketType === 'developed' ? '1000' : '800'}
+                          {region.marketType === 'developed' ? '$1,000' : '$800'}
                         </TableCell>
                         <TableCell className="text-right">
-                          {region.marketType === 'developed' ? '1900' : '1520'}
+                          {region.marketType === 'developed' ? '$1,900' : '$1,520'}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -638,15 +638,15 @@ export default function Briefing() {
                   <TableBody>
                     <TableRow>
                       <TableCell>Factory</TableCell>
-                      <TableCell className="text-right">4</TableCell>
+                      <TableCell className="text-right">$4</TableCell>
                     </TableRow>
                     <TableRow>
                       <TableCell>Hub</TableCell>
-                      <TableCell className="text-right">1</TableCell>
+                      <TableCell className="text-right">$1</TableCell>
                     </TableRow>
                     <TableRow>
                       <TableCell>Depot</TableCell>
-                      <TableCell className="text-right">2</TableCell>
+                      <TableCell className="text-right">$2</TableCell>
                     </TableRow>
                   </TableBody>
                 </Table>
