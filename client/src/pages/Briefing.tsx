@@ -8,6 +8,7 @@ import { Download } from "lucide-react";
 import type { Game, Region, Location, Product, Category, ProductionLine, Route, SalesHistory } from "@shared/schema";
 import { generateNamesForGame } from "@shared/nameGenerator";
 import { useMemo } from "react";
+import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
 
 export default function Briefing() {
 
@@ -360,45 +361,20 @@ export default function Briefing() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-8">
-                {regions?.map(region => {
-                  const regionFactories = factories.filter(f => f.regionId === region.id);
-                  const regionHubs = hubs.filter(h => h.regionId === region.id);
-                  const regionDepots = depots.filter(d => d.regionId === region.id);
-
-                  return (
-                    <div key={region.id}>
-                      <h3 className="text-xl font-semibold mb-4">{region.name}</h3>
-                      <div className="grid grid-cols-3 gap-4">
-                        <div>
-                          <h4 className="font-medium mb-2">Factories</h4>
-                          {regionFactories.map(factory => (
-                            <div key={factory.id} className="bg-amber-100 dark:bg-amber-900 p-2 rounded mb-2 text-sm">
-                              {factory.name}
-                            </div>
-                          ))}
-                        </div>
-                        <div>
-                          <h4 className="font-medium mb-2">Hubs</h4>
-                          {regionHubs.map(hub => (
-                            <div key={hub.id} className="bg-orange-100 dark:bg-orange-900 p-2 rounded mb-2 text-sm">
-                              {hub.name}
-                            </div>
-                          ))}
-                        </div>
-                        <div>
-                          <h4 className="font-medium mb-2">Depots</h4>
-                          {regionDepots.map(depot => (
-                            <div key={depot.id} className="bg-slate-100 dark:bg-slate-800 p-2 rounded mb-2 text-sm">
-                              {depot.name}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              {locations && routes && categories && regions && productionLines && products ? (
+                <MatrixNetworkDiagram
+                  locations={locations}
+                  routes={routes}
+                  categories={categories}
+                  regions={regions}
+                  productionLines={productionLines}
+                  products={products}
+                />
+              ) : (
+                <div className="text-center text-muted-foreground py-8">
+                  Loading network diagram...
+                </div>
+              )}
             </CardContent>
           </Card>
 
