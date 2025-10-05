@@ -1174,25 +1174,61 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       return sum + r.totalTruckingCost;
     }, 0);
     
-    // Calculate inventory holding cost using captured start/end snapshots
-    // For each TDP: Average = (Starting Inventory + Ending Inventory) / 2
-    // Monthly Average = (TDP1 Avg + TDP2 Avg + TDP3 Avg) / 3
+    // Calculate inventory holding cost using location-based storage costs
+    // Method: For each TDP, get actual inventory at each location, apply location-specific cost
+    // Then sum across all TDPs for total monthly cost
     
-    const INVENTORY_HOLDING_COST_PER_UNIT = 2; // $2 per unit per period
     const teamSnapshots = inventorySnapshots.get(team.id)!;
-    const tdpAverages: number[] = [];
+    let totalInventoryCost = 0;
     
+    // Calculate cost for each TDP using actual inventory at each location
+    const tdpCosts: number[] = [];
     for (let tdp = 1; tdp <= 3; tdp++) {
       const snapshot = teamSnapshots.get(tdp)!;
+      
+      // Get actual inventory distribution at this TDP
+      const factoryInv = await storage.getFactoryInventoryByTeamAndRound(team.id, currentRound, tdp);
+      const locationInv = await storage.getLocationInventoryByTeamAndRound(team.id, currentRound, tdp);
+      
+      // Calculate average inventory for this TDP using snapshot
       const tdpAverage = (snapshot.starting + snapshot.ending) / 2;
-      tdpAverages.push(tdpAverage);
+      
+      // Calculate weighted average storage cost based on inventory distribution
+      let totalUnits = 0;
+      let weightedCostSum = 0;
+      
+      // Factory inventory
+      for (const inv of factoryInv) {
+        const factory = locations.find(l => l.id === inv.factoryId);
+        if (factory && inv.quantity > 0) {
+          totalUnits += inv.quantity;
+          weightedCostSum += inv.quantity * factory.storageCostPerPalletPerTDP;
+        }
+      }
+      
+      // Location inventory (hubs, depots)
+      for (const inv of locationInv) {
+        const location = locations.find(l => l.id === inv.locationId);
+        if (location && inv.quantity > 0) {
+          totalUnits += inv.quantity;
+          weightedCostSum += inv.quantity * location.storageCostPerPalletPerTDP;
+        }
+      }
+      
+      // Calculate TDP cost: apply weighted average cost to TDP average inventory
+      let tdpCost = 0;
+      if (totalUnits > 0) {
+        const weightedAvgCost = weightedCostSum / totalUnits;
+        tdpCost = tdpAverage * weightedAvgCost;
+      }
+      
+      tdpCosts.push(tdpCost);
+      totalInventoryCost += tdpCost;
     }
     
-    // Calculate monthly average and holding cost
-    const monthlyAverageInventory = (tdpAverages[0] + tdpAverages[1] + tdpAverages[2]) / 3;
-    const inventoryCost = monthlyAverageInventory * INVENTORY_HOLDING_COST_PER_UNIT;
+    const inventoryCost = totalInventoryCost;
     
-    console.log(`[Round ${currentRound}] Team ${team.teamName} inventory holding cost: TDP Avgs=[${tdpAverages[0].toFixed(1)}, ${tdpAverages[1].toFixed(1)}, ${tdpAverages[2].toFixed(1)}], Monthly Avg=${monthlyAverageInventory.toFixed(1)}, Cost=$${inventoryCost.toFixed(2)}`);
+    console.log(`[Round ${currentRound}] Team ${team.teamName} inventory holding cost: TDP Costs=[$${tdpCosts[0].toFixed(2)}, $${tdpCosts[1].toFixed(2)}, $${tdpCosts[2].toFixed(2)}], Total=$${inventoryCost.toFixed(2)}`);
     
     // Calculate Days on Hand (DOH) = Average Inventory Value / (COGS / 30 days)
     // First, calculate average inventory VALUE (not just units)

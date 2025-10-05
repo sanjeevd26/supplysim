@@ -585,21 +585,21 @@ export default function Briefing() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Region</TableHead>
+                      <TableHead>From</TableHead>
+                      <TableHead>To</TableHead>
+                      <TableHead>Category</TableHead>
                       <TableHead className="text-right">30P Cost</TableHead>
                       <TableHead className="text-right">60P Cost</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {regions?.map(region => (
-                      <TableRow key={region.id}>
-                        <TableCell>{region.name}</TableCell>
-                        <TableCell className="text-right">
-                          ${region.marketType === 'developed' ? '1000' : '800'}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          ${region.marketType === 'developed' ? '1900' : '1520'}
-                        </TableCell>
+                    {routes?.map(route => (
+                      <TableRow key={route.id}>
+                        <TableCell>{getLocationName(route.fromLocationId)}</TableCell>
+                        <TableCell>{getLocationName(route.toLocationId)}</TableCell>
+                        <TableCell>{getCategoryName(route.categoryId)}</TableCell>
+                        <TableCell className="text-right">${route.truck30Cost}</TableCell>
+                        <TableCell className="text-right">${route.truck60Cost}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -612,22 +612,20 @@ export default function Briefing() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Location</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Region</TableHead>
                       <TableHead className="text-right">Storage Cost</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    <TableRow>
-                      <TableCell>Factory</TableCell>
-                      <TableCell className="text-right">$4</TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell>Hub</TableCell>
-                      <TableCell className="text-right">$1</TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell>Depot</TableCell>
-                      <TableCell className="text-right">$2</TableCell>
-                    </TableRow>
+                    {locations?.map(location => (
+                      <TableRow key={location.id}>
+                        <TableCell>{location.name}</TableCell>
+                        <TableCell className="capitalize">{location.type}</TableCell>
+                        <TableCell>{getRegionName(location.regionId)}</TableCell>
+                        <TableCell className="text-right">${location.storageCostPerPalletPerTDP.toFixed(1)}</TableCell>
+                      </TableRow>
+                    ))}
                   </TableBody>
                 </Table>
               </div>
