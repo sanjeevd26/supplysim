@@ -51,6 +51,11 @@ export default function DecisionCenter() {
     enabled: !!gameId && !!myTeam,
   });
 
+  const { data: categories = [] } = useQuery<any[]>({
+    queryKey: ["/api/games", gameId, "categories"],
+    enabled: !!gameId && !!myTeam,
+  });
+
   const { data: locations = [] } = useQuery<any[]>({
     queryKey: ["/api/games", gameId, "locations"],
     enabled: !!gameId && !!myTeam,
@@ -311,10 +316,11 @@ export default function DecisionCenter() {
       const region = regions.find((r: any) => r.id === regionId);
       const regionName = region?.name || regionId;
       products.forEach((product: any) => {
+        const category = categories.find((c: any) => c.id === product.categoryId);
         combinations.push({ 
           region: regionName, 
           product: product.name,
-          category: product.categoryName || ''
+          category: category?.name || ''
         });
       });
     });
