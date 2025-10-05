@@ -601,7 +601,7 @@ function buildInitialInventoryContext(
 function calculateFallbackInitialInventory(
   locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
-  salesHistory: SalesHistory[],
+  salesHistory: InsertSalesHistory[] | SalesHistory[],
   scarcityLevel: 'high' | 'medium' | 'low'
 ): Map<string, Map<string, number>> {
   const scarcityMultipliers = { high: 0.6, medium: 0.8, low: 1.0 };
