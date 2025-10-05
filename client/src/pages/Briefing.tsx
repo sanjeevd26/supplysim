@@ -611,16 +611,17 @@ export default function Briefing() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    <TableRow>
-                      <TableCell>Developed</TableCell>
-                      <TableCell className="text-right">1000</TableCell>
-                      <TableCell className="text-right">1900</TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell>Emerging</TableCell>
-                      <TableCell className="text-right">800</TableCell>
-                      <TableCell className="text-right">1520</TableCell>
-                    </TableRow>
+                    {regions?.map(region => (
+                      <TableRow key={region.id}>
+                        <TableCell>{region.name}</TableCell>
+                        <TableCell className="text-right">
+                          {region.marketType === 'developed' ? '1000' : '800'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {region.marketType === 'developed' ? '1900' : '1520'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
                   </TableBody>
                 </Table>
               </div>
