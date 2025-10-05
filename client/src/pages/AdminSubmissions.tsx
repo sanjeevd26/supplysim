@@ -60,23 +60,23 @@ export default function AdminSubmissions() {
     enabled: !!gameId,
   });
 
-  const publishResultsMutation = useMutation({
+  const processResultsMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", `/api/games/${gameId}/publish-results`);
+      const res = await apiRequest("POST", `/api/games/${gameId}/process-round`);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId] });
       toast({
-        title: "Results Published",
-        description: "Round results have been processed and published to all teams.",
+        title: "Results Processed",
+        description: "Round results have been calculated. Review them before publishing to players.",
       });
-      navigate(`/game/${gameId}`);
+      navigate(`/game/${gameId}/results-review`);
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to publish results",
+        description: error.message || "Failed to process results",
         variant: "destructive",
       });
     },
@@ -302,12 +302,12 @@ export default function AdminSubmissions() {
               </Button>
               <Button
                 size="lg"
-                onClick={() => publishResultsMutation.mutate()}
-                disabled={publishResultsMutation.isPending}
-                data-testid="button-publish-results"
+                onClick={() => processResultsMutation.mutate()}
+                disabled={processResultsMutation.isPending}
+                data-testid="button-process-results"
               >
                 <Play className="h-4 w-4 mr-2" />
-                {publishResultsMutation.isPending ? "Processing..." : "Process & Publish Results"}
+                {processResultsMutation.isPending ? "Processing..." : "Process Results"}
               </Button>
             </div>
           </CardContent>

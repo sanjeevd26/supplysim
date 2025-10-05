@@ -20,6 +20,7 @@ import NotFound from "@/pages/not-found";
 import Users from "@/pages/Users";
 import ChangePassword from "@/pages/ChangePassword";
 import AdminSubmissions from "@/pages/AdminSubmissions";
+import AdminResultsReview from "@/pages/AdminResultsReview";
 
 function Router() {
   return (
@@ -30,6 +31,7 @@ function Router() {
       <ProtectedRoute path="/game/:gameId" component={Game} />
       <ProtectedRoute path="/game/:gameId/decisions" component={DecisionCenter} />
       <ProtectedRoute path="/game/:gameId/submissions" component={AdminSubmissions} requireAdmin={true} />
+      <ProtectedRoute path="/game/:gameId/results-review" component={AdminResultsReview} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/network" component={Network} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/observe" component={ObserverGameView} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
