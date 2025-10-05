@@ -934,13 +934,14 @@ export class DbStorage implements IStorage {
     // Create routes based on the network diagram structure
     // Use category metadata to correctly identify factories
     
-    // NOVARIA (Region 0): All factories → single hub → all depots
+    // NOVARIA (Region 0 - Developed Market): All factories → single hub → all depots
     const novariaHub = hubs.find(h => h.regionId === region0.id);
     const novariaFactories = factories.filter(f => f.regionId === region0.id);
     const novariaDepots = depots.filter(d => d.regionId === region0.id);
     
     if (novariaHub) {
       // All Novaria factories → Novaria hub (category-specific routes)
+      // Developed market costs: 30P = 1000, 60P = 1900
       novariaFactories.forEach(factory => {
         const categoryId = factory.productsCategory === 'Personal Care' ? personalCare.id : nutrition.id;
         routesToCreate.push({
@@ -949,14 +950,15 @@ export class DbStorage implements IStorage {
           toLocationId: novariaHub.id,
           categoryId,
           leadTimeTDPs: 1,
-          truck30Cost: 800,
-          truck60Cost: 1400,
+          truck30Cost: 1000,
+          truck60Cost: 1900,
           truck30Efficiency: 0.95,
           truck60Efficiency: 0.90
         });
       });
       
       // Novaria hub → all Novaria depots (create routes for both categories)
+      // Developed market costs: 30P = 1000, 60P = 1900
       novariaDepots.forEach(depot => {
         // Personal Care route
         routesToCreate.push({
@@ -965,8 +967,8 @@ export class DbStorage implements IStorage {
           toLocationId: depot.id,
           categoryId: personalCare.id,
           leadTimeTDPs: 1,
-          truck30Cost: 600,
-          truck60Cost: 1100,
+          truck30Cost: 1000,
+          truck60Cost: 1900,
           truck30Efficiency: 0.95,
           truck60Efficiency: 0.90
         });
@@ -977,15 +979,15 @@ export class DbStorage implements IStorage {
           toLocationId: depot.id,
           categoryId: nutrition.id,
           leadTimeTDPs: 1,
-          truck30Cost: 600,
-          truck60Cost: 1100,
+          truck30Cost: 1000,
+          truck60Cost: 1900,
           truck30Efficiency: 0.95,
           truck60Efficiency: 0.90
         });
       });
     }
     
-    // LALALAND (Region 1): Different network structure
+    // LALALAND (Region 1 - Emerging Market): Different network structure
     // Use networkIndex to deterministically identify all locations
     const pcFactory1 = factories.find(f => f.regionId === region1.id && f.productsCategory === 'Personal Care' && f.networkIndex === 0);
     const pcFactory2 = factories.find(f => f.regionId === region1.id && f.productsCategory === 'Personal Care' && f.networkIndex === 1);
@@ -997,6 +999,7 @@ export class DbStorage implements IStorage {
     const depot3 = depots.find(d => d.regionId === region1.id && d.networkIndex === 2); // Third depot
     
     if (pcFactory1 && pcFactory2 && lalalandNutritionFactory && hub1 && hub2 && depot1 && depot2 && depot3) {
+      // Emerging market costs: 30P = 800, 60P = 1520
       
       // Personal Care Factory 1 → Hub 1
       routesToCreate.push({
@@ -1006,7 +1009,7 @@ export class DbStorage implements IStorage {
         categoryId: personalCare.id,
         leadTimeTDPs: 1,
         truck30Cost: 800,
-        truck60Cost: 1400,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1019,7 +1022,7 @@ export class DbStorage implements IStorage {
         categoryId: personalCare.id,
         leadTimeTDPs: 1,
         truck30Cost: 800,
-        truck60Cost: 1400,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1032,7 +1035,7 @@ export class DbStorage implements IStorage {
         categoryId: nutrition.id,
         leadTimeTDPs: 1,
         truck30Cost: 800,
-        truck60Cost: 1400,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1045,7 +1048,7 @@ export class DbStorage implements IStorage {
         categoryId: nutrition.id,
         leadTimeTDPs: 1,
         truck30Cost: 800,
-        truck60Cost: 1400,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1057,8 +1060,8 @@ export class DbStorage implements IStorage {
         toLocationId: depot1.id,
         categoryId: personalCare.id,
         leadTimeTDPs: 1,
-        truck30Cost: 600,
-        truck60Cost: 1100,
+        truck30Cost: 800,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1068,8 +1071,8 @@ export class DbStorage implements IStorage {
         toLocationId: depot1.id,
         categoryId: nutrition.id,
         leadTimeTDPs: 1,
-        truck30Cost: 600,
-        truck60Cost: 1100,
+        truck30Cost: 800,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1081,8 +1084,8 @@ export class DbStorage implements IStorage {
         toLocationId: depot2.id,
         categoryId: personalCare.id,
         leadTimeTDPs: 1,
-        truck30Cost: 600,
-        truck60Cost: 1100,
+        truck30Cost: 800,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1092,8 +1095,8 @@ export class DbStorage implements IStorage {
         toLocationId: depot2.id,
         categoryId: nutrition.id,
         leadTimeTDPs: 1,
-        truck30Cost: 600,
-        truck60Cost: 1100,
+        truck30Cost: 800,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1105,8 +1108,8 @@ export class DbStorage implements IStorage {
         toLocationId: depot3.id,
         categoryId: personalCare.id,
         leadTimeTDPs: 1,
-        truck30Cost: 600,
-        truck60Cost: 1100,
+        truck30Cost: 800,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });
@@ -1116,8 +1119,8 @@ export class DbStorage implements IStorage {
         toLocationId: depot3.id,
         categoryId: nutrition.id,
         leadTimeTDPs: 1,
-        truck30Cost: 600,
-        truck60Cost: 1100,
+        truck30Cost: 800,
+        truck60Cost: 1520,
         truck30Efficiency: 0.95,
         truck60Efficiency: 0.90
       });

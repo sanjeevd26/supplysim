@@ -54,6 +54,7 @@ Preferred communication style: Simple, everyday language.
 **Schema Design**: Core tables for users, games, teams, participants, decisions, supply chain configuration, and sales history.
 **Key Design Patterns**: UUID primary keys, upsert operations, timestamp tracking, Zod validation, enum-based status.
 **Supply Chain Seeding**: Automatic generation of a comprehensive supply chain network and historical sales data upon game creation.
+**Market Type-Based Costs**: Transportation costs are dynamically set based on region market type. Developed markets (European-style region names) use 30P=$1000/60P=$1900. Emerging markets (Indian-style region names) use 30P=$800/60P=$1520. These costs are displayed in the Data tab of the Briefing page.
 **Interactive Network Diagram**: Enhanced visualization component with hover tooltips showing route details (lead time, costs, efficiency), click-to-sticky popovers for detailed route information, and location selection to highlight connected routes. Supports both mouse and keyboard interactions.
 **Drag-and-Drop Network Editor**: React Flow-based interactive diagram editor allowing admins to create and delete routes via drag-and-drop during game setup. Node positions are persisted in location_diagram_state table with debounced auto-save. Route operations are validated (factory→hub/depot, hub→depot) and immediately synced with backend via TanStack Query mutations.
 
