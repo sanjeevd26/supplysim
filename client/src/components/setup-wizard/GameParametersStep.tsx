@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,17 @@ interface GameParametersStepProps {
   game: Game;
 }
 
+interface StartingInventoryItem {
+  locationId: string;
+  locationName: string;
+  locationType: string;
+  regionId: string;
+  regionName: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+}
+
 export default function GameParametersStep({ game }: GameParametersStepProps) {
   const { toast } = useToast();
   const [isEditing, setIsEditing] = useState(false);
@@ -20,6 +31,12 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
     name: game.name,
     totalRounds: game.totalRounds,
     roundDurationMinutes: game.roundDurationMinutes,
+  });
+
+  // Fetch starting inventory
+  const { data: startingInventory = [] } = useQuery<StartingInventoryItem[]>({
+    queryKey: ['/api/games', game.id, 'starting-inventory'],
+    queryFn: () => fetch(`/api/games/${game.id}/starting-inventory`).then(r => r.json()),
   });
 
   const updateMutation = useMutation({
@@ -313,6 +330,47 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
                 </TableRow>
               </TableBody>
             </Table>
+          </div>
+
+          {/* Starting Inventory */}
+          <div>
+            <h4 className="font-semibold mb-3">Starting Inventory (Based on Last Month's Sales)</h4>
+            <div className="text-sm text-muted-foreground mb-3">
+              <p>• Depot: 45-50% of last month's sales (split randomly among depots)</p>
+              <p>• Hub: 35-40% of last month's sales (split randomly among hubs)</p>
+              <p>• Factory: 25-30% of last month's sales (only factories that produce the product)</p>
+            </div>
+            <div className="max-h-96 overflow-y-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Location</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Region</TableHead>
+                    <TableHead>Product</TableHead>
+                    <TableHead className="text-right">Quantity</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {startingInventory.map((item, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell>{item.locationName}</TableCell>
+                      <TableCell className="capitalize">{item.locationType}</TableCell>
+                      <TableCell>{item.regionName}</TableCell>
+                      <TableCell>{item.productName}</TableCell>
+                      <TableCell className="text-right">{item.quantity.toLocaleString()}</TableCell>
+                    </TableRow>
+                  ))}
+                  {startingInventory.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground">
+                        No starting inventory data available
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </div>
         </div>
       </div>
