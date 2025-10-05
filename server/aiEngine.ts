@@ -364,8 +364,16 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
     ...distributionDecisions.map(d => storage.upsertDistribution(d)),
   ]);
 
+  // Automatically create submission record for AI team
+  await storage.upsertRoundSubmission({
+    gameId,
+    teamId,
+    round,
+    submitted: true,
+  });
+
   if (isDev) {
-    console.log(`[AI Engine] Decisions saved successfully`);
+    console.log(`[AI Engine] Decisions saved and submitted successfully`);
   }
 }
 
@@ -433,8 +441,16 @@ export async function generateAIDecisionsWithGemini(
       })),
     ]);
 
+    // Automatically create submission record for AI team
+    await storage.upsertRoundSubmission({
+      gameId,
+      teamId,
+      round,
+      submitted: true,
+    });
+
     if (isDev) {
-      console.log(`[AI Engine + Gemini] Enhanced decisions saved successfully`);
+      console.log(`[AI Engine + Gemini] Enhanced decisions saved and submitted successfully`);
     }
   } catch (error) {
     // Fallback to algorithmic decisions if Gemini fails
@@ -447,5 +463,13 @@ export async function generateAIDecisionsWithGemini(
       ...pricing.map(p => storage.upsertPricing(p)),
       ...distributionDecisions.map(d => storage.upsertDistribution(d)),
     ]);
+
+    // Automatically create submission record for AI team
+    await storage.upsertRoundSubmission({
+      gameId,
+      teamId,
+      round,
+      submitted: true,
+    });
   }
 }
