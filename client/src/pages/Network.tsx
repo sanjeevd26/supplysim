@@ -81,19 +81,19 @@ export default function Network() {
         </div>
       </div>
 
-      <Tabs defaultValue="diagram" className="w-full">
+      <Tabs defaultValue="combined" className="w-full">
         <TabsList>
+          <TabsTrigger value="combined" data-testid="tab-combined">
+            <NetworkIcon className="h-4 w-4 mr-2" />
+            Network & Routes
+          </TabsTrigger>
           <TabsTrigger value="diagram" data-testid="tab-diagram">
             <NetworkIcon className="h-4 w-4 mr-2" />
-            Network Diagram
-          </TabsTrigger>
-          <TabsTrigger value="combined" data-testid="tab-combined">
-            <TableIcon className="h-4 w-4 mr-2" />
-            Diagram + Table
+            Diagram Only
           </TabsTrigger>
           <TabsTrigger value="table" data-testid="tab-table">
             <TableIcon className="h-4 w-4 mr-2" />
-            Routes Table Only
+            Table Only
           </TabsTrigger>
         </TabsList>
 
@@ -110,34 +110,43 @@ export default function Network() {
           />
         </TabsContent>
 
-        <TabsContent value="combined" className="mt-4 space-y-4">
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <div className="min-h-[600px]">
-              <ReactFlowNetworkDiagram
-                gameId={gameId}
-                locations={locations}
-                routes={routes}
-                products={products}
-                productionLines={productionLines}
-                categories={categories}
-                regions={regions}
-                editable={true}
-              />
-            </div>
-            <div className="min-h-[600px]">
-              <Card className="h-full">
-                <CardHeader>
-                  <CardTitle>Routes Table</CardTitle>
-                </CardHeader>
-                <CardContent className="overflow-auto max-h-[520px]">
-                  <RoutesTable
+        <TabsContent value="combined" className="mt-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card className="overflow-hidden">
+              <CardHeader className="pb-3">
+                <CardTitle>Network Diagram</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="h-[calc(100vh-280px)] min-h-[500px]">
+                  <ReactFlowNetworkDiagram
                     gameId={gameId}
-                    routes={routes}
                     locations={locations}
+                    routes={routes}
+                    products={products}
+                    productionLines={productionLines}
+                    categories={categories}
+                    regions={regions}
+                    editable={true}
                   />
-                </CardContent>
-              </Card>
-            </div>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="overflow-hidden">
+              <CardHeader className="pb-3">
+                <CardTitle>Routes Management</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="h-[calc(100vh-280px)] min-h-[500px] overflow-auto">
+                  <div className="p-4">
+                    <RoutesTable
+                      gameId={gameId}
+                      routes={routes}
+                      locations={locations}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </TabsContent>
 

@@ -47,29 +47,29 @@ function LocationNode({ data }: { data: any }) {
     : 'bg-gray-600';
 
   return (
-    <div className={`${bgColor} text-white px-4 py-3 rounded-lg shadow-lg border-2 border-white/20 min-w-[140px] relative`}>
+    <div className={`${bgColor} text-white px-3 py-2 rounded-md border border-white/20 min-w-[120px] relative shadow-sm`}>
       {/* Target handle (left side) - for incoming connections */}
       {data.type !== 'factory' && (
         <Handle
           type="target"
           position={Position.Left}
           id="input"
-          style={{ background: '#fff', width: '10px', height: '10px' }}
+          style={{ background: '#fff', width: '8px', height: '8px', border: '2px solid #334155' }}
         />
       )}
       
-      <div className="flex items-center gap-2 mb-1">
-        <Icon className="h-4 w-4" />
-        <div className="font-semibold text-sm">{data.label}</div>
+      <div className="flex items-center gap-1.5 mb-0.5">
+        <Icon className="h-3.5 w-3.5" />
+        <div className="font-medium text-xs">{data.label}</div>
       </div>
       {data.products && data.products.length > 0 && (
-        <div className="text-xs opacity-90 mt-1">
+        <div className="text-[10px] opacity-80 mt-0.5 line-clamp-1">
           {data.products.join(', ')}
         </div>
       )}
-      <Badge variant="outline" className="mt-1 text-[10px] bg-white/10 border-white/30">
+      <div className="text-[9px] opacity-70 mt-0.5">
         {data.region}
-      </Badge>
+      </div>
       
       {/* Source handle (right side) - for outgoing connections */}
       {data.type !== 'customer' && (
@@ -77,7 +77,7 @@ function LocationNode({ data }: { data: any }) {
           type="source"
           position={Position.Right}
           id="output"
-          style={{ background: '#fff', width: '10px', height: '10px' }}
+          style={{ background: '#fff', width: '8px', height: '8px', border: '2px solid #334155' }}
         />
       )}
     </div>
@@ -153,13 +153,14 @@ export default function ReactFlowNetworkDiagram({
       sourceHandle: 'output',
       targetHandle: 'input',
       type: 'smoothstep',
-      animated: true,
+      animated: editMode,
       label: `${route.leadTimeTDPs} TDP`,
-      style: { stroke: '#3b82f6', strokeWidth: 2 },
-      labelStyle: { fill: '#3b82f6', fontWeight: 600 },
+      style: { stroke: editMode ? '#3b82f6' : '#64748b', strokeWidth: 2 },
+      labelStyle: { fill: editMode ? '#3b82f6' : '#64748b', fontSize: 10, fontWeight: 500 },
+      labelBgStyle: { fill: 'white', fillOpacity: 0.8 },
       data: { routeData: route },
     }));
-  }, [routes]);
+  }, [routes, editMode]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
@@ -290,65 +291,67 @@ export default function ReactFlowNetworkDiagram({
   }, [editMode, deleteRouteMutation]);
 
   return (
-    <Card className="w-full h-[600px] p-4">
-      <div className="h-full">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={editMode ? onNodesChange : undefined}
-          onEdgesChange={editMode ? onEdgesChange : undefined}
-          onConnect={onConnect}
-          onEdgeClick={onEdgeClick}
-          nodeTypes={nodeTypes}
-          fitView
-          nodesDraggable={editMode}
-          nodesConnectable={editMode}
-          elementsSelectable={editMode}
-        >
-          <Background />
-          <Controls />
-          <MiniMap nodeColor={(node) => {
+    <div className="w-full h-full">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={editMode ? onNodesChange : undefined}
+        onEdgesChange={editMode ? onEdgesChange : undefined}
+        onConnect={onConnect}
+        onEdgeClick={onEdgeClick}
+        nodeTypes={nodeTypes}
+        fitView
+        nodesDraggable={editMode}
+        nodesConnectable={editMode}
+        elementsSelectable={editMode}
+        className="bg-muted/30"
+      >
+        <Background color="#94a3b8" gap={16} />
+        <Controls showInteractive={false} />
+        <MiniMap 
+          nodeColor={(node) => {
             const type = node.data.type;
             return type === 'factory' ? '#b45309' : type === 'hub' ? '#c2410c' : '#4b5563';
-          }} />
-          
-          <Panel position="top-right" className="bg-background border rounded-lg p-3 space-y-2">
-            {editable && (
-              <Button
-                size="sm"
-                variant={editMode ? 'default' : 'outline'}
-                onClick={() => setEditMode(!editMode)}
-                data-testid="button-toggle-edit-mode"
-              >
-                {editMode ? <Eye className="h-4 w-4 mr-1" /> : <Edit className="h-4 w-4 mr-1" />}
-                {editMode ? 'View Mode' : 'Edit Mode'}
-              </Button>
-            )}
-            {editMode && (
-              <Button
-                size="sm"
-                onClick={handleSavePositions}
-                disabled={saveDiagramStateMutation.isPending}
-                data-testid="button-save-layout"
-              >
-                <Save className="h-4 w-4 mr-1" />
-                Save Layout
-              </Button>
-            )}
-            <div className="text-xs text-muted-foreground pt-2 border-t">
-              <div className="flex items-center gap-1 mb-1">
-                <Factory className="h-3 w-3" /> Factory
-              </div>
-              <div className="flex items-center gap-1 mb-1">
-                <Warehouse className="h-3 w-3" /> Hub
-              </div>
-              <div className="flex items-center gap-1">
-                <Store className="h-3 w-3" /> Depot
-              </div>
+          }}
+          maskColor="rgb(240, 240, 240, 0.6)"
+        />
+        
+        <Panel position="top-right" className="bg-card border rounded-md p-2 shadow-sm space-y-2">
+          {editable && (
+            <Button
+              size="sm"
+              variant={editMode ? 'default' : 'outline'}
+              onClick={() => setEditMode(!editMode)}
+              data-testid="button-toggle-edit-mode"
+            >
+              {editMode ? <Eye className="h-3.5 w-3.5 mr-1.5" /> : <Edit className="h-3.5 w-3.5 mr-1.5" />}
+              {editMode ? 'View' : 'Edit'}
+            </Button>
+          )}
+          {editMode && (
+            <Button
+              size="sm"
+              onClick={handleSavePositions}
+              disabled={saveDiagramStateMutation.isPending}
+              data-testid="button-save-layout"
+            >
+              <Save className="h-3.5 w-3.5 mr-1.5" />
+              Save
+            </Button>
+          )}
+          <div className="text-[10px] text-muted-foreground pt-2 border-t space-y-0.5">
+            <div className="flex items-center gap-1">
+              <Factory className="h-3 w-3" /> Factory
             </div>
-          </Panel>
-        </ReactFlow>
-      </div>
-    </Card>
+            <div className="flex items-center gap-1">
+              <Warehouse className="h-3 w-3" /> Hub
+            </div>
+            <div className="flex items-center gap-1">
+              <Store className="h-3 w-3" /> Depot
+            </div>
+          </div>
+        </Panel>
+      </ReactFlow>
+    </div>
   );
 }
