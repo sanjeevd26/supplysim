@@ -685,6 +685,8 @@ export default function DecisionCenter() {
 // Distribution Table Component
 function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions }: any) {
   const [localDecisions, setLocalDecisions] = useState<any[]>([]);
+  const [orderedRoutes, setOrderedRoutes] = useState<any[]>(routes);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
   const getDecision = (routeId: string) => {
     const local = localDecisions.find((d: any) => d.routeId === routeId);
@@ -696,7 +698,6 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     );
     
     return existing || { 
-      priority: 1,
       tdp: 1, 
       productId: products[0]?.id || '', 
       truckType: '30P',
@@ -705,7 +706,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
   };
 
   const updateDecision = (routeId: string, field: string, value: any) => {
-    const route = routes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
+    const route = orderedRoutes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
     if (!route) return;
 
     const decision = getDecision(routeId);
@@ -717,8 +718,8 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     });
   };
 
-  const saveDecision = (routeId: string) => {
-    const route = routes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
+  const saveDecision = (routeId: string, priority: number) => {
+    const route = orderedRoutes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
     if (!route) return;
 
     const decision = getDecision(routeId);
@@ -731,6 +732,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       teamId,
       gameId,
       round: currentRound,
+      priority,
       tdp: parseInt(decision.tdp),
       fromLocation: route.fromLocation,
       toLocation: route.toLocation,
@@ -752,6 +754,27 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     return region?.name || '';
   };
 
+  const handleDragStart = (index: number) => {
+    setDraggedIndex(index);
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === index) return;
+
+    const newRoutes = [...orderedRoutes];
+    const draggedItem = newRoutes[draggedIndex];
+    newRoutes.splice(draggedIndex, 1);
+    newRoutes.splice(index, 0, draggedItem);
+    
+    setOrderedRoutes(newRoutes);
+    setDraggedIndex(index);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+  };
+
   return (
     <div className="border rounded-lg overflow-x-auto">
       <Table>
@@ -769,23 +792,22 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
           </TableRow>
         </TableHeader>
         <TableBody>
-          {routes.map((route: any) => {
+          {orderedRoutes.map((route: any, index: number) => {
             const routeId = route.fromLocationId + '-' + route.toLocationId;
             const decision = getDecision(routeId);
             const regionName = getRegionName(route.toLocationId);
+            const priority = index + 1;
             
             return (
-              <TableRow key={routeId}>
-                <TableCell className="p-1">
-                  <Input
-                    type="number"
-                    min="1"
-                    className="h-8"
-                    value={decision.priority}
-                    onChange={(e) => updateDecision(routeId, 'priority', e.target.value)}
-                    disabled={isSubmitted}
-                  />
-                </TableCell>
+              <TableRow 
+                key={routeId}
+                draggable={!isSubmitted}
+                onDragStart={() => handleDragStart(index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDragEnd={handleDragEnd}
+                className={`${!isSubmitted ? 'cursor-move' : ''} ${draggedIndex === index ? 'opacity-50' : ''}`}
+              >
+                <TableCell className="text-center font-medium">{priority}</TableCell>
                 <TableCell className="font-medium text-sm">{regionName}</TableCell>
                 <TableCell className="text-sm">{route.fromLocation}</TableCell>
                 <TableCell className="text-sm">{route.toLocation}</TableCell>
@@ -850,7 +872,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => saveDecision(routeId)}
+                    onClick={() => saveDecision(routeId, priority)}
                     disabled={isSubmitted}
                     data-testid={`button-save-distribution-${routeId}`}
                   >
