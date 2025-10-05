@@ -150,8 +150,54 @@ export default function MatrixNetworkDiagram({
                                    cellData.hubs.length > 0 || 
                                    cellData.depots.length > 0;
 
+              // Calculate layout positions
+              const nodeHeight = 40;
+              const nodeWidth = 110;
+              const columnGap = 60;
+              const rowGap = 10;
+              
+              // Position map: location ID -> {x, y, width, height}
+              const positions = new Map<string, {x: number, y: number, width: number, height: number}>();
+              
+              // Position factories
+              let xOffset = 0;
+              cellData.factories.forEach((loc, idx) => {
+                positions.set(loc.id, {
+                  x: xOffset,
+                  y: idx * (nodeHeight + rowGap),
+                  width: nodeWidth,
+                  height: nodeHeight,
+                });
+              });
+              
+              // Position hubs
+              xOffset = nodeWidth + columnGap;
+              cellData.hubs.forEach((loc, idx) => {
+                positions.set(loc.id, {
+                  x: xOffset,
+                  y: idx * (nodeHeight + rowGap),
+                  width: nodeWidth,
+                  height: nodeHeight,
+                });
+              });
+              
+              // Position depots
+              xOffset = (nodeWidth + columnGap) * 2;
+              cellData.depots.forEach((loc, idx) => {
+                positions.set(loc.id, {
+                  x: xOffset,
+                  y: idx * (nodeHeight + rowGap),
+                  width: nodeWidth,
+                  height: nodeHeight,
+                });
+              });
+              
+              // Calculate total height
+              const maxNodes = Math.max(cellData.factories.length, cellData.hubs.length, cellData.depots.length);
+              const totalHeight = maxNodes * (nodeHeight + rowGap) + 20;
+
               return (
-                <div key={`${region.id}-${category.id}`} className="border-2 border-border rounded-lg p-4 min-h-[250px] bg-card relative">
+                <div key={`${region.id}-${category.id}`} className="border-2 border-border rounded-lg p-6 bg-card relative" style={{ minHeight: `${totalHeight}px` }}>
                   {!hasLocations ? (
                     <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
                       No routes configured
@@ -160,97 +206,117 @@ export default function MatrixNetworkDiagram({
                     <div className="relative w-full h-full">
                       {/* SVG layer for connection lines */}
                       <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 0 }}>
-                        {cellData.routes.map((route, idx) => {
-                          const fromLoc = locations.find(l => l.id === route.fromLocationId);
-                          const toLoc = locations.find(l => l.id === route.toLocationId);
+                        <defs>
+                          <marker
+                            id={`arrowhead-${region.id}-${category.id}`}
+                            markerWidth="10"
+                            markerHeight="10"
+                            refX="9"
+                            refY="3"
+                            orient="auto"
+                            markerUnits="strokeWidth"
+                          >
+                            <path d="M0,0 L0,6 L9,3 z" fill="hsl(var(--primary))" />
+                          </marker>
+                        </defs>
+                        {cellData.routes.map((route) => {
+                          const fromPos = positions.get(route.fromLocationId);
+                          const toPos = positions.get(route.toLocationId);
                           
-                          if (!fromLoc || !toLoc) return null;
+                          if (!fromPos || !toPos) return null;
                           
-                          // Calculate positions based on location type and index
-                          const fromCol = fromLoc.type === 'factory' ? 0 : fromLoc.type === 'hub' ? 1 : 2;
-                          const toCol = toLoc.type === 'factory' ? 0 : toLoc.type === 'hub' ? 1 : 2;
+                          // Start from right edge of source, end at left edge of target
+                          const x1 = fromPos.x + fromPos.width;
+                          const y1 = fromPos.y + (fromPos.height / 2);
+                          const x2 = toPos.x;
+                          const y2 = toPos.y + (toPos.height / 2);
                           
-                          const fromIndex = fromLoc.type === 'factory' 
-                            ? cellData.factories.findIndex(f => f.id === fromLoc.id)
-                            : fromLoc.type === 'hub'
-                            ? cellData.hubs.findIndex(h => h.id === fromLoc.id)
-                            : cellData.depots.findIndex(d => d.id === fromLoc.id);
-                            
-                          const toIndex = toLoc.type === 'factory'
-                            ? cellData.factories.findIndex(f => f.id === toLoc.id)
-                            : toLoc.type === 'hub'
-                            ? cellData.hubs.findIndex(h => h.id === toLoc.id)
-                            : cellData.depots.findIndex(d => d.id === toLoc.id);
-                          
-                          // Calculate approximate positions (these are rough estimates)
-                          const colWidth = 120;
-                          const colSpacing = 40;
-                          const rowHeight = 45;
-                          const startY = 25;
-                          
-                          const x1 = (fromCol * (colWidth + colSpacing)) + colWidth;
-                          const y1 = startY + (fromIndex * rowHeight) + 15;
-                          const x2 = (toCol * (colWidth + colSpacing));
-                          const y2 = startY + (toIndex * rowHeight) + 15;
-                          
-                          // Create a path with arrow
+                          // Create curved path
                           const midX = (x1 + x2) / 2;
-                          const pathD = `M ${x1} ${y1} Q ${midX} ${y1}, ${midX} ${(y1 + y2) / 2} T ${x2} ${y2}`;
+                          const pathD = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
                           
                           return (
-                            <g key={`${route.id}-${idx}`}>
+                            <g key={route.id}>
                               <path
                                 d={pathD}
                                 stroke="hsl(var(--primary))"
                                 strokeWidth="2"
                                 fill="none"
-                                opacity="0.6"
-                              />
-                              <circle
-                                cx={x2}
-                                cy={y2}
-                                r="4"
-                                fill="hsl(var(--primary))"
+                                opacity="0.7"
+                                markerEnd={`url(#arrowhead-${region.id}-${category.id})`}
                               />
                             </g>
                           );
                         })}
                       </svg>
                       
-                      {/* Location badges in columns */}
-                      <div className="relative flex gap-10 justify-start items-start" style={{ zIndex: 1 }}>
-                        {/* Factories Column */}
-                        {cellData.factories.length > 0 && (
-                          <div className="flex-shrink-0 space-y-3">
-                            {cellData.factories.map(factory => (
-                              <div key={factory.id} className={`${COLORS.factory} rounded-md px-3 py-2 text-center text-xs font-medium min-w-[110px]`}>
-                                {truncateName(factory.name)}
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                      {/* Location badges positioned absolutely */}
+                      <div className="relative" style={{ zIndex: 1 }}>
+                        {/* Factories */}
+                        {cellData.factories.map(factory => {
+                          const pos = positions.get(factory.id)!;
+                          return (
+                            <div
+                              key={factory.id}
+                              className={`${COLORS.factory} rounded-md px-3 py-2 text-center text-xs font-medium absolute`}
+                              style={{
+                                left: `${pos.x}px`,
+                                top: `${pos.y}px`,
+                                width: `${pos.width}px`,
+                                height: `${pos.height}px`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              {truncateName(factory.name)}
+                            </div>
+                          );
+                        })}
 
-                        {/* Hubs Column */}
-                        {cellData.hubs.length > 0 && (
-                          <div className="flex-shrink-0 space-y-3">
-                            {cellData.hubs.map(hub => (
-                              <div key={hub.id} className={`${COLORS.hub} rounded-md px-3 py-2 text-center text-xs font-medium min-w-[110px]`}>
-                                {truncateName(hub.name)}
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        {/* Hubs */}
+                        {cellData.hubs.map(hub => {
+                          const pos = positions.get(hub.id)!;
+                          return (
+                            <div
+                              key={hub.id}
+                              className={`${COLORS.hub} rounded-md px-3 py-2 text-center text-xs font-medium absolute`}
+                              style={{
+                                left: `${pos.x}px`,
+                                top: `${pos.y}px`,
+                                width: `${pos.width}px`,
+                                height: `${pos.height}px`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              {truncateName(hub.name)}
+                            </div>
+                          );
+                        })}
 
-                        {/* Depots Column */}
-                        {cellData.depots.length > 0 && (
-                          <div className="flex-shrink-0 space-y-3">
-                            {cellData.depots.map(depot => (
-                              <div key={depot.id} className={`${COLORS.depot} rounded-md px-3 py-2 text-center text-xs font-medium min-w-[110px]`}>
-                                {truncateName(depot.name)}
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        {/* Depots */}
+                        {cellData.depots.map(depot => {
+                          const pos = positions.get(depot.id)!;
+                          return (
+                            <div
+                              key={depot.id}
+                              className={`${COLORS.depot} rounded-md px-3 py-2 text-center text-xs font-medium absolute`}
+                              style={{
+                                left: `${pos.x}px`,
+                                top: `${pos.y}px`,
+                                width: `${pos.width}px`,
+                                height: `${pos.height}px`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              {truncateName(depot.name)}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
