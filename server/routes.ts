@@ -1863,6 +1863,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate AI decisions for all AI teams in current round
+  app.post('/api/games/:gameId/generate-ai-decisions', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const aiTeams = teams.filter(t => t.isAI);
+      
+      const isDev = process.env.NODE_ENV !== 'production';
+      if (isDev) {
+        console.log(`[Generate AI] Generating decisions for ${aiTeams.length} AI teams in round ${game.currentRound}`);
+      }
+
+      // Generate decisions for all AI teams
+      const { generateMLAIDecisions } = await import('./mlAIEngine');
+      
+      for (const team of aiTeams) {
+        const forecasts = await storage.getForecastsByTeamAndRound(team.id, game.currentRound);
+        const pricing = await storage.getPricingByTeamAndRound(team.id, game.currentRound);
+        
+        // Only generate if they haven't submitted yet
+        if (forecasts.length === 0 || pricing.length === 0) {
+          if (isDev) {
+            console.log(`[Generate AI] Generating for team ${team.teamName}`);
+          }
+          await generateMLAIDecisions(req.params.gameId, team.id, game.currentRound);
+        }
+      }
+
+      res.json({ success: true, aiTeamsCount: aiTeams.length });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Lock round - prevents further decision submissions
   app.post('/api/games/:gameId/lock-round', requireAdmin, async (req, res) => {
     try {

@@ -60,6 +60,30 @@ export default function AdminSubmissions() {
     enabled: !!gameId,
   });
 
+  const generateAIMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/generate-ai-decisions`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "submissions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "forecasts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "marketing"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "distribution"] });
+      toast({
+        title: "AI Decisions Generated",
+        description: "All AI teams have submitted their decisions for this round.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to generate AI decisions",
+        variant: "destructive",
+      });
+    },
+  });
+
   const processResultsMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", `/api/games/${gameId}/process-round`);
@@ -292,23 +316,33 @@ export default function AdminSubmissions() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t">
+            <div className="flex items-center justify-between gap-3 pt-4 border-t">
               <Button
                 variant="outline"
-                onClick={() => navigate(`/game/${gameId}`)}
-                data-testid="button-cancel"
+                onClick={() => generateAIMutation.mutate()}
+                disabled={generateAIMutation.isPending}
+                data-testid="button-generate-ai"
               >
-                Back to Game
+                {generateAIMutation.isPending ? "Generating..." : "Generate AI Decisions"}
               </Button>
-              <Button
-                size="lg"
-                onClick={() => processResultsMutation.mutate()}
-                disabled={processResultsMutation.isPending}
-                data-testid="button-process-results"
-              >
-                <Play className="h-4 w-4 mr-2" />
-                {processResultsMutation.isPending ? "Processing..." : "Process Results"}
-              </Button>
+              <div className="flex items-center gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => navigate(`/game/${gameId}`)}
+                  data-testid="button-cancel"
+                >
+                  Back to Game
+                </Button>
+                <Button
+                  size="lg"
+                  onClick={() => processResultsMutation.mutate()}
+                  disabled={processResultsMutation.isPending}
+                  data-testid="button-process-results"
+                >
+                  <Play className="h-4 w-4 mr-2" />
+                  {processResultsMutation.isPending ? "Processing..." : "Process Results"}
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
