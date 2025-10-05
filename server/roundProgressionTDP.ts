@@ -1129,7 +1129,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     productCostMap.set(product.id, product.unitCost);
   }
 
-  // Initialize team metrics storage for z-score calculation
+  // Initialize team metrics storage for z-score calculation and round results
   const teamMetrics = new Map<string, {
     revenue: number;
     marketShare: number;
@@ -1137,6 +1137,20 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     serviceLevel: number;
     forecastAccuracy: number;
     daysOnHand: number;
+    productionCost: number;
+    transportCost: number;
+    inventoryCost: number;
+    cogs: number;
+    distributionCost: number;
+    grossProfit: number;
+    score: number;
+    capacityUtilization: number;
+    costToServe: number;
+    priceRealization: number;
+    spotReliance: number;
+    monthlyAverageInventoryValue: number;
+    totalDemand: number;
+    fulfilledDemand: number;
   }>();
 
   // First pass: Calculate total revenue across all teams for market share calculation
@@ -1370,14 +1384,28 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const spotReliance = totalShippingCost > 0 ? (totalSpotCost / totalShippingCost) * 100 : 0;
     console.log(`[Round ${currentRound}] Team ${team.teamName} Spot Reliance: ${spotReliance.toFixed(1)}% ($${totalSpotCost.toFixed(2)} / $${totalShippingCost.toFixed(2)})`);
     
-    // Store team metrics for z-score calculation
+    // Store ALL team metrics for z-score calculation and later round result creation
     teamMetrics.set(team.id, {
       revenue,
       marketShare,
       grossMargin,
       serviceLevel,
       forecastAccuracy,
-      daysOnHand
+      daysOnHand,
+      productionCost,
+      transportCost,
+      inventoryCost,
+      cogs,
+      distributionCost,
+      grossProfit,
+      score,
+      capacityUtilization,
+      costToServe,
+      priceRealization,
+      spotReliance,
+      monthlyAverageInventoryValue,
+      totalDemand,
+      fulfilledDemand
     });
   }
 
@@ -1493,114 +1521,25 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       DOH: ${dohZ.toFixed(2)} (×${WEIGHTS.daysOnHand}) = ${(dohZ * WEIGHTS.daysOnHand).toFixed(2)}
       ► Composite Z-Score: ${compositeZScore.toFixed(3)}`);
     
-    // Get round-specific results
+    // Get all calculated metrics from the first pass (DO NOT RECALCULATE!)
     const teamMetric = teamMetrics.get(team.id)!;
-    const teamSalesResults = allSalesResults.filter(r => r.teamId === team.id);
-    const teamProductionResults = allProductionResults.filter(r => r.teamId === team.id);
-    const teamDistributionResults = allDistributionResults.filter(r => r.teamId === team.id);
-    
-    const revenue = teamSalesResults.reduce((sum, r) => sum + r.revenue, 0);
-    const totalDemand = teamSalesResults.reduce((sum, r) => sum + r.demandedUnits, 0);
-    const fulfilledDemand = teamSalesResults.reduce((sum, r) => sum + r.fulfilledUnits, 0);
-    const serviceLevel = totalDemand > 0 ? (fulfilledDemand / totalDemand) * 100 : 100;
-    
-    const productionCost = teamProductionResults.reduce((sum, r) => {
-      const unitCost = productCostMap.get(r.productId) || 0;
-      return sum + r.producedQuantity * unitCost;
-    }, 0);
-    
-    const transportCost = teamDistributionResults.reduce((sum, r) => sum + r.totalTruckingCost, 0);
-    
-    const teamSnapshots = inventorySnapshots.get(team.id)!;
-    const tdpAverages: number[] = [];
-    for (let tdp = 1; tdp <= 3; tdp++) {
-      const snapshot = teamSnapshots.get(tdp)!;
-      tdpAverages.push((snapshot.starting + snapshot.ending) / 2);
-    }
-    const monthlyAverageInventory = (tdpAverages[0] + tdpAverages[1] + tdpAverages[2]) / 3;
-    const inventoryCost = monthlyAverageInventory * 2;
-    
-    const cogs = productionCost + transportCost + inventoryCost;
-    const distributionCost = transportCost;
-    const grossProfit = revenue - cogs;
-    const grossMargin = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
-    const score = Math.round(revenue * (serviceLevel / 100));
-    
-    const tdpInventoryValues: number[] = [];
-    for (let tdp = 1; tdp <= 3; tdp++) {
-      const snapshot = teamSnapshots.get(tdp)!;
-      let startingValue = 0;
-      for (const [productId, quantity] of Array.from(snapshot.startingByProduct.entries())) {
-        const unitCost = productCostMap.get(productId) || 0;
-        startingValue += quantity * unitCost;
-      }
-      let endingValue = 0;
-      for (const [productId, quantity] of Array.from(snapshot.endingByProduct.entries())) {
-        const unitCost = productCostMap.get(productId) || 0;
-        endingValue += quantity * unitCost;
-      }
-      tdpInventoryValues.push((startingValue + endingValue) / 2);
-    }
-    const monthlyAverageInventoryValue = (tdpInventoryValues[0] + tdpInventoryValues[1] + tdpInventoryValues[2]) / 3;
-    
-    const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
-    let forecastAccuracy = 100;
-    if (teamForecasts.length > 0) {
-      let totalWeightedError = 0;
-      let totalWeight = 0;
-      const uniqueForecasts = new Map<string, typeof teamForecasts[0]>();
-      for (const forecast of teamForecasts) {
-        uniqueForecasts.set(`${forecast.depot}|${forecast.product}`, forecast);
-      }
-      for (const forecast of Array.from(uniqueForecasts.values())) {
-        const tdpForecasts = [
-          { tdp: 1, forecastedDemand: forecast.tdp1 },
-          { tdp: 2, forecastedDemand: forecast.tdp2 },
-          { tdp: 3, forecastedDemand: forecast.tdp3 }
-        ];
-        for (const { tdp, forecastedDemand } of tdpForecasts) {
-          // Get actual sales for THIS TEAM at this depot/product/TDP
-          const actualDemand = teamSalesResults
-            .filter(r => r.depotId === forecast.depot && r.productId === forecast.product && r.tdp === tdp)
-            .reduce((sum, r) => sum + r.demandedUnits, 0);
-          if (actualDemand > 0) {
-            const absoluteError = Math.abs(forecastedDemand - actualDemand);
-            const percentageError = absoluteError / actualDemand;
-            totalWeightedError += percentageError * actualDemand;
-            totalWeight += actualDemand;
-          }
-        }
-      }
-      if (totalWeight > 0) {
-        const weightedAvgError = totalWeightedError / totalWeight;
-        forecastAccuracy = Math.max(0, 100 - (weightedAvgError * 100));
-      }
-    }
-    
-    let daysOnHand = 0;
-    if (cogs > 0) {
-      daysOnHand = monthlyAverageInventoryValue / (cogs / 30);
-    }
-    
-    const marketShare = totalRevenue > 0 ? (revenue / totalRevenue) * 100 : 0;
-    
-    const totalProducedUnits = teamProductionResults.reduce((sum, r) => sum + r.producedQuantity, 0);
-    const totalPlannedUnits = teamProductionResults.reduce((sum, r) => sum + r.plannedQuantity, 0);
-    const capacityUtilization = totalPlannedUnits > 0 ? (totalProducedUnits / totalPlannedUnits) * 100 : 0;
-    
-    const costToServe = fulfilledDemand > 0 ? cogs / fulfilledDemand : 0;
-    
-    const teamAvgPrice = fulfilledDemand > 0 ? revenue / fulfilledDemand : 0;
-    const marketTotalRevenue = Array.from(teamRevenues.values()).reduce((sum, rev) => sum + rev, 0);
-    const marketTotalUnits = allSalesResults.reduce((sum, r) => sum + r.fulfilledUnits, 0);
-    const marketAvgPrice = marketTotalUnits > 0 ? marketTotalRevenue / marketTotalUnits : 0;
-    const priceRealization = marketAvgPrice > 0 ? (teamAvgPrice / marketAvgPrice) * 100 : 100;
-    
-    const totalSpotCost = teamDistributionResults.reduce((sum, r) => {
-      return sum + (r.spotTrucking30Cost || 0) + (r.spotTrucking60Cost || 0);
-    }, 0);
-    const totalShippingCost = teamDistributionResults.reduce((sum, r) => sum + r.totalTruckingCost, 0);
-    const spotReliance = totalShippingCost > 0 ? (totalSpotCost / totalShippingCost) * 100 : 0;
+    const {
+      revenue,
+      cogs,
+      serviceLevel,
+      forecastAccuracy,
+      inventoryCost,
+      distributionCost,
+      grossProfit,
+      grossMargin,
+      daysOnHand,
+      marketShare,
+      capacityUtilization,
+      costToServe,
+      priceRealization,
+      spotReliance,
+      score
+    } = teamMetric;
     
     const roundResult = {
       gameId,
