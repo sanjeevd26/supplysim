@@ -1,0 +1,28 @@
+client:536 WebSocket connection to 'wss://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.dev/?token=SSGxlCt2qV1D' failed: 
+
+client:536 Uncaught (in promise) SyntaxError: Failed to construct 'WebSocket': The URL 'wss://localhost:undefined/?token=SSGxlCt2qV1D' is invalid.
+    at setupWebSocket (client:536:19)
+    at fallback (client:509:16)
+    at WebSocket.<anonymous> (client:555:7)
+chunk-RPCDYKBN.js?v=b6bfb24c:21551 Download the React DevTools for a better development experience: https://reactjs.org/link/react-devtools
+useWebSocket.ts:41 [WebSocket] Connected
+2
+GameSetupWizard.tsx:246 Uncaught ReferenceError: Plus is not defined
+    at GameSetupWizard (GameSetupWizard.tsx:246:24)
+chunk-RPCDYKBN.js?v=b6bfb24c:14032 The above error occurred in the <GameSetupWizard> component:
+
+    at GameSetupWizard (https://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.dev/src/pages/GameSetupWizard.tsx:52:27)
+    at Route (https://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.d…/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=b6bfb24c:191:16)
+    at ProtectedRoute (https://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.dev/src/lib/protected-route.tsx:22:3)
+    at Switch (https://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.d…/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=b6bfb24c:247:17)
+    at Router
+    at Provider (https://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.d…unner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=b6bfb24c:38:15)
+    at TooltipProvider (https://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.d…rkspace/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=b6bfb24c:63:5)
+    at AuthProvider (https://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.dev/src/hooks/use-auth.tsx:26:32)
+    at QueryClientProvider (https://7dfcdb10-8ac6-442c-a9ff-e012f0cb42de-00-2ut1ez9s9begw.kirk.replit.d…rkspace/node_modules/.vite/deps/@tanstack_react-query.js?v=b6bfb24c:2805:3)
+    at App
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries.
+chunk-RPCDYKBN.js?v=b6bfb24c:9129 Uncaught ReferenceError: Plus is not defined
+    at GameSetupWizard (GameSetupWizard.tsx:246:24)
