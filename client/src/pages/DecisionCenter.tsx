@@ -450,7 +450,7 @@ export default function DecisionCenter() {
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-5" data-testid="tabs-decision-center">
+          <TabsList className="grid w-full grid-cols-6" data-testid="tabs-decision-center">
             <TabsTrigger value="forecast" data-testid="tab-forecast">
               Forecast Plan
             </TabsTrigger>
@@ -465,6 +465,9 @@ export default function DecisionCenter() {
             </TabsTrigger>
             <TabsTrigger value="production" data-testid="tab-production">
               Production Plan
+            </TabsTrigger>
+            <TabsTrigger value="summary" data-testid="tab-summary">
+              Summary & Submit
             </TabsTrigger>
           </TabsList>
 
@@ -730,8 +733,130 @@ export default function DecisionCenter() {
               </div>
             </Card>
           </TabsContent>
+
+          <TabsContent value="summary" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Summary & Validation</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <p className="text-sm text-muted-foreground">
+                  Review the completion status of all plans before submitting your decisions for Round {game.currentRound}.
+                </p>
+
+                <div className="space-y-3">
+                  {/* Forecast Plan Validation */}
+                  <ValidationItem
+                    title="Forecast Plan"
+                    description="Demand forecasts for all regions, depots, and products"
+                    isComplete={forecasts.filter((f: any) => f.teamId === myTeam.id && f.round === game.currentRound).length > 0}
+                    count={forecasts.filter((f: any) => f.teamId === myTeam.id && f.round === game.currentRound).length}
+                    total={forecastCombinations.length * 9}
+                    onClick={() => setActiveTab("forecast")}
+                  />
+
+                  {/* Marketing Plan Validation */}
+                  <ValidationItem
+                    title="Marketing Plan"
+                    description="Pricing and promotion decisions"
+                    isComplete={marketingDecisions.filter((m: any) => m.teamId === myTeam.id && m.round === game.currentRound).length > 0}
+                    count={marketingDecisions.filter((m: any) => m.teamId === myTeam.id && m.round === game.currentRound).length}
+                    total={marketingCombinations.length}
+                    onClick={() => setActiveTab("marketing")}
+                  />
+
+                  {/* Distribution Plan Validation */}
+                  <ValidationItem
+                    title="Distribution Plan"
+                    description="Shipment routing and quantities"
+                    isComplete={distributionDecisions.filter((d: any) => d.teamId === myTeam.id && d.round === game.currentRound).length > 0}
+                    count={distributionDecisions.filter((d: any) => d.teamId === myTeam.id && d.round === game.currentRound).length}
+                    total={null}
+                    onClick={() => setActiveTab("distribution")}
+                  />
+
+                  {/* Trucking Plan Validation */}
+                  <ValidationItem
+                    title="Trucking Plan"
+                    description="Truck capacity bookings"
+                    isComplete={truckBookings.filter((t: any) => t.teamId === myTeam.id && t.round === game.currentRound).length > 0}
+                    count={truckBookings.filter((t: any) => t.teamId === myTeam.id && t.round === game.currentRound).length}
+                    total={null}
+                    onClick={() => setActiveTab("trucking")}
+                  />
+
+                  {/* Production Plan Validation */}
+                  <ValidationItem
+                    title="Production Plan"
+                    description="Production scheduling and priorities"
+                    isComplete={productionDecisions.filter((p: any) => p.teamId === myTeam.id && p.round === game.currentRound).length > 0}
+                    count={productionDecisions.filter((p: any) => p.teamId === myTeam.id && p.round === game.currentRound).length}
+                    total={null}
+                    onClick={() => setActiveTab("production")}
+                  />
+                </div>
+
+                {!isSubmitted && (
+                  <div className="mt-8 p-4 border rounded-lg bg-muted/30">
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="h-5 w-5 text-primary mt-0.5" />
+                      <div className="flex-1">
+                        <p className="font-medium text-sm mb-1">Ready to Submit?</p>
+                        <p className="text-xs text-muted-foreground">
+                          Once submitted, you won't be able to make changes until the admin unlocks the next round. 
+                          Make sure all plans are complete and accurate.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end pt-4 border-t">
+                  <Button 
+                    size="lg"
+                    disabled={isSubmitted || submitRoundMutation.isPending}
+                    data-testid="button-submit-round"
+                    onClick={() => submitRoundMutation.mutate()}
+                  >
+                    {submitRoundMutation.isPending ? "Submitting..." : isSubmitted ? "Already Submitted" : "Submit All Decisions"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </main>
+    </div>
+  );
+}
+
+// Validation Item Component
+function ValidationItem({ title, description, isComplete, count, total, onClick }: any) {
+  return (
+    <div 
+      className="flex items-center justify-between p-4 border rounded-lg hover-elevate cursor-pointer"
+      onClick={onClick}
+      data-testid={`validation-${title.toLowerCase().replace(/\s+/g, '-')}`}
+    >
+      <div className="flex items-start gap-3 flex-1">
+        {isComplete ? (
+          <CheckCircle2 className="h-5 w-5 text-primary mt-0.5" />
+        ) : (
+          <AlertCircle className="h-5 w-5 text-muted-foreground mt-0.5" />
+        )}
+        <div className="flex-1">
+          <h3 className="font-medium text-sm">{title}</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+        </div>
+      </div>
+      <div className="text-right">
+        <p className="text-sm font-medium">
+          {count} {total !== null && `/ ${total}`}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {total !== null ? 'entries' : 'decision(s)'}
+        </p>
+      </div>
     </div>
   );
 }
