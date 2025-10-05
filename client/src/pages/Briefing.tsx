@@ -4,13 +4,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Download } from "lucide-react";
+import { Download, ArrowLeft } from "lucide-react";
 import type { Game, Region, Location, Product, Category, ProductionLine, Route, SalesHistory } from "@shared/schema";
 import { generateNamesForGame } from "@shared/nameGenerator";
 import { useMemo } from "react";
 import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
+import { useLocation } from "wouter";
 
 export default function Briefing() {
+  const [, setLocation] = useLocation();
 
   const { data: games } = useQuery<Game[]>({
     queryKey: ['/api/games'],
@@ -139,10 +141,27 @@ export default function Briefing() {
   const financials = calculateFinancials();
 
   return (
-    <div className="container mx-auto p-6 max-w-7xl">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold" data-testid="text-briefing-title">Game Briefing</h1>
-      </div>
+    <div className="min-h-screen bg-background">
+      <header className="border-b">
+        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => setLocation('/')}
+              data-testid="button-back-lobby"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div className="text-xl font-bold text-primary">SupplySim AI</div>
+          </div>
+        </div>
+      </header>
+
+      <div className="container mx-auto p-6 max-w-7xl">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold" data-testid="text-briefing-title">Game Briefing</h1>
+        </div>
 
       <Tabs defaultValue="overview" className="space-y-6">
         <TabsList>
@@ -700,6 +719,7 @@ export default function Briefing() {
           </Card>
         </TabsContent>
       </Tabs>
+      </div>
     </div>
   );
 }
