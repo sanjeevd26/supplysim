@@ -46,8 +46,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const users = await storage.getUsersWithParticipation();
       res.json(users);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -101,11 +102,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Don't send password to client
       const { password, ...userWithoutPassword } = user;
       res.status(201).json(userWithoutPassword);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -142,8 +144,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { password, ...userWithoutPassword } = user;
       res.json(userWithoutPassword);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -163,8 +166,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json({ message: 'User deleted successfully' });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -205,8 +209,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (deleted) {
             deletedCount++;
           }
-        } catch (error: any) {
-          errors.push(`Failed to delete user ${id}: ${error.message}`);
+        } catch (error: unknown) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          errors.push(`Failed to delete user ${id}: ${errorMessage}`);
         }
       }
 
@@ -222,11 +227,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: `Successfully deleted ${deletedCount} user(s)`,
         deletedCount
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -250,8 +256,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const filteredGames = games.filter((game: Game) => userGameIds.has(game.id));
       
       res.json(filteredGames);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -423,17 +430,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log('[Game Creation] Game not found after seeding, sending original game');
           res.json(game);
         }
-      } catch (seedError: any) {
+      } catch (seedError: unknown) {
         console.error('[Game Creation] Failed to seed supply chain configuration:', seedError);
-        console.error('[Game Creation] Stack:', seedError.stack);
+        if (seedError instanceof Error) {
+          console.error('[Game Creation] Stack:', seedError.stack);
+        }
         // Return the game in draft status if seeding fails
         res.json(game);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -445,8 +455,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Game not found' });
       }
       res.json(game);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -476,11 +487,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(updated);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -505,8 +517,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         res.status(500).json({ message: 'Failed to delete game' });
       }
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -555,8 +568,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               gameId: gameId,
             });
           }
-        } catch (error: any) {
-          errors.push(`Failed to delete game ${gameId}: ${error.message}`);
+        } catch (error: unknown) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          errors.push(`Failed to delete game ${gameId}: ${errorMessage}`);
         }
       }
 
@@ -572,11 +586,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: `Successfully deleted ${deletedCount} game(s)`,
         deletedCount
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -608,8 +623,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(updated);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -627,11 +643,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const template = await storage.createGameTemplate(validated);
       res.status(201).json(template);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -640,8 +657,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const templates = await storage.getAllGameTemplates();
       res.json(templates);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -653,8 +671,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Template not found' });
       }
       res.json(template);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -666,8 +685,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Template not found' });
       }
       res.json({ message: 'Template deleted successfully' });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -705,11 +725,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(team);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -718,8 +739,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const teams = await storage.getTeamsByGame(req.params.gameId);
       res.json(teams);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -753,8 +775,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(updatedTeam);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -792,8 +815,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json({ message: 'Team deleted successfully' });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -842,11 +866,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
 
       res.json(participant);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -855,8 +880,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const participants = await storage.getParticipantsByGame(req.params.gameId);
       res.json(participants);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -937,9 +963,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             userId,
             ready: false,
           });
-        } catch (error: any) {
+        } catch (error: unknown) {
           // If team already has participant, mark it as occupied and try next team
-          if (error.message === 'Team already has a participant') {
+          const errorMessage = error instanceof Error ? error.message : '';
+          if (errorMessage === 'Team already has a participant') {
             occupiedTeamIds.add(teamToJoin.id);
             continue;
           }
@@ -974,8 +1001,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json(participant);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -999,8 +1027,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(participant);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1047,11 +1076,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(forecast);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1065,8 +1095,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const forecasts = await storage.getForecastsByTeamAndRound(req.params.teamId, round);
       res.json(forecasts);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1109,11 +1140,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(pricing);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1127,8 +1159,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const pricing = await storage.getPricingByTeamAndRound(req.params.teamId, round);
       res.json(pricing);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1171,11 +1204,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(distribution);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1189,8 +1223,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const distribution = await storage.getDistributionByTeamAndRound(req.params.teamId, round);
       res.json(distribution);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1234,11 +1269,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(production);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1252,8 +1288,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const production = await storage.getProductionDecisionsByTeamAndRound(req.params.teamId, round);
       res.json(production);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1294,11 +1331,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(booking);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1312,8 +1350,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const bookings = await storage.getTruckBookingsByTeamAndRound(req.params.teamId, round);
       res.json(bookings);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1352,11 +1391,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json(submission);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1370,8 +1410,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const submission = await storage.getRoundSubmissionByTeamAndRound(req.params.teamId, round);
       res.json(submission);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1393,8 +1434,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json(allForecasts);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1414,8 +1456,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json(allPricing);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1435,8 +1478,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json(allDistribution);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1456,8 +1500,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json(allProduction);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1477,8 +1522,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json(allBookings);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1504,8 +1550,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const submission = await storage.getRoundSubmissionByTeamAndRound(myParticipant.teamId, game.currentRound);
       res.json(submission || { submitted: false });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1546,11 +1593,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(pricing);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1591,11 +1639,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(booking);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1632,11 +1681,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(submission);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1649,8 +1699,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const game = await storage.getGame(req.params.gameId);
       res.json(game);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1661,8 +1712,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const game = await storage.getGame(req.params.gameId);
       res.json(game);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1676,8 +1728,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const result = await storage.getRoundResultsByTeamAndRound(req.params.teamId, round);
       res.json(result);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1691,8 +1744,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
       res.json(results);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1736,8 +1790,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         teams: teamResultsWithNames,
         rankings,
       });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1896,8 +1951,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           } : null,
         },
       });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1915,8 +1971,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', `attachment; filename="round-${round}-results.csv"`);
       res.send(csvData);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1934,8 +1991,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="round-${round}-results.xlsx"`);
       res.send(excelBuffer);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1966,8 +2024,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }));
       
       res.json(scorecard);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1978,8 +2037,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const regions = await storage.getRegionsByGame(req.params.gameId);
       res.json(regions);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -1991,11 +2051,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const region = await storage.createRegion(validated);
       res.json(region);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2010,11 +2071,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Region not found' });
       }
       res.json(updated);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2025,8 +2087,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Region not found' });
       }
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2035,8 +2098,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const categories = await storage.getCategoriesByGame(req.params.gameId);
       res.json(categories);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2048,11 +2112,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const category = await storage.createCategory(validated);
       res.json(category);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2067,11 +2132,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Category not found' });
       }
       res.json(updated);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2082,8 +2148,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Category not found' });
       }
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2092,8 +2159,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const products = await storage.getProductsByGame(req.params.gameId);
       res.json(products);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2105,11 +2173,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const product = await storage.createProduct(validated);
       res.json(product);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2124,11 +2193,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Product not found' });
       }
       res.json(updated);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2139,8 +2209,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Product not found' });
       }
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2149,8 +2220,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const locations = await storage.getLocationsByGame(req.params.gameId);
       res.json(locations);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2162,11 +2234,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const location = await storage.createLocation(validated);
       res.json(location);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2181,11 +2254,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Location not found' });
       }
       res.json(updated);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2196,8 +2270,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Location not found' });
       }
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2206,8 +2281,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const lines = await storage.getProductionLinesByGame(req.params.gameId);
       res.json(lines);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2279,11 +2355,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const line = await storage.createProductionLine(validated);
       res.json(line);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2316,11 +2393,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Production line not found' });
       }
       res.json(updated);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2331,8 +2409,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Production line not found' });
       }
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2341,8 +2420,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const routes = await storage.getRoutesByGame(req.params.gameId);
       res.json(routes);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2354,11 +2434,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const route = await storage.createRoute(validated);
       res.json(route);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2373,11 +2454,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Route not found' });
       }
       res.json(updated);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2388,8 +2470,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Route not found' });
       }
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2398,8 +2481,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const states = await storage.getLocationDiagramStatesByGame(req.params.gameId);
       res.json(states);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2411,11 +2495,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const state = await storage.upsertLocationDiagramState(validated);
       res.json(state);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2438,11 +2523,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       res.json(updatedStates);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2451,8 +2537,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const history = await storage.getSalesHistoryByGame(req.params.gameId);
       res.json(history);
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2464,11 +2551,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const history = await storage.createSalesHistory(validated);
       res.json(history);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: 'Validation error', errors: error.errors });
       }
-      res.status(400).json({ message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
@@ -2479,8 +2567,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Sales history not found' });
       }
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
     }
   });
 
