@@ -56,6 +56,7 @@ export const insertGameSchema = createInsertSchema(games).omit({
   updatedAt: true,
 }).extend({
   status: gameStatusEnum.optional(),
+  configurationStatus: configurationStatusEnum.optional(),
   roundDurationMinutes: z.number().min(120, "Minimum round duration is 2 hours").max(10080, "Maximum round duration is 7 days").optional(),
   adminEmail: z.preprocess(
     (val) => (val === "" ? undefined : val),
