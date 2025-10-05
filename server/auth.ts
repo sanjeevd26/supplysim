@@ -194,8 +194,9 @@ export function setupAuth(app: Express) {
         const { password, ...userWithoutPassword } = user;
         res.status(201).json(userWithoutPassword);
       });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message || "Registration failed" });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(500).json({ error: errorMessage || "Registration failed" });
     }
   });
 
@@ -241,8 +242,9 @@ export function setupAuth(app: Express) {
         const { password: _, ...teamWithoutPassword } = team;
         res.json({ team: teamWithoutPassword });
       });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message || "Team login failed" });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(500).json({ error: errorMessage || "Team login failed" });
     }
   });
 
@@ -286,8 +288,9 @@ export function setupAuth(app: Express) {
       await storage.updateUser(user.id, { password: hashedPassword });
 
       res.json({ message: "Password changed successfully" });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message || "Password change failed" });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(500).json({ error: errorMessage || "Password change failed" });
     }
   });
 
@@ -324,8 +327,9 @@ export function setupAuth(app: Express) {
       await storage.updateTeam(teamId, { password: hashedPassword });
 
       res.json({ message: "Team password changed successfully" });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message || "Team password change failed" });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(500).json({ error: errorMessage || "Team password change failed" });
     }
   });
 }
