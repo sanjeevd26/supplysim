@@ -1375,9 +1375,11 @@ function ProductionTable({
     
     if (field === 'regionId') {
       newRows[index].factoryId = '';
+      newRows[index].categoryId = '';
       newRows[index].productionLineId = '';
       newRows[index].productId = '';
     } else if (field === 'factoryId') {
+      newRows[index].categoryId = '';
       newRows[index].productionLineId = '';
       newRows[index].productId = '';
     } else if (field === 'categoryId') {
@@ -1426,6 +1428,25 @@ function ProductionTable({
     return locations.filter((l: any) => 
       l.regionId === regionId && l.type === 'factory'
     );
+  };
+
+  const getCategoryOptions = (factoryId: string) => {
+    if (!factoryId) return categories;
+    
+    // Get all production lines for this factory
+    const factoryLines = productionLines.filter((pl: any) => pl.factoryId === factoryId);
+    
+    // Get all product IDs that this factory can produce
+    const factoryProductIds = new Set(factoryLines.flatMap((pl: any) => pl.productIds));
+    
+    // Get all products that this factory can produce
+    const factoryProducts = products.filter((p: any) => factoryProductIds.has(p.id));
+    
+    // Get unique category IDs from those products
+    const factoryCategoryIds = new Set(factoryProducts.map((p: any) => p.categoryId));
+    
+    // Return only categories that this factory can produce
+    return categories.filter((c: any) => factoryCategoryIds.has(c.id));
   };
 
   const getProductOptions = (categoryId: string, factoryId: string) => {
@@ -1480,7 +1501,7 @@ function ProductionTable({
                     updateRow={updateRow}
                     regions={regions}
                     getFactoryOptions={getFactoryOptions}
-                    categories={categories}
+                    getCategoryOptions={getCategoryOptions}
                     getProductOptions={getProductOptions}
                     getProductionLineOptions={getProductionLineOptions}
                   />
@@ -1504,7 +1525,7 @@ function ProductionTable({
   );
 }
 
-function SortableRow({ id, row, index, isSubmitted, updateRow, regions, getFactoryOptions, categories, getProductOptions, getProductionLineOptions }: any) {
+function SortableRow({ id, row, index, isSubmitted, updateRow, regions, getFactoryOptions, getCategoryOptions, getProductOptions, getProductionLineOptions }: any) {
   const {
     attributes,
     listeners,
@@ -1593,13 +1614,13 @@ function SortableRow({ id, row, index, isSubmitted, updateRow, regions, getFacto
         <Select
           value={row.categoryId}
           onValueChange={(val) => updateRow(index, 'categoryId', val)}
-          disabled={isSubmitted}
+          disabled={isSubmitted || !row.factoryId}
         >
           <SelectTrigger className="h-8" data-testid={`select-category-${index}`}>
             <SelectValue placeholder="Select category" />
           </SelectTrigger>
           <SelectContent>
-            {categories.map((c: any) => (
+            {getCategoryOptions(row.factoryId).map((c: any) => (
               <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
             ))}
           </SelectContent>
