@@ -977,7 +977,7 @@ export class MemStorage implements IStorage {
       name: 'Avion',
       basePrice: 36,
       unitCost: 14.8,
-      palletSize: 100
+      palletSize: 60
     });
 
     const harmonia = await this.createProduct({
@@ -995,7 +995,7 @@ export class MemStorage implements IStorage {
       name: 'Renara',
       basePrice: 46,
       unitCost: 22.5,
-      palletSize: 90
+      palletSize: 60
     });
 
     const nutron = await this.createProduct({
@@ -1004,7 +1004,7 @@ export class MemStorage implements IStorage {
       name: 'Nutron',
       basePrice: 62,
       unitCost: 38.2,
-      palletSize: 100
+      palletSize: 120
     });
 
     const superFuel = await this.createProduct({
@@ -1013,7 +1013,7 @@ export class MemStorage implements IStorage {
       name: 'SuperFuel',
       basePrice: 103,
       unitCost: 64.6,
-      palletSize: 80
+      palletSize: 120
     });
 
     const vitaMax = await this.createProduct({
@@ -1022,7 +1022,7 @@ export class MemStorage implements IStorage {
       name: 'VitaMax',
       basePrice: 78,
       unitCost: 47.7,
-      palletSize: 90
+      palletSize: 80
     });
 
     // Create locations (3 factories, 2 hubs, 2 depots per region)
