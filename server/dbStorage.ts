@@ -1465,7 +1465,7 @@ export class DbStorage implements IStorage {
 
     // Bulk insert sales history for performance
     console.log(`[Sales History] Bulk inserting ${salesHistoryToCreate.length} records...`);
-    await db.insert(salesHistory).values(salesHistoryToCreate);
+    const insertedSalesHistory = await db.insert(salesHistory).values(salesHistoryToCreate).returning();
     console.log('[Sales History] All records inserted successfully');
 
     // Step 5: Generate initial inventory using AI
@@ -1473,7 +1473,7 @@ export class DbStorage implements IStorage {
     
     const initialInventoryMap = await calculateInitialInventory(
       gameId,
-      salesHistoryToCreate,
+      insertedSalesHistory,
       createdLocations,
       createdProducts,
       createdRoutes
