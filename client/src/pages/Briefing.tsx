@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Download, ArrowLeft } from "lucide-react";
-import type { Game, Region, Location, Product, Category, ProductionLine, Route, SalesHistory } from "@shared/schema";
+import type { Game, Region, Location, Product, Category, ProductionLine, Route, SalesHistory, LocationInventory } from "@shared/schema";
 import { generateNamesForGame } from "@shared/nameGenerator";
 import { useMemo } from "react";
 import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
@@ -67,6 +67,11 @@ export default function Briefing() {
 
   const { data: salesHistory } = useQuery<SalesHistory[]>({
     queryKey: ['/api/games', userGame?.id, 'sales-history'],
+    enabled: !!userGame,
+  });
+
+  const { data: locationInventory } = useQuery<LocationInventory[]>({
+    queryKey: ['/api/games', userGame?.id, 'location-inventory'],
     enabled: !!userGame,
   });
 
