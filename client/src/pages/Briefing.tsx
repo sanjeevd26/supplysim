@@ -419,7 +419,7 @@ export default function Briefing() {
                                               {getProductName(productId)}
                                             </span>
                                             <span className="text-muted-foreground">
-                                              {Math.round(line.capacityPerTDP / line.productIds.length).toLocaleString()} units/TDP
+                                              {line.capacityPerTDP.toLocaleString()} units/TDP
                                             </span>
                                           </div>
                                         );
