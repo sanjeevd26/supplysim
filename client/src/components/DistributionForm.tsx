@@ -182,9 +182,15 @@ export default function DistributionForm({ gameId, teamId, round }: Distribution
         
         if (field === 'quantityRequested' && value) {
           const qty = parseInt(value) || 0;
-          const truck30 = Math.ceil(qty / 30);
-          updated.truck30Count = truck30.toString();
-          updated.truck60Count = '0';
+          // Get the product to access its pallet size
+          const product = products.find(p => p.id === plan.productId);
+          if (product) {
+            // Convert units to pallets using the product's pallet size
+            const palletsNeeded = Math.ceil(qty / product.palletSize);
+            // Allocate trucks based on pallets needed (prefer 30-pallet trucks for simplicity)
+            updated.truck30Count = Math.ceil(palletsNeeded / 30).toString();
+            updated.truck60Count = '0';
+          }
         }
         
         return updated;
