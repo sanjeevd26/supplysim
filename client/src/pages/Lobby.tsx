@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import GameSetupForm from "@/components/GameSetupForm";
 import { useAuth } from "@/hooks/use-auth";
-import { ArrowLeft, UserCog, LogOut, Pencil, Trash2, Eye } from "lucide-react";
+import { UserCog, LogOut, Pencil, Trash2, Eye } from "lucide-react";
 import type { Game } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -126,14 +126,6 @@ export default function Lobby() {
       <header className="border-b">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Button 
-              variant="ghost" 
-              size="icon"
-              onClick={() => setLocation('/')}
-              data-testid="button-back-home"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
             <div className="text-xl font-bold text-primary">SupplySim AI</div>
           </div>
           <div className="flex items-center gap-2">

@@ -144,10 +144,10 @@ export default function Game() {
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => navigate(`/game/${gameId}`)}
-                  data-testid="button-back-game"
+                  onClick={() => navigate(`/lobby`)}
+                  data-testid="button-back-lobby"
                 >
-                  Back to Game
+                  Back to Lobby
                 </Button>
               </div>
             </CardContent>
