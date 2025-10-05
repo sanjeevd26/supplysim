@@ -229,7 +229,7 @@ export default function DecisionCenter() {
     });
   };
 
-  const handleForecastPaste = (
+  const handleForecastPaste = async (
     e: React.ClipboardEvent<HTMLInputElement>,
     currentCombo: any,
     currentTdp: number,
@@ -244,6 +244,9 @@ export default function DecisionCenter() {
     
     // Prevent default paste behavior
     e.preventDefault();
+    
+    // Collect all updates to batch them
+    const updates: Array<{region: string, depot: string, product: string, tdp: number, value: number}> = [];
     
     rows.forEach((row, rowOffset) => {
       const values = row.split(/[\t,]/).map(v => v.trim()).filter(v => v);
@@ -262,10 +265,35 @@ export default function DecisionCenter() {
         
         const numValue = parseInt(value);
         if (!isNaN(numValue) && numValue >= 0) {
-          saveForecast(targetCombo.region, targetCombo.depot, targetCombo.product, targetTdp, value);
+          updates.push({
+            region: targetCombo.region,
+            depot: targetCombo.depot,
+            product: targetCombo.product,
+            tdp: targetTdp,
+            value: numValue
+          });
         }
       });
     });
+    
+    // Execute all updates in parallel without showing toasts
+    if (updates.length > 0) {
+      await Promise.all(updates.map(update => 
+        apiRequest("POST", `/api/games/${gameId}/forecasts`, {
+          teamId: myTeam.id,
+          gameId,
+          round: game.currentRound,
+          region: update.region,
+          depot: update.depot,
+          product: update.product,
+          [`tdp${update.tdp}`]: update.value,
+        })
+      ));
+      
+      // Invalidate once after all updates
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "forecasts"] });
+      toast({ title: `${updates.length} forecast value${updates.length > 1 ? 's' : ''} pasted successfully` });
+    }
   };
 
   // Helper functions for marketing
