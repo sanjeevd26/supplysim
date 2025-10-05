@@ -602,97 +602,77 @@ export default function Briefing() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Current Inventory Levels</CardTitle>
+              <CardTitle>Current Inventory (Units)</CardTitle>
               <CardDescription>
-                Current inventory at each location for all teams, products, rounds, and TDPs.
+                Total inventory at depot locations, aggregated across all time periods.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex justify-end mb-4">
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={() => {
-                    if (!locationInventory || !locations || !products) return;
-                    
-                    const csvData = locationInventory.map(inv => {
-                      const location = locations.find(l => l.id === inv.locationId);
-                      const product = products.find(p => p.id === inv.productId);
-                      return {
-                        'Team ID': inv.teamId,
-                        Round: inv.round,
-                        TDP: inv.tdp,
-                        Location: location?.name || 'Unknown',
-                        'Location Type': location?.type || 'Unknown',
-                        Region: location ? getRegionName(location.regionId) : 'N/A',
-                        Category: getCategoryName(product?.categoryId || ''),
-                        Product: getProductName(inv.productId),
-                        Quantity: inv.quantity
-                      };
-                    });
-                    
-                    const headers = Object.keys(csvData[0] || {});
-                    const csvContent = [
-                      headers.join(','),
-                      ...csvData.map(row => headers.map(h => row[h as keyof typeof row]).join(','))
-                    ].join('\n');
-                    
-                    const blob = new Blob([csvContent], { type: 'text/csv' });
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = 'inventory-data.csv';
-                    a.click();
-                    window.URL.revokeObjectURL(url);
-                  }}
-                  data-testid="button-download-inventory-data"
-                >
-                  <Download className="h-4 w-4 mr-2" />
-                  Download as CSV
-                </Button>
-              </div>
-              {locationInventory && locationInventory.length > 0 ? (
-                <div className="max-h-96 overflow-y-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Round</TableHead>
-                        <TableHead>TDP</TableHead>
-                        <TableHead>Location</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Region</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead>Product</TableHead>
-                        <TableHead className="text-right">Quantity</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {locationInventory.slice(0, 100).map((inv, idx) => {
-                        const location = locations?.find(l => l.id === inv.locationId);
-                        const product = products?.find(p => p.id === inv.productId);
-                        
-                        return (
-                          <TableRow key={idx}>
-                            <TableCell>{inv.round}</TableCell>
-                            <TableCell>{inv.tdp}</TableCell>
-                            <TableCell>{location?.name || 'Unknown'}</TableCell>
-                            <TableCell>
-                              <Badge variant={location?.type === 'factory' ? 'default' : location?.type === 'hub' ? 'secondary' : 'outline'}>
-                                {location?.type || 'Unknown'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>{location ? getRegionName(location.regionId) : 'N/A'}</TableCell>
-                            <TableCell>{getCategoryName(product?.categoryId || '')}</TableCell>
-                            <TableCell>{getProductName(inv.productId)}</TableCell>
-                            <TableCell className="text-right" data-testid={`text-inventory-quantity-${idx}`}>{inv.quantity.toLocaleString()}</TableCell>
-                          </TableRow>
+              {locationInventory && locationInventory.length > 0 && locations && products && regions ? (() => {
+                const depotLocations = locations.filter(l => l.type === 'depot');
+                
+                const aggregatedData = new Map<string, number>();
+                locationInventory.forEach(inv => {
+                  const location = locations.find(l => l.id === inv.locationId);
+                  if (location?.type === 'depot') {
+                    const key = `${location.regionId}-${inv.productId}-${inv.locationId}`;
+                    const current = aggregatedData.get(key) || 0;
+                    aggregatedData.set(key, current + inv.quantity);
+                  }
+                });
+                
+                return (
+                  <div className="space-y-8">
+                    {regions.map(region => {
+                      const regionDepots = depotLocations.filter(d => d.regionId === region.id);
+                      if (regionDepots.length === 0) return null;
+                      
+                      const regionProducts = products?.filter(p => {
+                        return Array.from(aggregatedData.keys()).some(key => 
+                          key.startsWith(`${region.id}-${p.id}-`)
                         );
-                      })}
-                    </TableBody>
-                  </Table>
-                  <p className="text-sm text-muted-foreground mt-2">Showing first 100 records</p>
-                </div>
-              ) : (
+                      }) || [];
+                      
+                      if (regionProducts.length === 0) return null;
+                      
+                      return (
+                        <div key={region.id}>
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead className="bg-black text-white dark:bg-white dark:text-black font-semibold">Region</TableHead>
+                                <TableHead className="bg-black text-white dark:bg-white dark:text-black font-semibold">Product</TableHead>
+                                {regionDepots.map(depot => (
+                                  <TableHead key={depot.id} className="bg-black text-white dark:bg-white dark:text-black text-right font-semibold">
+                                    {depot.name}
+                                  </TableHead>
+                                ))}
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {regionProducts.map((product, idx) => (
+                                <TableRow key={product.id} className={idx % 2 === 0 ? 'bg-muted/50' : ''}>
+                                  <TableCell className="font-medium">{region.name}</TableCell>
+                                  <TableCell>{product.name}</TableCell>
+                                  {regionDepots.map(depot => {
+                                    const key = `${region.id}-${product.id}-${depot.id}`;
+                                    const quantity = aggregatedData.get(key) || 0;
+                                    return (
+                                      <TableCell key={depot.id} className="text-right" data-testid={`text-inventory-${region.name}-${product.name}-${depot.name}`}>
+                                        {quantity.toLocaleString()}
+                                      </TableCell>
+                                    );
+                                  })}
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })() : (
                 <div className="text-center text-muted-foreground py-8">
                   No inventory data available yet. Inventory will be recorded once the game starts.
                 </div>
