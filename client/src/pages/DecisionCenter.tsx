@@ -622,6 +622,8 @@ export default function DecisionCenter() {
                   currentRound={game.currentRound}
                   isSubmitted={isSubmitted}
                   onSave={saveTruckMutation.mutate}
+                  locations={locations}
+                  regions={regions}
                 />
               </CardContent>
             </Card>
@@ -1040,122 +1042,235 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
 }
 
 // Trucking Table Component
-function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmitted, onSave }: any) {
-  const [localBookings, setLocalBookings] = useState<any[]>([]);
+function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions }: any) {
+  const [rows, setRows] = useState<any[]>([]);
 
-  const getBooking = (routeId: string, truckType: string) => {
-    const key = `${routeId}-${truckType}`;
-    const local = localBookings.find((b: any) => b.key === key);
-    if (local) return local;
+  // Initialize rows from existing bookings
+  useEffect(() => {
+    const existingRows = bookings
+      .filter((b: any) => b.teamId === teamId && b.round === currentRound)
+      .map((b: any) => ({
+        id: `${b.fromLocationId}-${b.toLocationId}-${b.tdp}`,
+        regionId: locations.find((l: any) => l.id === b.fromLocationId)?.regionId || '',
+        sourceId: b.fromLocationId || '',
+        destinationId: b.toLocationId || '',
+        tdp: b.tdp || 1,
+        trucks30P: b.truckType === '30' ? b.numberOfTrucks : 0,
+        trucks60P: b.truckType === '60' ? b.numberOfTrucks : 0,
+      }));
     
-    const route = routes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
-    const existing = bookings.find(
-      (b: any) => b.teamId === teamId && b.round === currentRound && 
-      b.fromLocationId === route?.fromLocationId && b.toLocationId === route?.toLocationId &&
-      b.truckType === truckType
+    if (existingRows.length > 0) {
+      setRows(existingRows);
+    } else {
+      setRows([{
+        id: `new-${Date.now()}-${Math.random()}`,
+        regionId: regions[0]?.id || '',
+        sourceId: '',
+        destinationId: '',
+        tdp: 1,
+        trucks30P: 0,
+        trucks60P: 0,
+      }]);
+    }
+  }, [bookings, teamId, currentRound, locations, regions]);
+
+  const addRow = () => {
+    setRows([...rows, {
+      id: `new-${Date.now()}-${Math.random()}`,
+      regionId: regions[0]?.id || '',
+      sourceId: '',
+      destinationId: '',
+      tdp: 1,
+      trucks30P: 0,
+      trucks60P: 0,
+    }]);
+  };
+
+  const updateRow = (index: number, field: string, value: any) => {
+    const newRows = [...rows];
+    newRows[index] = { ...newRows[index], [field]: value };
+    
+    // Reset dependent fields when parent changes
+    if (field === 'regionId') {
+      newRows[index].sourceId = '';
+      newRows[index].destinationId = '';
+    } else if (field === 'sourceId') {
+      newRows[index].destinationId = '';
+    }
+    
+    setRows(newRows);
+    
+    // Auto-save the row
+    saveRow(newRows[index]);
+  };
+
+  const saveRow = (row: any) => {
+    if (!row.sourceId || !row.destinationId) return;
+    
+    // Save 30P truck booking if quantity > 0
+    if (row.trucks30P > 0) {
+      onSave({
+        teamId,
+        gameId,
+        round: currentRound,
+        tdp: parseInt(row.tdp),
+        fromLocationId: row.sourceId,
+        toLocationId: row.destinationId,
+        truckType: '30',
+        numberOfTrucks: parseInt(row.trucks30P) || 0,
+      });
+    }
+    
+    // Save 60P truck booking if quantity > 0
+    if (row.trucks60P > 0) {
+      onSave({
+        teamId,
+        gameId,
+        round: currentRound,
+        tdp: parseInt(row.tdp),
+        fromLocationId: row.sourceId,
+        toLocationId: row.destinationId,
+        truckType: '60',
+        numberOfTrucks: parseInt(row.trucks60P) || 0,
+      });
+    }
+  };
+
+  const getSourceOptions = (regionId: string) => {
+    return locations.filter((l: any) => 
+      l.regionId === regionId && (l.type === 'factory' || l.type === 'hub')
     );
-    
-    return existing || { tdp: 1, numberOfTrucks: 0, key };
   };
 
-  const updateBooking = (routeId: string, truckType: string, field: string, value: any) => {
-    const key = `${routeId}-${truckType}`;
-    const booking = getBooking(routeId, truckType);
-    const updated = { ...booking, [field]: value, key };
+  const getDestinationOptions = (sourceId: string) => {
+    if (!sourceId) return [];
     
-    setLocalBookings((prev: any[]) => {
-      const filtered = prev.filter((b: any) => b.key !== key);
-      return [...filtered, updated];
-    });
-  };
-
-  const saveBooking = (routeId: string, truckType: string) => {
-    const route = routes.find((r: any) => (r.fromLocationId + '-' + r.toLocationId) === routeId);
-    if (!route) return;
-
-    const booking = getBooking(routeId, truckType);
-    onSave({
-      teamId,
-      gameId,
-      round: currentRound,
-      tdp: parseInt(booking.tdp),
-      fromLocationId: route.fromLocationId,
-      toLocationId: route.toLocationId,
-      truckType,
-      numberOfTrucks: parseInt(booking.numberOfTrucks) || 0,
-    });
-
-    const key = `${routeId}-${truckType}`;
-    setLocalBookings((prev: any[]) => prev.filter((b: any) => b.key !== key));
+    const connectedRoutes = routes.filter((r: any) => r.fromLocationId === sourceId);
+    const destinationIds = connectedRoutes.map((r: any) => r.toLocationId);
+    
+    return locations.filter((l: any) => 
+      destinationIds.includes(l.id) && (l.type === 'hub' || l.type === 'depot')
+    );
   };
 
   return (
-    <div className="border rounded-lg overflow-hidden">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-48">From</TableHead>
-            <TableHead className="w-48">To</TableHead>
-            <TableHead className="w-32">Truck Type</TableHead>
-            <TableHead className="w-24">TDP</TableHead>
-            <TableHead className="w-32">Number of Trucks</TableHead>
-            <TableHead className="w-24">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {routes.flatMap((route: any) => {
-            const routeId = route.fromLocationId + '-' + route.toLocationId;
-            return ['30', '60'].map((truckType) => {
-              const booking = getBooking(routeId, truckType);
-              
-              return (
-                <TableRow key={`${routeId}-${truckType}`}>
-                  <TableCell className="font-medium text-sm">{route.fromLocation}</TableCell>
-                  <TableCell className="text-sm">{route.toLocation}</TableCell>
-                  <TableCell className="text-sm">{truckType}-pallet</TableCell>
-                  <TableCell className="p-1">
-                    <Select
-                      value={booking.tdp?.toString()}
-                      onValueChange={(val) => updateBooking(routeId, truckType, 'tdp', val)}
-                      disabled={isSubmitted}
-                    >
-                      <SelectTrigger className="h-8">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1</SelectItem>
-                        <SelectItem value="2">2</SelectItem>
-                        <SelectItem value="3">3</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="p-1">
-                    <Input
-                      type="number"
-                      min="0"
-                      className="h-8"
-                      value={booking.numberOfTrucks}
-                      onChange={(e) => updateBooking(routeId, truckType, 'numberOfTrucks', e.target.value)}
-                      disabled={isSubmitted}
-                    />
-                  </TableCell>
-                  <TableCell className="p-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => saveBooking(routeId, truckType)}
-                      disabled={isSubmitted}
-                      data-testid={`button-save-truck-${routeId}-${truckType}`}
-                    >
-                      <Save className="h-3 w-3" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              );
-            });
-          })}
-        </TableBody>
-      </Table>
+    <div className="space-y-4">
+      <div className="border rounded-lg overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-36">Region</TableHead>
+              <TableHead className="w-40">Source</TableHead>
+              <TableHead className="w-40">Destination</TableHead>
+              <TableHead className="w-28">TDP</TableHead>
+              <TableHead className="w-32">30P Trucks</TableHead>
+              <TableHead className="w-32">60P Trucks</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row: any, index: number) => (
+              <TableRow key={row.id} data-testid={`row-trucking-${index}`}>
+                <TableCell className="p-1">
+                  <Select
+                    value={row.regionId}
+                    onValueChange={(val) => updateRow(index, 'regionId', val)}
+                    disabled={isSubmitted}
+                  >
+                    <SelectTrigger className="h-8" data-testid={`select-region-${index}`}>
+                      <SelectValue placeholder="Select region" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {regions.map((r: any) => (
+                        <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
+                  <Select
+                    value={row.sourceId}
+                    onValueChange={(val) => updateRow(index, 'sourceId', val)}
+                    disabled={isSubmitted || !row.regionId}
+                  >
+                    <SelectTrigger className="h-8" data-testid={`select-source-${index}`}>
+                      <SelectValue placeholder="Select source" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getSourceOptions(row.regionId).map((l: any) => (
+                        <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
+                  <Select
+                    value={row.destinationId}
+                    onValueChange={(val) => updateRow(index, 'destinationId', val)}
+                    disabled={isSubmitted || !row.sourceId}
+                  >
+                    <SelectTrigger className="h-8" data-testid={`select-destination-${index}`}>
+                      <SelectValue placeholder="Select destination" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getDestinationOptions(row.sourceId).map((l: any) => (
+                        <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
+                  <Select
+                    value={row.tdp?.toString()}
+                    onValueChange={(val) => updateRow(index, 'tdp', val)}
+                    disabled={isSubmitted}
+                  >
+                    <SelectTrigger className="h-8" data-testid={`select-tdp-${index}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">TDP1</SelectItem>
+                      <SelectItem value="2">TDP2</SelectItem>
+                      <SelectItem value="3">TDP3</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="p-1">
+                  <Input
+                    type="number"
+                    min="0"
+                    className="h-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    value={row.trucks30P}
+                    onChange={(e) => updateRow(index, 'trucks30P', e.target.value)}
+                    disabled={isSubmitted}
+                    data-testid={`input-30p-${index}`}
+                  />
+                </TableCell>
+                <TableCell className="p-1">
+                  <Input
+                    type="number"
+                    min="0"
+                    className="h-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    value={row.trucks60P}
+                    onChange={(e) => updateRow(index, 'trucks60P', e.target.value)}
+                    disabled={isSubmitted}
+                    data-testid={`input-60p-${index}`}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      
+      {!isSubmitted && (
+        <Button 
+          variant="outline" 
+          onClick={addRow}
+          data-testid="button-add-trucking-row"
+        >
+          + Add Row
+        </Button>
+      )}
     </div>
   );
 }
