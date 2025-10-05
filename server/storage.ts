@@ -1341,9 +1341,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: riverton.id,
       toLocationId: evercrest.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 500,
-      truck60Cost: 800,
+      truck30Cost: 1000,
+      truck60Cost: 1900,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1352,9 +1353,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: virelia.id,
       toLocationId: evercrest.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 500,
-      truck60Cost: 800,
+      truck30Cost: 1000,
+      truck60Cost: 1900,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1363,9 +1365,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: evercrest.id,
       toLocationId: oasisCity.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 400,
-      truck60Cost: 650,
+      truck30Cost: 1000,
+      truck60Cost: 1900,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1374,9 +1377,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: evercrest.id,
       toLocationId: windmere.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 450,
-      truck60Cost: 700,
+      truck30Cost: 1000,
+      truck60Cost: 1900,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1385,9 +1389,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: evercrest.id,
       toLocationId: brookhaven.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 500,
-      truck60Cost: 750,
+      truck30Cost: 1000,
+      truck60Cost: 1900,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1397,9 +1402,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: emberdale.id,
       toLocationId: evercrest.id,
+      categoryId: nutritionCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 500,
-      truck60Cost: 800,
+      truck30Cost: 1000,
+      truck60Cost: 1900,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1409,9 +1415,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: navanya.id,
       toLocationId: duniyabad.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 600,
-      truck60Cost: 950,
+      truck30Cost: 800,
+      truck60Cost: 1520,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1420,9 +1427,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: duniyabad.id,
       toLocationId: indranagar.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 450,
-      truck60Cost: 700,
+      truck30Cost: 800,
+      truck60Cost: 1520,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1431,9 +1439,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: duniyabad.id,
       toLocationId: nizamgarh.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 500,
-      truck60Cost: 750,
+      truck30Cost: 800,
+      truck60Cost: 1520,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1442,9 +1451,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: pimpor.id,
       toLocationId: itahalli.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 600,
-      truck60Cost: 950,
+      truck30Cost: 800,
+      truck60Cost: 1520,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1453,9 +1463,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: itahalli.id,
       toLocationId: indranagar.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 450,
-      truck60Cost: 700,
+      truck30Cost: 800,
+      truck60Cost: 1520,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1464,9 +1475,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: itahalli.id,
       toLocationId: aliyur.id,
+      categoryId: personalCareCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 500,
-      truck60Cost: 750,
+      truck30Cost: 800,
+      truck60Cost: 1520,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1476,9 +1488,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: vidyapur.id,
       toLocationId: duniyabad.id,
+      categoryId: nutritionCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 600,
-      truck60Cost: 950,
+      truck30Cost: 800,
+      truck60Cost: 1520,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
@@ -1487,9 +1500,10 @@ export class MemStorage implements IStorage {
       gameId,
       fromLocationId: vidyapur.id,
       toLocationId: itahalli.id,
+      categoryId: nutritionCategory.id,
       leadTimeTDPs: 1,
-      truck30Cost: 600,
-      truck60Cost: 950,
+      truck30Cost: 800,
+      truck60Cost: 1520,
       truck30Efficiency: 0.95,
       truck60Efficiency: 0.90
     });
