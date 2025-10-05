@@ -116,6 +116,18 @@ const NUTRITION_SUFFIXES = [
   'Nutrition', 'Health', 'Strength', 'Fit', 'Performance', 'Build', 'Edge', 'Zone', 'Drive'
 ];
 
+// Company name vocabulary
+const COMPANY_PREFIXES = [
+  'Bright', 'Nova', 'Alpha', 'Apex', 'Crown', 'Summit', 'Prime', 'Elite',
+  'Global', 'Unity', 'Stellar', 'Nexus', 'Horizon', 'Pinnacle', 'Vertex', 'Zenith',
+  'Cascade', 'Aurora', 'Titan', 'Omega', 'Vista', 'Quantum', 'Crystal', 'Phoenix'
+];
+
+const COMPANY_SUFFIXES = [
+  'side', 'star', 'corp', 'group', 'world', 'global', 'industries', 'solutions',
+  'ventures', 'enterprises', 'holdings', 'partners', 'systems', 'brands', 'products', 'works'
+];
+
 // Helper to pick unique items from array
 function pickUnique<T>(
   rng: () => number,
@@ -204,7 +216,26 @@ function generateProductName(
   return name;
 }
 
+// Generate company name
+function generateCompanyName(rng: () => number, used: Set<string>): string {
+  let name = '';
+  let attempts = 0;
+  
+  while ((!name || used.has(name)) && attempts < 100) {
+    const prefix = COMPANY_PREFIXES[Math.floor(rng() * COMPANY_PREFIXES.length)];
+    const suffix = COMPANY_SUFFIXES[Math.floor(rng() * COMPANY_SUFFIXES.length)];
+    
+    // Capitalize suffix for proper company name format
+    const capitalizedSuffix = suffix.charAt(0).toUpperCase() + suffix.slice(1);
+    name = prefix + capitalizedSuffix;
+    attempts++;
+  }
+  used.add(name);
+  return name + ' Corporation';
+}
+
 export interface GeneratedNames {
+  companyName: string;
   regions: Array<{
     name: string;
     capital: string;
@@ -233,6 +264,9 @@ export function generateNamesForGame(gameId: string): GeneratedNames {
   const seed = hashCode(gameId);
   const rng = mulberry32(seed);
   const usedNames = new Set<string>();
+  
+  // Generate company name
+  const companyName = generateCompanyName(rng, usedNames);
   
   // Generate 2 regions
   const regions = [
@@ -289,6 +323,7 @@ export function generateNamesForGame(gameId: string): GeneratedNames {
   ];
   
   return {
+    companyName,
     regions,
     factories,
     hubs,

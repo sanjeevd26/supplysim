@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import type { Game, Region, Location, Product, Category, ProductionLine, Route, SalesHistory } from "@shared/schema";
+import { generateNamesForGame } from "@shared/nameGenerator";
+import { useMemo } from "react";
 
 export default function Briefing() {
 
@@ -17,6 +19,18 @@ export default function Briefing() {
   const userGame = games?.find(g => 
     g.status === 'setup' || g.status === 'waiting' || g.status === 'in-progress'
   );
+
+  // Generate company name deterministically from game ID
+  const companyName = useMemo(() => {
+    if (!userGame?.id) return 'Brightside Corporation';
+    return generateNamesForGame(userGame.id).companyName;
+  }, [userGame?.id]);
+
+  // Extract founder's first name from company name (e.g., "BrightSide Corporation" -> "Bright")
+  const founderFirstName = useMemo(() => {
+    const baseName = companyName.replace(' Corporation', '');
+    return baseName.replace(/([A-Z][a-z]+).*/, '$1');
+  }, [companyName]);
 
   const { data: regions } = useQuery<Region[]>({
     queryKey: ['/api/games', userGame?.id, 'regions'],
@@ -183,7 +197,7 @@ export default function Briefing() {
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                Welcome to Brightside Corporation. You are taking over from the previous supply chain management team of Brightside's Personal Care category and have been given a year to transform their current Supply Chain Management with a management review after each month (1 round of simulation). In order to set you up for success, we have provided you with all the necessary financial and background information on the company you are now leading.
+                Welcome to {companyName}. You are taking over from the previous supply chain management team of {companyName}'s Personal Care category and have been given a year to transform their current Supply Chain Management with a management review after each month (1 round of simulation). In order to set you up for success, we have provided you with all the necessary financial and background information on the company you are now leading.
               </p>
             </CardContent>
           </Card>
@@ -194,10 +208,10 @@ export default function Briefing() {
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                Brightside Corporation is a listed consumer products company of significant size, with a long global history. Founded in 1960 by Ben Brightside and headquartered in {regions?.find(r => r.marketType === 'developed')?.capital || 'Aethelgard'}, Brightside employs 28,700 people worldwide and has historically grown via the acquisition of smaller CPG companies. The Brightside family currently still owns 23%, while the rest of the shares are owned by international institutional investors and individual shareholders. As ownership of the company is fragmented, and in light of the company recently falling below expectations, activist shareholders have shown interest in acquiring an equity stake in Brightside Corporation.
+                {companyName} is a listed consumer products company of significant size, with a long global history. Founded in 1960 by {founderFirstName} {companyName.replace(' Corporation', '')} and headquartered in {regions?.find(r => r.marketType === 'developed')?.capital || 'Aethelgard'}, {companyName.replace(' Corporation', '')} employs 28,700 people worldwide and has historically grown via the acquisition of smaller CPG companies. The {companyName.replace(' Corporation', '')} family currently still owns 23%, while the rest of the shares are owned by international institutional investors and individual shareholders. As ownership of the company is fragmented, and in light of the company recently falling below expectations, activist shareholders have shown interest in acquiring an equity stake in {companyName}.
               </p>
               <p className="text-muted-foreground mt-4">
-                Brightside is primarily active in the {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} region, a developed market with stable government and regulatory bodies, and to a lesser extent in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}, an emerging market with high growth potential, which it entered two decades ago. Considering the macro-economics and per-capita income in the markets, Brightside caters to a much wider population in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} compared to {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}, where the price sensitivity is higher and local players have a strong presence because of that.
+                {companyName.replace(' Corporation', '')} is primarily active in the {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} region, a developed market with stable government and regulatory bodies, and to a lesser extent in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}, an emerging market with high growth potential, which it entered two decades ago. Considering the macro-economics and per-capita income in the markets, {companyName.replace(' Corporation', '')} caters to a much wider population in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} compared to {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}, where the price sensitivity is higher and local players have a strong presence because of that.
               </p>
             </CardContent>
           </Card>
@@ -208,13 +222,13 @@ export default function Briefing() {
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                In the past few months, Brightside's previous SC management team has been struggling to keep the Demand – Supply balance. While some of the products in their portfolio have low service levels, some have high inventories as well.
+                In the past few months, {companyName.replace(' Corporation', '')}'s previous SC management team has been struggling to keep the Demand – Supply balance. While some of the products in their portfolio have low service levels, some have high inventories as well.
               </p>
               <p className="text-muted-foreground mt-4">
                 They have been replaced because of this non-performance and the management expects you to turn it around in the next {userGame.totalRounds} months. This is due to a perceived lack of innovation in managing the supply chain, a stagnating economy in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} and disappointing growth in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'} inspite of a robust growing market.
               </p>
               <p className="text-muted-foreground mt-4">
-                The declining sales volume in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} is primarily due to economic uncertainty leading to increased price sensitivity of consumers. These value conscious consumers and reduced brand loyalty have made it harder for large incumbent Consumer Products companies such as Brightside to maintain market share. In addition, Brightside has experienced increased competitive pressures from discounters, value-for-money private labels, and local, niche craft companies. However, the growth forecasts in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'} are encouraging and the market is expected to exhibit strong growth in the upcoming years.
+                The declining sales volume in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} is primarily due to economic uncertainty leading to increased price sensitivity of consumers. These value conscious consumers and reduced brand loyalty have made it harder for large incumbent Consumer Products companies such as {companyName.replace(' Corporation', '')} to maintain market share. In addition, {companyName.replace(' Corporation', '')} has experienced increased competitive pressures from discounters, value-for-money private labels, and local, niche craft companies. However, the growth forecasts in {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'} are encouraging and the market is expected to exhibit strong growth in the upcoming years.
               </p>
             </CardContent>
           </Card>
@@ -269,7 +283,7 @@ export default function Briefing() {
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground mb-4">
-                Brightside is a large global manufacturer and supplier of consumer goods designed to be sold through both brick-and-mortar and online retail channels. The company makes a variety of products within two overall categories: {categories?.map(c => c.name).join(' and ')}. These products are sold both in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} and {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}.
+                {companyName.replace(' Corporation', '')} is a large global manufacturer and supplier of consumer goods designed to be sold through both brick-and-mortar and online retail channels. The company makes a variety of products within two overall categories: {categories?.map(c => c.name).join(' and ')}. These products are sold both in {regions?.find(r => r.marketType === 'developed')?.name || 'Aethelgard'} and {regions?.find(r => r.marketType === 'emerging')?.name || 'Veridia Expanse'}.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {categories?.map(category => (
