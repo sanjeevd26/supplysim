@@ -608,18 +608,20 @@ export default function Briefing() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {locationInventory && locationInventory.length > 0 && locations && products && regions ? (() => {
+              {locations && products && regions ? (() => {
                 const depotLocations = locations.filter(l => l.type === 'depot');
                 
                 const aggregatedData = new Map<string, number>();
-                locationInventory.forEach(inv => {
-                  const location = locations.find(l => l.id === inv.locationId);
-                  if (location?.type === 'depot') {
-                    const key = `${location.regionId}-${inv.productId}-${inv.locationId}`;
-                    const current = aggregatedData.get(key) || 0;
-                    aggregatedData.set(key, current + inv.quantity);
-                  }
-                });
+                if (locationInventory && locationInventory.length > 0) {
+                  locationInventory.forEach(inv => {
+                    const location = locations.find(l => l.id === inv.locationId);
+                    if (location?.type === 'depot') {
+                      const key = `${location.regionId}-${inv.productId}-${inv.locationId}`;
+                      const current = aggregatedData.get(key) || 0;
+                      aggregatedData.set(key, current + inv.quantity);
+                    }
+                  });
+                }
                 
                 return (
                   <div className="space-y-8">
@@ -627,31 +629,23 @@ export default function Briefing() {
                       const regionDepots = depotLocations.filter(d => d.regionId === region.id);
                       if (regionDepots.length === 0) return null;
                       
-                      const regionProducts = products?.filter(p => {
-                        return Array.from(aggregatedData.keys()).some(key => 
-                          key.startsWith(`${region.id}-${p.id}-`)
-                        );
-                      }) || [];
-                      
-                      if (regionProducts.length === 0) return null;
-                      
                       return (
                         <div key={region.id}>
                           <Table>
                             <TableHeader>
                               <TableRow>
-                                <TableHead className="bg-black text-white dark:bg-white dark:text-black font-semibold">Region</TableHead>
-                                <TableHead className="bg-black text-white dark:bg-white dark:text-black font-semibold">Product</TableHead>
+                                <TableHead>Region</TableHead>
+                                <TableHead>Product</TableHead>
                                 {regionDepots.map(depot => (
-                                  <TableHead key={depot.id} className="bg-black text-white dark:bg-white dark:text-black text-right font-semibold">
+                                  <TableHead key={depot.id} className="text-right">
                                     {depot.name}
                                   </TableHead>
                                 ))}
                               </TableRow>
                             </TableHeader>
                             <TableBody>
-                              {regionProducts.map((product, idx) => (
-                                <TableRow key={product.id} className={idx % 2 === 0 ? 'bg-muted/50' : ''}>
+                              {products.map((product) => (
+                                <TableRow key={product.id}>
                                   <TableCell className="font-medium">{region.name}</TableCell>
                                   <TableCell>{product.name}</TableCell>
                                   {regionDepots.map(depot => {
