@@ -133,7 +133,7 @@ export default function MatrixNetworkDiagram({
             {/* Category Label */}
             <div className="flex items-center justify-center">
               <div className="transform -rotate-180 text-lg font-bold text-center bg-primary text-primary-foreground px-3 py-8 rounded-md" style={{ writingMode: 'vertical-rl' }}>
-                {truncateName(category.name).toUpperCase()}
+                {category.name.toUpperCase()}
               </div>
             </div>
 
