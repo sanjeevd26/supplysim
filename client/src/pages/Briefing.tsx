@@ -605,23 +605,22 @@ export default function Briefing() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>From</TableHead>
-                      <TableHead>To</TableHead>
-                      <TableHead>Category</TableHead>
+                      <TableHead>Region</TableHead>
                       <TableHead className="text-right">30P Cost</TableHead>
                       <TableHead className="text-right">60P Cost</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {routes?.map(route => (
-                      <TableRow key={route.id}>
-                        <TableCell>{getLocationName(route.fromLocationId)}</TableCell>
-                        <TableCell>{getLocationName(route.toLocationId)}</TableCell>
-                        <TableCell>{getCategoryName(route.categoryId)}</TableCell>
-                        <TableCell className="text-right">${route.truck30Cost}</TableCell>
-                        <TableCell className="text-right">${route.truck60Cost}</TableCell>
-                      </TableRow>
-                    ))}
+                    <TableRow>
+                      <TableCell>Developed</TableCell>
+                      <TableCell className="text-right">1000</TableCell>
+                      <TableCell className="text-right">1900</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Emerging</TableCell>
+                      <TableCell className="text-right">800</TableCell>
+                      <TableCell className="text-right">1520</TableCell>
+                    </TableRow>
                   </TableBody>
                 </Table>
               </div>
