@@ -3,7 +3,7 @@ import { useLocation, useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play, ClipboardCheck } from "lucide-react";
+import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play, ClipboardCheck, Lock } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -83,6 +83,27 @@ export default function Game() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
       toast({ title: "Timer resumed" });
+    },
+  });
+
+  const lockRoundMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/lock-round`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({ 
+        title: "Round Locked",
+        description: "Players can no longer submit decisions. You can now review submissions and process results."
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to lock round",
+        variant: "destructive",
+      });
     },
   });
 
@@ -177,29 +198,40 @@ export default function Game() {
                     />
                   </div>
                   {isAdmin && (
-                    game.isTimerPaused ? (
+                    <>
+                      {game.isTimerPaused ? (
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => resumeTimerMutation.mutate()}
+                          disabled={resumeTimerMutation.isPending}
+                          data-testid="button-resume-timer"
+                        >
+                          <Play className="h-4 w-4 mr-1" />
+                          Resume
+                        </Button>
+                      ) : (
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => pauseTimerMutation.mutate()}
+                          disabled={pauseTimerMutation.isPending}
+                          data-testid="button-pause-timer"
+                        >
+                          <Pause className="h-4 w-4 mr-1" />
+                          Pause
+                        </Button>
+                      )}
                       <Button 
                         size="sm" 
-                        variant="outline"
-                        onClick={() => resumeTimerMutation.mutate()}
-                        disabled={resumeTimerMutation.isPending}
-                        data-testid="button-resume-timer"
+                        onClick={() => lockRoundMutation.mutate()}
+                        disabled={lockRoundMutation.isPending}
+                        data-testid="button-lock-round"
                       >
-                        <Play className="h-4 w-4 mr-1" />
-                        Resume
+                        <Lock className="h-4 w-4 mr-1" />
+                        Lock Round
                       </Button>
-                    ) : (
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => pauseTimerMutation.mutate()}
-                        disabled={pauseTimerMutation.isPending}
-                        data-testid="button-pause-timer"
-                      >
-                        <Pause className="h-4 w-4 mr-1" />
-                        Pause
-                      </Button>
-                    )
+                    </>
                   )}
                 </div>
               )}
