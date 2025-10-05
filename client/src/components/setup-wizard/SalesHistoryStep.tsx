@@ -351,8 +351,9 @@ export default function SalesHistoryStep({ gameId, salesHistory, products, locat
         try {
           const result = await apiRequest('POST', `/api/games/${gameId}/sales-history`, validated[i]);
           results.push(result);
-        } catch (err: any) {
-          allErrors.push(`Upload failed for valid record ${i + 1}: ${err.message || 'Unknown error'}`);
+        } catch (err: unknown) {
+          const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+          allErrors.push(`Upload failed for valid record ${i + 1}: ${errorMessage}`);
           // Continue with remaining records instead of aborting
         }
       }
