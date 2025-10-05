@@ -32,7 +32,7 @@ import { Pencil, Save, X, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2 } from "
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useTableSort } from "@/hooks/use-table-sort";
-import type { ProductionLine, Location, Product, Category } from "@shared/schema";
+import type { ProductionLine, Location, Product, Category, Region } from "@shared/schema";
 
 interface ProductionLinesStepProps {
   gameId: string;
@@ -40,9 +40,10 @@ interface ProductionLinesStepProps {
   locations: Location[];
   products: Product[];
   categories: Category[];
+  regions: Region[];
 }
 
-export default function ProductionLinesStep({ gameId, productionLines, locations, products, categories }: ProductionLinesStepProps) {
+export default function ProductionLinesStep({ gameId, productionLines, locations, products, categories, regions }: ProductionLinesStepProps) {
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<ProductionLine>>({});
@@ -58,12 +59,20 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
     factory: '',
     name: '',
     capacity: '',
+    region: '',
     products: '',
     category: ''
   });
 
   const getLocationName = (locationId: string) => {
     return locations.find(l => l.id === locationId)?.name || 'Unknown';
+  };
+
+  const getRegionName = (locationId: string) => {
+    const location = locations.find(l => l.id === locationId);
+    if (!location) return 'Unknown';
+    const region = regions.find(r => r.id === location.regionId);
+    return region?.name || 'Unknown';
   };
 
   const getProductNames = (productIds: string[]) => {
@@ -123,6 +132,10 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
     }
     if (filters.name && !line.name.toLowerCase().includes(filters.name.toLowerCase())) return false;
     if (filters.capacity && !line.capacityPerTDP.toString().includes(filters.capacity)) return false;
+    if (filters.region) {
+      const regionName = getRegionName(line.factoryId).toLowerCase();
+      if (!regionName.includes(filters.region.toLowerCase())) return false;
+    }
     if (filters.products) {
       const productNames = getProductNames(line.productIds).toLowerCase();
       if (!productNames.includes(filters.products.toLowerCase())) return false;
@@ -354,6 +367,7 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
         <TableHeader>
           <TableRow>
             <SortableHeader column="factoryId">Factory</SortableHeader>
+            <TableHead>Region</TableHead>
             <SortableHeader column="name">Line Name</SortableHeader>
             <SortableHeader column="capacityPerTDP">Capacity/TDP (units)</SortableHeader>
             <TableHead>Category</TableHead>
@@ -368,6 +382,15 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
                 onChange={(e) => setFilters({...filters, factory: e.target.value})}
                 className="h-8"
                 data-testid="filter-factory"
+              />
+            </TableHead>
+            <TableHead>
+              <Input
+                placeholder="Filter..."
+                value={filters.region}
+                onChange={(e) => setFilters({...filters, region: e.target.value})}
+                className="h-8"
+                data-testid="filter-region"
               />
             </TableHead>
             <TableHead>
@@ -414,6 +437,9 @@ export default function ProductionLinesStep({ gameId, productionLines, locations
             <TableRow key={line.id}>
               <TableCell>
                 <span className="text-sm font-medium">{getLocationName(line.factoryId)}</span>
+              </TableCell>
+              <TableCell>
+                <Badge variant="outline">{getRegionName(line.factoryId)}</Badge>
               </TableCell>
               <TableCell>
                 {editingId === line.id ? (

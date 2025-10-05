@@ -227,7 +227,7 @@ export default function GameSetupWizard() {
             {currentStep === 3 && <RegionsStep gameId={gameId} regions={regions} />}
             {currentStep === 4 && <ProductsStep gameId={gameId} categories={categories} products={products} />}
             {currentStep === 5 && <LocationsStep gameId={gameId} locations={locations} regions={regions} />}
-            {currentStep === 6 && <ProductionLinesStep gameId={gameId} productionLines={productionLines} locations={locations} products={products} categories={categories} />}
+            {currentStep === 6 && <ProductionLinesStep gameId={gameId} productionLines={productionLines} locations={locations} products={products} categories={categories} regions={regions} />}
             {currentStep === 7 && <ReactFlowNetworkDiagram gameId={gameId} locations={locations} routes={routes} products={products} productionLines={productionLines} categories={categories} regions={regions} editable={true} />}
             {currentStep === 8 && <RoutesStep gameId={gameId} routes={routes} locations={locations} />}
             {currentStep === 9 && <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} regions={regions} categories={categories} />}
