@@ -26,17 +26,28 @@ export default function AdminResultsReview() {
   // Fetch round results for the processed round
   // After processing, currentRound is advanced, so we need to query the previous round
   const processedRound = game?.currentRound ? game.currentRound - 1 : 0;
+  
+  console.log('[AdminResultsReview] Game:', game);
+  console.log('[AdminResultsReview] Current Round:', game?.currentRound);
+  console.log('[AdminResultsReview] Processed Round:', processedRound);
+  console.log('[AdminResultsReview] Query enabled:', !!gameId && !!game && !!processedRound && processedRound > 0);
+  
   const { data: roundResults = [] } = useQuery<any[]>({
     queryKey: ["/api/games", gameId, "results", processedRound],
     queryFn: async () => {
+      console.log('[AdminResultsReview] Fetching results for round:', processedRound);
       const res = await fetch(`/api/games/${gameId}/results?round=${processedRound}`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch results");
-      return res.json();
+      const data = await res.json();
+      console.log('[AdminResultsReview] Results:', data);
+      return data;
     },
     enabled: !!gameId && !!game && !!processedRound && processedRound > 0,
   });
+  
+  console.log('[AdminResultsReview] Round Results:', roundResults);
 
   const publishResultsMutation = useMutation({
     mutationFn: async () => {
