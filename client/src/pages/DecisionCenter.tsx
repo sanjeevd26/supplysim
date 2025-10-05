@@ -529,6 +529,18 @@ export default function DecisionCenter() {
                   </Table>
                 </div>
               </CardContent>
+              <div className="p-4 border-t bg-muted/20">
+                <div className="flex items-center justify-end">
+                  <Button 
+                    size="lg"
+                    disabled={isSubmitted || submitRoundMutation.isPending}
+                    data-testid="button-save-forecast"
+                    onClick={() => submitRoundMutation.mutate()}
+                  >
+                    {submitRoundMutation.isPending ? "Saving..." : "Save Forecast"}
+                  </Button>
+                </div>
+              </div>
             </Card>
           </TabsContent>
 
@@ -592,6 +604,18 @@ export default function DecisionCenter() {
                   </Table>
                 </div>
               </CardContent>
+              <div className="p-4 border-t bg-muted/20">
+                <div className="flex items-center justify-end">
+                  <Button 
+                    size="lg"
+                    disabled={isSubmitted || submitRoundMutation.isPending}
+                    data-testid="button-save-marketing"
+                    onClick={() => submitRoundMutation.mutate()}
+                  >
+                    {submitRoundMutation.isPending ? "Saving..." : "Save Marketing Plan"}
+                  </Button>
+                </div>
+              </div>
             </Card>
           </TabsContent>
 
@@ -618,6 +642,18 @@ export default function DecisionCenter() {
                   productionLines={productionLines}
                 />
               </CardContent>
+              <div className="p-4 border-t bg-muted/20">
+                <div className="flex items-center justify-end">
+                  <Button 
+                    size="lg"
+                    disabled={isSubmitted || submitRoundMutation.isPending}
+                    data-testid="button-save-distribution"
+                    onClick={() => submitRoundMutation.mutate()}
+                  >
+                    {submitRoundMutation.isPending ? "Saving..." : "Save Distribution Plan"}
+                  </Button>
+                </div>
+              </div>
             </Card>
           </TabsContent>
 
@@ -642,6 +678,18 @@ export default function DecisionCenter() {
                   regions={regions}
                 />
               </CardContent>
+              <div className="p-4 border-t bg-muted/20">
+                <div className="flex items-center justify-end">
+                  <Button 
+                    size="lg"
+                    disabled={isSubmitted || submitRoundMutation.isPending}
+                    data-testid="button-save-trucking"
+                    onClick={() => submitRoundMutation.mutate()}
+                  >
+                    {submitRoundMutation.isPending ? "Saving..." : "Save Trucking Plan"}
+                  </Button>
+                </div>
+              </div>
             </Card>
           </TabsContent>
 
@@ -668,37 +716,21 @@ export default function DecisionCenter() {
                   categories={categories}
                 />
               </CardContent>
+              <div className="p-4 border-t bg-muted/20">
+                <div className="flex items-center justify-end">
+                  <Button 
+                    size="lg"
+                    disabled={isSubmitted || submitRoundMutation.isPending}
+                    data-testid="button-save-production"
+                    onClick={() => submitRoundMutation.mutate()}
+                  >
+                    {submitRoundMutation.isPending ? "Saving..." : "Save Production Plan"}
+                  </Button>
+                </div>
+              </div>
             </Card>
           </TabsContent>
         </Tabs>
-
-        <div className="mt-6 flex items-center justify-between p-4 border rounded-lg bg-muted/50">
-          <div className="flex items-center gap-2 text-sm">
-            {isSubmitted ? (
-              <>
-                <CheckCircle2 className="h-4 w-4 text-primary" />
-                <span className="text-primary font-medium">
-                  Decisions submitted for Round {game.currentRound}
-                </span>
-              </>
-            ) : (
-              <>
-                <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                <span className="text-muted-foreground">
-                  Review all decisions before submitting for Round {game.currentRound}
-                </span>
-              </>
-            )}
-          </div>
-          <Button 
-            size="lg"
-            disabled={isSubmitted || submitRoundMutation.isPending}
-            data-testid="button-submit-round"
-            onClick={() => submitRoundMutation.mutate()}
-          >
-            {submitRoundMutation.isPending ? "Saving..." : "Save Forecast"}
-          </Button>
-        </div>
       </main>
     </div>
   );
