@@ -661,7 +661,7 @@ export default function DecisionCenter() {
             data-testid="button-submit-round"
             onClick={() => submitRoundMutation.mutate()}
           >
-            {submitRoundMutation.isPending ? "Submitting..." : "Submit Round Decisions"}
+            {submitRoundMutation.isPending ? "Saving..." : "Save Forecast"}
           </Button>
         </div>
       </main>
