@@ -152,9 +152,41 @@ function processDistributionPlan(
   const quantityToShip = Math.min(quantityRequested, quantityAvailable);
   const inventoryShortfall = Math.max(0, quantityRequested - quantityAvailable);
   
-  // Calculate required truck capacity for actual shipment
-  // (Simplified: assumes direct units-to-pallets conversion)
-  const requiredCapacity = quantityToShip;
+  // Get product to access pallet size
+  const product = products.find(p => p.id === productId);
+  if (!product) {
+    console.warn(`[Distribution] Product ${productId} not found`);
+    // Fallback to no shipment if product not found
+    return {
+      teamId: decision.teamId,
+      fromLocationId: decision.fromLocationId,
+      toLocationId: decision.toLocationId,
+      productId,
+      quantityRequested,
+      quantityAvailable: 0,
+      quantityShipped: 0,
+      quantityArriving: 0,
+      inTransitLoss: 0,
+      requestedTruck30: decision.truck30Count,
+      requestedTruck60: decision.truck60Count,
+      actualTruck30Used: 0,
+      actualTruck60Used: 0,
+      spotBookedTruck30: 0,
+      spotBookedTruck60: 0,
+      trucking30Cost: 0,
+      trucking60Cost: 0,
+      spotTrucking30Cost: 0,
+      spotTrucking60Cost: 0,
+      totalTruckingCost: 0,
+      fulfilled: false,
+      inventoryShortfall: quantityRequested,
+      truckingShortfall: 0
+    };
+  }
+  
+  // Calculate required truck capacity in pallets (convert units to pallets using product's pallet size)
+  const requiredPallets = Math.ceil(quantityToShip / product.palletSize);
+  const requiredCapacity = requiredPallets;
   
   // Determine if we need spot-booking
   let actualTruck30Used = decision.truck30Count;
