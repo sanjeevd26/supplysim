@@ -351,7 +351,7 @@ export default function Game() {
   if (user?.role !== 'admin') {
     if (game.roundStatus === 'briefing') {
       // Redirect to briefing page
-      navigate(`/briefing`);
+      navigate(`/game/${gameId}/briefing`);
       return null;
     } else if (game.roundStatus === 'decision') {
       // Allow access to decision center
