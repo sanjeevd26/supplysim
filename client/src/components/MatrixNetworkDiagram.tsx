@@ -39,9 +39,10 @@ export default function MatrixNetworkDiagram({
     
     categories.forEach(category => {
       regions.forEach(region => {
-        // Find all locations in this region-category
-        const categoryLocations = locations.filter(loc => 
+        // Find factories for this region-category (only factories have productsCategory)
+        const factories = locations.filter(loc => 
           loc.regionId === region.id && 
+          loc.type === 'factory' &&
           loc.productsCategory === category.name
         );
         
@@ -54,10 +55,25 @@ export default function MatrixNetworkDiagram({
                  toLoc?.regionId === region.id;
         });
         
-        // Group locations by type
-        const factories = categoryLocations.filter(l => l.type === 'factory');
-        const hubs = categoryLocations.filter(l => l.type === 'hub');
-        const depots = categoryLocations.filter(l => l.type === 'depot');
+        // Find all location IDs involved in these routes
+        const routeLocationIds = new Set<string>();
+        categoryRoutes.forEach(route => {
+          routeLocationIds.add(route.fromLocationId);
+          routeLocationIds.add(route.toLocationId);
+        });
+        
+        // Get hubs and depots that are part of the network (involved in routes)
+        const hubs = locations.filter(l => 
+          l.type === 'hub' && 
+          l.regionId === region.id &&
+          routeLocationIds.has(l.id)
+        );
+        
+        const depots = locations.filter(l => 
+          l.type === 'depot' && 
+          l.regionId === region.id &&
+          routeLocationIds.has(l.id)
+        );
         
         if (!data[region.id]) data[region.id] = {};
         data[region.id][category.name] = {
