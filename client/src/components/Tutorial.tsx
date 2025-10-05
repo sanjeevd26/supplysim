@@ -18,12 +18,12 @@ interface TutorialStep {
 
 const tutorialSteps: TutorialStep[] = [
   {
-    title: "Welcome to SupplySim!",
+    title: "Welcome to SupplySim AI!",
     content: "This interactive tutorial will guide you through the key features of the game. You'll learn how to make strategic decisions, view performance metrics, and compete with other teams.",
   },
   {
     title: "Game Overview",
-    content: "SupplySim is a strategic supply chain simulation game. Your goal is to maximize your team's performance by making optimal decisions across forecasting, pricing, production, and distribution. Each round, you'll compete against other teams based on key performance indicators (KPIs).",
+    content: "SupplySim AI is a strategic supply chain simulation game. Your goal is to maximize your team's performance by making optimal decisions across forecasting, pricing, production, and distribution. Each round, you'll compete against other teams based on key performance indicators (KPIs).",
   },
   {
     title: "Understanding KPIs",
@@ -55,7 +55,7 @@ const tutorialSteps: TutorialStep[] = [
   },
   {
     title: "You're Ready!",
-    content: "You now know the basics of SupplySim. Remember: success comes from balancing all aspects of the supply chain. Good luck, and may the best strategist win!",
+    content: "You now know the basics of SupplySim AI. Remember: success comes from balancing all aspects of the supply chain. Good luck, and may the best strategist win!",
   },
 ];
 

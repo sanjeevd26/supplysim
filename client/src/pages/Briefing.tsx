@@ -157,17 +157,17 @@ export default function Briefing() {
         <TabsContent value="overview" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Welcome to SupplySim!</CardTitle>
+              <CardTitle>Welcome to SupplySim AI!</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-muted-foreground">
-                SupplySim is a simulation game that allows participants to experience the challenges of managing a supply chain. The game is played by teams of players who represent different roles in managing the supply chain of an organization, such as Demand Planner, Supply Planner, Inventory Planner, Distribution Planner, Factory Planner and so on.
+                SupplySim AI is a simulation game that allows participants to experience the challenges of managing a supply chain. The game is played by teams of players who represent different roles in managing the supply chain of an organization, such as Demand Planner, Supply Planner, Inventory Planner, Distribution Planner, Factory Planner and so on.
               </p>
               <p className="text-muted-foreground">
                 The goal of the game is to minimize costs and maximize profits while meeting customer demand. Players must make decisions about inventory levels, production rates, and transportation schedules. They must also deal with unexpected events, such as changes in demand or disruptions to the supply chain.
               </p>
               <p className="text-muted-foreground">
-                SupplySim is a valuable tool for learning about the complex dynamics of supply chains. It can help players to develop skills in planning, forecasting, and decision-making. The game can also be used to explore the benefits of collaboration and cooperation in supply chains.
+                SupplySim AI is a valuable tool for learning about the complex dynamics of supply chains. It can help players to develop skills in planning, forecasting, and decision-making. The game can also be used to explore the benefits of collaboration and cooperation in supply chains.
               </p>
             </CardContent>
           </Card>

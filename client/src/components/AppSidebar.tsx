@@ -26,7 +26,7 @@ export default function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="p-4 border-b">
-        <h2 className="text-lg font-bold text-primary">SupplySim</h2>
+        <h2 className="text-lg font-bold text-primary">SupplySim AI</h2>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

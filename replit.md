@@ -1,8 +1,8 @@
-# SupplySim - Multiplayer Supply Chain Management Game
+# SupplySim AI - Multiplayer Supply Chain Management Game
 
 ## Overview
 
-SupplySim is a real-time multiplayer business simulation game focused on supply chain management. Players compete in teams, making strategic decisions about forecasting, pricing, distribution, and production. The game tracks performance through key KPIs (revenue, service level, costs, profit) calculated by a sophisticated simulation engine. It is a full-stack web application with a React frontend and Express backend, featuring real-time multiplayer functionality via WebSockets. The project aims to provide a robust and engaging platform for learning and practicing supply chain strategies in a competitive environment.
+SupplySim AI is a real-time multiplayer business simulation game focused on supply chain management. Players compete in teams, making strategic decisions about forecasting, pricing, distribution, and production. The game tracks performance through key KPIs (revenue, service level, costs, profit) calculated by a sophisticated simulation engine. It is a full-stack web application with a React frontend and Express backend, featuring real-time multiplayer functionality via WebSockets. The project aims to provide a robust and engaging platform for learning and practicing supply chain strategies in a competitive environment.
 
 ## User Preferences
 
