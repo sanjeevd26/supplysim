@@ -26,9 +26,19 @@ export function calculateStartingInventory(
 ): StartingInventoryItem[] {
   const result: StartingInventoryItem[] = [];
 
+  // Handle empty sales history
+  if (salesHistory.length === 0) {
+    return [];
+  }
+
   // Find the last month in sales history
   const maxYear = Math.max(...salesHistory.map(sh => sh.year));
   const lastMonthSales = salesHistory.filter(sh => sh.year === maxYear);
+  
+  if (lastMonthSales.length === 0) {
+    return [];
+  }
+  
   const maxMonth = Math.max(...lastMonthSales.map(sh => sh.month));
 
   // Calculate total sales per region-product for last month
@@ -43,8 +53,26 @@ export function calculateStartingInventory(
     regionProductSales.set(key, (regionProductSales.get(key) || 0) + sale.units);
   }
 
-  // Helper function to generate random percentage within range
-  const randomInRange = (min: number, max: number) => min + Math.random() * (max - min);
+  // Helper function to generate distribution percentages that sum to exactly 1
+  // These represent how to distribute 100% of starting inventory across the supply chain
+  const generateDistributionPercentages = () => {
+    // Target: Depot 45-50%, Hub 35-40%, Factory 25-30% (must sum to 100%)
+    // Sample within constrained ranges
+    const depotPct = 0.45 + Math.random() * 0.05; // 45-50%
+    
+    // Hub must be in 35-40% range AND leave room for factory (25-30%)
+    const maxHub = Math.min(0.40, 1.0 - depotPct - 0.25); // Ensure factory >= 25%
+    const minHub = Math.max(0.35, 1.0 - depotPct - 0.30); // Ensure factory <= 30%
+    
+    // If ranges are compatible, sample; otherwise use midpoint
+    const hubPct = (minHub <= maxHub) 
+      ? minHub + Math.random() * (maxHub - minHub)
+      : (minHub + maxHub) / 2;
+    
+    const factoryPct = 1.0 - depotPct - hubPct;
+    
+    return { depot: depotPct, hub: hubPct, factory: factoryPct };
+  };
 
   // Process each region-product combination
   for (const [key, totalSales] of Array.from(regionProductSales.entries())) {
@@ -54,10 +82,14 @@ export function calculateStartingInventory(
     
     if (!region || !product) continue;
 
-    // Calculate inventory quantities
-    const depotInventory = Math.round(totalSales * randomInRange(0.45, 0.50));
-    const hubInventory = Math.round(totalSales * randomInRange(0.35, 0.40));
-    const factoryInventory = Math.round(totalSales * randomInRange(0.25, 0.30));
+    // Generate distribution percentages (sum to 100% of starting inventory)
+    // Starting inventory is 100% of last month's sales
+    const distribution = generateDistributionPercentages();
+    
+    // Calculate inventory quantities for each tier
+    const depotInventory = Math.round(totalSales * distribution.depot);
+    const hubInventory = Math.round(totalSales * distribution.hub);
+    const factoryInventory = Math.round(totalSales * distribution.factory);
 
     // Get locations in this region
     const regionDepots = locations.filter(l => l.regionId === regionId && l.type === 'depot');
