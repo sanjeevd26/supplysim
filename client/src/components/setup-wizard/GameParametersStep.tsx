@@ -339,6 +339,7 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
               <p>• Depot: 45-50% of last month's sales (split randomly among depots)</p>
               <p>• Hub: 35-40% of last month's sales (split randomly among hubs)</p>
               <p>• Factory: 25-30% of last month's sales (only factories that produce the product)</p>
+              <p className="mt-2 font-medium">Total starting inventory: 105-120% of last month's sales (buffer stock)</p>
             </div>
             <div className="max-h-96 overflow-y-auto">
               <Table>
