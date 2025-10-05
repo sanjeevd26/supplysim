@@ -496,6 +496,7 @@ export default function Briefing() {
                   <li>There are limitations in terms of products which can be produced on each Production Line.</li>
                   <li>The production cycle runs for a TDP. Goods produced in TDP 'n' are available at the start of TDP 'n+1'.</li>
                   <li>On 'flexible' production lines, if more than one unique product type is produced within the same TDP (across all teams' plans), a <span className="text-orange-600 dark:text-orange-400 font-semibold">3% changeover loss</span> is applied to the output of all products on that line for that TDP.</li>
+                  <li>Production line capacities shown for each product represent the full line capacity - what it would produce if only that product was made. For example, if a flexible line has 10,000 units/TDP capacity and produces 2 products, each product shows 10,000 units/TDP (not 5,000 each).</li>
                   <li>New Production Lines or adding capacity to existing Production Lines is not possible at this stage.</li>
                   <li>Production Plan has to be submitted only for the next month (i.e. 3 TDPs).</li>
                 </ul>
