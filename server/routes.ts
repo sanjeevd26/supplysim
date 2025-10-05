@@ -1763,6 +1763,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Pause timer - pauses the round countdown
+  app.post('/api/games/:gameId/pause-timer', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      if (game.roundStatus !== 'decision') {
+        return res.status(400).json({ message: 'Timer can only be paused during decision phase' });
+      }
+
+      if (game.isTimerPaused) {
+        return res.status(400).json({ message: 'Timer is already paused' });
+      }
+
+      // Calculate time remaining
+      const now = new Date();
+      const endsAt = game.roundEndsAt ? new Date(game.roundEndsAt) : null;
+      const timeRemaining = endsAt ? endsAt.getTime() - now.getTime() : null;
+
+      const updated = await storage.updateGame(req.params.gameId, {
+        isTimerPaused: true,
+        pausedTimeRemaining: timeRemaining,
+      });
+
+      broadcastToGame(req.params.gameId, {
+        type: 'timer_paused',
+        gameId: req.params.gameId,
+      });
+
+      res.json(updated);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Resume timer - resumes the round countdown
+  app.post('/api/games/:gameId/resume-timer', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      if (!game.isTimerPaused) {
+        return res.status(400).json({ message: 'Timer is not paused' });
+      }
+
+      // Calculate new end time based on paused time remaining
+      const now = new Date();
+      const newEndTime = game.pausedTimeRemaining 
+        ? new Date(now.getTime() + game.pausedTimeRemaining)
+        : new Date(now.getTime() + game.roundDurationMinutes * 60 * 1000);
+
+      const updated = await storage.updateGame(req.params.gameId, {
+        isTimerPaused: false,
+        pausedTimeRemaining: null,
+        roundEndsAt: newEndTime,
+      });
+
+      broadcastToGame(req.params.gameId, {
+        type: 'timer_resumed',
+        gameId: req.params.gameId,
+        roundEndsAt: newEndTime.toISOString(),
+      });
+
+      res.json(updated);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Lock round - prevents further decision submissions
   app.post('/api/games/:gameId/lock-round', requireAdmin, async (req, res) => {
     try {

@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { useLocation, useParams } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut } from "lucide-react";
+import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -64,6 +64,28 @@ export default function Game() {
     window.location.href = '/login';
   };
 
+  const pauseTimerMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/pause-timer`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({ title: "Timer paused" });
+    },
+  });
+
+  const resumeTimerMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/resume-timer`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({ title: "Timer resumed" });
+    },
+  });
+
   if (!gameId) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -109,10 +131,41 @@ export default function Game() {
               <h1 className="text-2xl font-bold">SupplySim AI</h1>
               
               {game.roundStatus === 'decision' && game.roundEndsAt && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4" />
-                  <span>Time Remaining</span>
-                  <CountdownTimer endTime={typeof game.roundEndsAt === 'string' ? game.roundEndsAt : new Date(game.roundEndsAt).toISOString()} />
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Clock className="h-4 w-4" />
+                    <span>Time Remaining</span>
+                    <CountdownTimer 
+                      endTime={typeof game.roundEndsAt === 'string' ? game.roundEndsAt : new Date(game.roundEndsAt).toISOString()} 
+                      isPaused={game.isTimerPaused || false}
+                      pausedTimeRemaining={game.pausedTimeRemaining}
+                    />
+                  </div>
+                  {isAdmin && (
+                    game.isTimerPaused ? (
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => resumeTimerMutation.mutate()}
+                        disabled={resumeTimerMutation.isPending}
+                        data-testid="button-resume-timer"
+                      >
+                        <Play className="h-4 w-4 mr-1" />
+                        Resume
+                      </Button>
+                    ) : (
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => pauseTimerMutation.mutate()}
+                        disabled={pauseTimerMutation.isPending}
+                        data-testid="button-pause-timer"
+                      >
+                        <Pause className="h-4 w-4 mr-1" />
+                        Pause
+                      </Button>
+                    )
+                  )}
                 </div>
               )}
             </div>

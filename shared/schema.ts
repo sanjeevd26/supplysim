@@ -46,6 +46,8 @@ export const games = pgTable("games", {
   roundStatus: text("round_status").notNull().default('briefing'), // briefing, decision, locked, results
   roundStartedAt: timestamp("round_started_at"),
   roundEndsAt: timestamp("round_ends_at"),
+  isTimerPaused: boolean("is_timer_paused").notNull().default(false),
+  pausedTimeRemaining: integer("paused_time_remaining"), // milliseconds remaining when paused
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
