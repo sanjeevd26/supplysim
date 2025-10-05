@@ -604,18 +604,16 @@ export default function Briefing() {
             <CardHeader>
               <CardTitle>Current Inventory (Units)</CardTitle>
               <CardDescription>
-                Total inventory at depot locations, aggregated across all time periods.
+                Total inventory at all locations (factories, hubs, depots), aggregated across all time periods.
               </CardDescription>
             </CardHeader>
             <CardContent>
               {locations && products && regions ? (() => {
-                const depotLocations = locations.filter(l => l.type === 'depot');
-                
                 const aggregatedData = new Map<string, number>();
                 if (locationInventory && locationInventory.length > 0) {
                   locationInventory.forEach(inv => {
                     const location = locations.find(l => l.id === inv.locationId);
-                    if (location?.type === 'depot') {
+                    if (location) {
                       const key = `${location.regionId}-${inv.productId}-${inv.locationId}`;
                       const current = aggregatedData.get(key) || 0;
                       aggregatedData.set(key, current + inv.quantity);
@@ -626,8 +624,8 @@ export default function Briefing() {
                 return (
                   <div className="space-y-8">
                     {regions.map(region => {
-                      const regionDepots = depotLocations.filter(d => d.regionId === region.id);
-                      if (regionDepots.length === 0) return null;
+                      const regionLocations = locations.filter(l => l.regionId === region.id);
+                      if (regionLocations.length === 0) return null;
                       
                       return (
                         <div key={region.id}>
@@ -636,9 +634,9 @@ export default function Briefing() {
                               <TableRow>
                                 <TableHead>Region</TableHead>
                                 <TableHead>Product</TableHead>
-                                {regionDepots.map(depot => (
-                                  <TableHead key={depot.id} className="text-right">
-                                    {depot.name}
+                                {regionLocations.map(location => (
+                                  <TableHead key={location.id} className="text-right">
+                                    {location.name}
                                   </TableHead>
                                 ))}
                               </TableRow>
@@ -648,11 +646,11 @@ export default function Briefing() {
                                 <TableRow key={product.id}>
                                   <TableCell className="font-medium">{region.name}</TableCell>
                                   <TableCell>{product.name}</TableCell>
-                                  {regionDepots.map(depot => {
-                                    const key = `${region.id}-${product.id}-${depot.id}`;
+                                  {regionLocations.map(location => {
+                                    const key = `${region.id}-${product.id}-${location.id}`;
                                     const quantity = aggregatedData.get(key) || 0;
                                     return (
-                                      <TableCell key={depot.id} className="text-right" data-testid={`text-inventory-${region.name}-${product.name}-${depot.name}`}>
+                                      <TableCell key={location.id} className="text-right" data-testid={`text-inventory-${region.name}-${product.name}-${location.name}`}>
                                         {quantity.toLocaleString()}
                                       </TableCell>
                                     );
