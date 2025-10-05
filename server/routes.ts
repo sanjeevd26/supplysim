@@ -1725,7 +1725,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Round progression
 
   // Advance to next round (process current round month TDP-by-TDP and move to next)
-  app.post('/api/games/:gameId/advance-round', async (req, res) => {
+  app.post('/api/games/:gameId/advance-round', requireAdmin, async (req, res) => {
     try {
       await advanceRoundTDPbyTDP(req.params.gameId);
       
@@ -1738,7 +1738,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Alias for advance-round (frontend uses this endpoint)
-  app.post('/api/games/:gameId/process-round', async (req, res) => {
+  app.post('/api/games/:gameId/process-round', requireAdmin, async (req, res) => {
     try {
       await advanceRoundTDPbyTDP(req.params.gameId);
       

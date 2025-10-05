@@ -31,9 +31,10 @@ Preferred communication style: Simple, everyday language.
 **Player Experience Flow**: Structured round lifecycle with four distinct phases controlled by admin:
 - **Briefing Phase** (`roundStatus: 'briefing'`): Players view game briefing; admin starts round when ready
 - **Decision Phase** (`roundStatus: 'decision'`): Players access Decision Center; countdown timer shows time remaining; admin can lock submissions
-- **Locked Phase** (`roundStatus: 'locked'`): Players locked out; admin processes round results and publishes when validated
+- **Locked Phase** (`roundStatus: 'locked'`): Players locked out; admin reviews team submissions, processes round (runs simulation engine), and reviews calculated results before publishing
 - **Results Phase** (`roundStatus: 'results'`): Players view Analytics/results; admin moves to next round briefing
-**Round Lifecycle API**: Admin-only endpoints for phase transitions: `/start-round`, `/lock-round`, `/publish-results`, `/next-round`. WebSocket broadcasts notify all participants of phase changes.
+**Round Lifecycle API**: Admin-only endpoints for phase transitions: `/start-round`, `/lock-round`, `/process-round`, `/publish-results`, `/next-round`. WebSocket broadcasts notify all participants of phase changes.
+**Admin Results Workflow**: After locking the round, admin navigates to Submissions page to review team decision counts, clicks "Process Results" to run simulation engine (which calculates all KPIs and round results), reviews results on AdminResultsReview page, then clicks "Publish to Players" to make results visible. This two-step process ensures admin validation before player visibility.
 **Business Logic**:
 - **Round Progression System**: Each round represents 1 month of business activity, processed as 3 sequential TDPs (Time Decision Periods) with specific phases for demand, production, and distribution.
 - **TDP-by-TDP Sequential Processing**: Core architecture for processing game rounds, including inventory balancing, lead time reconciliation, and sales constraints. Includes comprehensive 8-validation framework inspired by SCM optimization patterns: (1) Inventory Balance, (2) Period Continuity, (3) Sales Constraints, (4) Production-Distribution Balance, (5) Enhanced Lead Time Logging, (6) Production Capacity Utilization, (7) Production Output Bounds, (8) Distribution Feasibility.
