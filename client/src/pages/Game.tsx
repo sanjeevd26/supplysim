@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ArrowLeft, BarChart3, Download, TrendingUp, HelpCircle, BookOpen, GraduationCap, FileText, ClipboardList } from "lucide-react";
+import { ArrowLeft, BarChart3, Download, TrendingUp, HelpCircle, BookOpen, GraduationCap, FileText, ClipboardList, Network } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -372,6 +372,16 @@ export default function Game() {
                 data-testid="button-process-round"
               >
                 {processRoundMutation.isPending ? 'Processing...' : 'Process Round'}
+              </Button>
+            )}
+            {user?.role === 'admin' && (
+              <Button 
+                variant="outline"
+                onClick={() => navigate(`/game/${gameId}/network`)}
+                data-testid="button-network-management"
+              >
+                <Network className="h-4 w-4 mr-2" />
+                Network
               </Button>
             )}
             <DropdownMenu>
