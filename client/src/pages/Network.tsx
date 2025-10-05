@@ -85,7 +85,7 @@ export default function Network() {
         <CardHeader>
           <CardTitle>Distribution Network</CardTitle>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent>
           <MatrixNetworkDiagram
             locations={locations}
             routes={routes}

@@ -104,7 +104,7 @@ export default function MatrixNetworkDiagram({
   };
 
   return (
-    <div className="w-full h-full bg-background p-6">
+    <div className="w-full bg-background">
       {/* Title and Legend */}
       <div className="flex justify-between items-start mb-6">
         <h2 className="text-2xl font-bold">Distribution Network</h2>
