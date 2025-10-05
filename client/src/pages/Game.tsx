@@ -3,7 +3,7 @@ import { useLocation, useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play } from "lucide-react";
+import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play, ClipboardCheck } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -104,22 +104,57 @@ export default function Game() {
 
   const isAdmin = user?.role === 'admin';
 
-  if (!isAdmin && game.roundStatus === 'locked') {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Card className="max-w-md">
-          <CardHeader>
-            <CardTitle>Round Locked</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">
-              The round has ended and decisions are being processed. 
-              Please wait for the admin to publish results before accessing the game again.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
+  if (game.roundStatus === 'locked') {
+    if (!isAdmin) {
+      return (
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <Card className="max-w-md">
+            <CardHeader>
+              <CardTitle>Round Locked</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">
+                The round has ended and decisions are being processed. 
+                Please wait for the admin to publish results before accessing the game again.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    } else {
+      // Admin view during locked phase
+      return (
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <Card className="max-w-2xl">
+            <CardHeader>
+              <CardTitle>Round {game.currentRound} - Locked for Processing</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-muted-foreground">
+                The round has been locked. Review team submissions and process results when ready.
+              </p>
+              <div className="flex items-center gap-3">
+                <Button
+                  size="lg"
+                  onClick={() => navigate(`/game/${gameId}/submissions`)}
+                  data-testid="button-review-submissions"
+                >
+                  <ClipboardCheck className="h-4 w-4 mr-2" />
+                  Review Submissions & Process Results
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => navigate(`/game/${gameId}`)}
+                  data-testid="button-back-game"
+                >
+                  Back to Game
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
   }
 
   return (

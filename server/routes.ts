@@ -1423,6 +1423,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all submissions for a game and round (admin)
+  app.get('/api/games/:gameId/submissions', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const allSubmissions: any[] = [];
+      
+      for (const team of teams) {
+        const submission = await storage.getRoundSubmissionByTeamAndRound(team.id, game.currentRound);
+        if (submission) {
+          allSubmissions.push(submission);
+        }
+      }
+
+      res.json(allSubmissions);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Game-level GET routes for decisions (used by Decision Center)
   app.get('/api/games/:gameId/forecasts', requireAuth, async (req, res) => {
     try {
