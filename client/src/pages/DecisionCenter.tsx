@@ -110,7 +110,6 @@ export default function DecisionCenter() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "forecasts"] });
-      toast({ title: "Forecast saved" });
     },
   });
 
@@ -121,7 +120,6 @@ export default function DecisionCenter() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "marketing"] });
-      toast({ title: "Marketing decision saved" });
     },
   });
 
@@ -138,7 +136,6 @@ export default function DecisionCenter() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "distribution"] });
-      toast({ title: "Distribution plan saved" });
     },
   });
 
@@ -153,7 +150,6 @@ export default function DecisionCenter() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "trucks"] });
-      toast({ title: "Truck booking saved" });
     },
   });
 
@@ -169,7 +165,6 @@ export default function DecisionCenter() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "production"] });
-      toast({ title: "Production plan saved" });
     },
   });
 
