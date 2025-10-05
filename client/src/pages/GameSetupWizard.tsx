@@ -44,7 +44,7 @@ export default function GameSetupWizard() {
   const gameId = searchParams.get('gameId');
 
   if (!gameId) {
-    setLocation('/lobby');
+    setLocation('/');
     return null;
   }
 
@@ -104,7 +104,7 @@ export default function GameSetupWizard() {
         title: "Game Finalized",
         description: "The game is now ready to start!",
       });
-      setLocation('/lobby');
+      setLocation('/');
     },
     onError: (error: Error) => {
       toast({
@@ -161,7 +161,7 @@ export default function GameSetupWizard() {
               <Button 
                 variant="ghost" 
                 size="icon"
-                onClick={() => setLocation('/lobby')}
+                onClick={() => setLocation('/')}
                 data-testid="button-back-lobby"
               >
                 <ArrowLeft className="h-4 w-4" />
