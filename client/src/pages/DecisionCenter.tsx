@@ -245,8 +245,8 @@ export default function DecisionCenter() {
     // Prevent default paste behavior
     e.preventDefault();
     
-    // Collect all updates to batch them
-    const updates: Array<{region: string, depot: string, product: string, tdp: number, value: number}> = [];
+    // Collect all updates grouped by region/depot/product
+    const updateMap = new Map<string, any>();
     
     rows.forEach((row, rowOffset) => {
       const values = row.split(/[\t,]/).map(v => v.trim()).filter(v => v);
@@ -258,6 +258,21 @@ export default function DecisionCenter() {
       
       if (!targetCombo) return;
       
+      const key = `${targetCombo.region}|${targetCombo.depot}|${targetCombo.product}`;
+      
+      if (!updateMap.has(key)) {
+        updateMap.set(key, {
+          teamId: myTeam.id,
+          gameId,
+          round: game.currentRound,
+          region: targetCombo.region,
+          depot: targetCombo.depot,
+          product: targetCombo.product,
+        });
+      }
+      
+      const update = updateMap.get(key);
+      
       values.forEach((value, colOffset) => {
         const targetTdp = currentTdp + colOffset;
         
@@ -265,34 +280,25 @@ export default function DecisionCenter() {
         
         const numValue = parseInt(value);
         if (!isNaN(numValue) && numValue >= 0) {
-          updates.push({
-            region: targetCombo.region,
-            depot: targetCombo.depot,
-            product: targetCombo.product,
-            tdp: targetTdp,
-            value: numValue
-          });
+          update[`tdp${targetTdp}`] = numValue;
         }
       });
     });
     
-    // Execute all updates in parallel without showing toasts
-    if (updates.length > 0) {
+    // Execute all updates in parallel - one request per region/depot/product combination
+    if (updateMap.size > 0) {
+      const updates = Array.from(updateMap.values());
       await Promise.all(updates.map(update => 
-        apiRequest("POST", `/api/games/${gameId}/forecasts`, {
-          teamId: myTeam.id,
-          gameId,
-          round: game.currentRound,
-          region: update.region,
-          depot: update.depot,
-          product: update.product,
-          [`tdp${update.tdp}`]: update.value,
-        })
+        apiRequest("POST", `/api/games/${gameId}/forecasts`, update)
       ));
       
       // Invalidate once after all updates
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "forecasts"] });
-      toast({ title: `${updates.length} forecast value${updates.length > 1 ? 's' : ''} pasted successfully` });
+      
+      const totalValues = updates.reduce((sum, u) => {
+        return sum + [1,2,3,4,5,6,7,8,9].filter(tdp => u[`tdp${tdp}`] !== undefined).length;
+      }, 0);
+      toast({ title: `${totalValues} forecast value${totalValues > 1 ? 's' : ''} pasted successfully` });
     }
   };
 
@@ -485,7 +491,7 @@ export default function DecisionCenter() {
                               <Input
                                 type="number"
                                 min="0"
-                                className="h-8 text-center"
+                                className="h-8 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                 value={getForecastValue(combo.region, combo.depot, combo.product, tdp)}
                                 onChange={(e) => saveForecast(combo.region, combo.depot, combo.product, tdp, e.target.value)}
                                 onPaste={(e) => handleForecastPaste(e, combo, tdp, idx)}
