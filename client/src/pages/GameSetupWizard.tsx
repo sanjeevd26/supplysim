@@ -104,7 +104,7 @@ export default function GameSetupWizard() {
         title: "Game Finalized",
         description: "The game is now ready to start!",
       });
-      setLocation('/');
+      setLocation('/lobby');
     },
     onError: (error: Error) => {
       toast({
@@ -161,7 +161,7 @@ export default function GameSetupWizard() {
               <Button 
                 variant="ghost" 
                 size="icon"
-                onClick={() => setLocation('/')}
+                onClick={() => setLocation('/lobby')}
                 data-testid="button-back-lobby"
               >
                 <ArrowLeft className="h-4 w-4" />
