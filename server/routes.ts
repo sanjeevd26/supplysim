@@ -1881,8 +1881,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         roundEndsAt: roundEndsAt.toISOString(),
       });
 
-      // Send decision phase emails to all players and admins (async, don't block response)
+      // Generate AI decisions immediately when round starts (async, don't block response)
       const teams = await storage.getTeamsByGame(req.params.gameId);
+      for (const team of teams) {
+        if (team.isAI) {
+          const { generateMLAIDecisions } = await import('./mlAIEngine');
+          generateMLAIDecisions(req.params.gameId, team.id, game.currentRound)
+            .catch(err => console.error(`[AI Engine] Failed to generate decisions for team ${team.id}:`, err));
+        }
+      }
+
+      // Send decision phase emails to all players and admins (async, don't block response)
       const gameUrl = process.env.REPLIT_DOMAINS 
         ? `https://${process.env.REPLIT_DOMAINS}/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
