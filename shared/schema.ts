@@ -370,6 +370,85 @@ export const insertProductionResultSchema = createInsertSchema(productionResults
 export type InsertProductionResult = z.infer<typeof insertProductionResultSchema>;
 export type ProductionResult = typeof productionResults.$inferSelect;
 
+// Distribution Results (tracks actual distribution shipment outcomes)
+export const distributionResults = pgTable("distribution_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  tdp: integer("tdp").notNull(),
+  fromLocationId: varchar("from_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  toLocationId: varchar("to_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  quantityRequested: integer("quantity_requested").notNull(),
+  quantityAvailable: integer("quantity_available").notNull(),
+  quantityShipped: integer("quantity_shipped").notNull(),
+  quantityArriving: integer("quantity_arriving").notNull(),
+  inTransitLoss: real("in_transit_loss").notNull(), // Percentage 1-3%
+  requestedTruck30: integer("requested_truck30").notNull(),
+  requestedTruck60: integer("requested_truck60").notNull(),
+  actualTruck30Used: integer("actual_truck30_used").notNull(),
+  actualTruck60Used: integer("actual_truck60_used").notNull(),
+  spotBookedTruck30: integer("spot_booked_truck30").notNull(),
+  spotBookedTruck60: integer("spot_booked_truck60").notNull(),
+  trucking30Cost: real("trucking30_cost").notNull(),
+  trucking60Cost: real("trucking60_cost").notNull(),
+  spotTrucking30Cost: real("spot_trucking30_cost").notNull(),
+  spotTrucking60Cost: real("spot_trucking60_cost").notNull(),
+  totalTruckingCost: real("total_trucking_cost").notNull(),
+  fulfilled: boolean("fulfilled").notNull(),
+  inventoryShortfall: integer("inventory_shortfall").notNull(),
+  truckingShortfall: integer("trucking_shortfall").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertDistributionResultSchema = createInsertSchema(distributionResults).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+  quantityRequested: z.number().min(0),
+  quantityAvailable: z.number().min(0),
+  quantityShipped: z.number().min(0),
+  quantityArriving: z.number().min(0),
+  inTransitLoss: z.number().min(0).max(100),
+});
+
+export type InsertDistributionResult = z.infer<typeof insertDistributionResultSchema>;
+export type DistributionResultDB = typeof distributionResults.$inferSelect;
+
+// Sales Results (tracks demand fulfillment and lost sales)
+export const salesResults = pgTable("sales_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  tdp: integer("tdp").notNull(),
+  depotId: varchar("depot_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  demandedUnits: integer("demanded_units").notNull(),
+  fulfilledUnits: integer("fulfilled_units").notNull(),
+  lostSales: integer("lost_sales").notNull(),
+  revenue: real("revenue").notNull(),
+  price: real("price").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertSalesResultSchema = createInsertSchema(salesResults).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+  demandedUnits: z.number().min(0),
+  fulfilledUnits: z.number().min(0),
+  lostSales: z.number().min(0),
+  revenue: z.number().min(0),
+  price: z.number().min(0),
+});
+
+export type InsertSalesResult = z.infer<typeof insertSalesResultSchema>;
+export type SalesResultDB = typeof salesResults.$inferSelect;
+
 // Location Inventory (Hubs and Depots - tracks inventory after distribution)
 export const locationInventory = pgTable("location_inventory", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

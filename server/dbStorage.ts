@@ -19,12 +19,15 @@ import {
   type FactoryInventory, type InsertFactoryInventory,
   type LocationInventory, type InsertLocationInventory,
   type ProductionResult, type InsertProductionResult,
+  type DistributionResultDB, type InsertDistributionResult,
+  type SalesResultDB, type InsertSalesResult,
   type TruckBooking, type InsertTruckBooking,
   type RoundSubmission, type InsertRoundSubmission,
   type LocationDiagramState, type InsertLocationDiagramState,
   users, games, gameTemplates, teams, participants, forecasts, pricing, distribution,
   roundResults, regions, categories, products, locations, productionLines,
   routes, salesHistory, productionDecisions, factoryInventory, locationInventory, productionResults,
+  distributionResults, salesResults,
   truckBookings, roundSubmissions, locationDiagramState
 } from "@shared/schema";
 import { db } from "./db";
