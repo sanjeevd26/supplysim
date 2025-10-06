@@ -8,7 +8,6 @@ import { ProtectedRoute } from "@/lib/protected-route";
 import Login from "@/pages/Login";
 import Lobby from "@/pages/Lobby";
 import Game from "@/pages/Game";
-import ObserverGameView from "@/pages/ObserverGameView";
 import GameSetupWizard from "@/pages/GameSetupWizard";
 import RoundResults from "@/pages/RoundResults";
 import TeamComparison from "@/pages/TeamComparison";
@@ -33,7 +32,6 @@ function Router() {
       <ProtectedRoute path="/game/:gameId/submissions" component={AdminSubmissions} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/results-review" component={AdminResultsReview} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/network" component={Network} requireAdmin={true} />
-      <ProtectedRoute path="/game/:gameId/observe" component={ObserverGameView} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
       <ProtectedRoute path="/game/:gameId/comparison" component={TeamComparison} />
       <ProtectedRoute path="/game/:gameId/analytics" component={Analytics} />
