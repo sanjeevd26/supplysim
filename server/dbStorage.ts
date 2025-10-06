@@ -620,6 +620,36 @@ export class DbStorage implements IStorage {
     });
   }
 
+  // Distribution Results
+  async createDistributionResult(result: InsertDistributionResult): Promise<DistributionResultDB> {
+    const [created] = await db.insert(distributionResults).values(result).returning();
+    return created;
+  }
+
+  async getDistributionResultsByGameAndRound(gameId: string, round: number): Promise<DistributionResultDB[]> {
+    return await db.query.distributionResults.findMany({
+      where: and(
+        eq(distributionResults.gameId, gameId),
+        eq(distributionResults.round, round)
+      ),
+    });
+  }
+
+  // Sales Results
+  async createSalesResult(result: InsertSalesResult): Promise<SalesResultDB> {
+    const [created] = await db.insert(salesResults).values(result).returning();
+    return created;
+  }
+
+  async getSalesResultsByGameAndRound(gameId: string, round: number): Promise<SalesResultDB[]> {
+    return await db.query.salesResults.findMany({
+      where: and(
+        eq(salesResults.gameId, gameId),
+        eq(salesResults.round, round)
+      ),
+    });
+  }
+
   // Location Inventory
   async createLocationInventory(inventory: InsertLocationInventory): Promise<LocationInventory> {
     const [created] = await db.insert(locationInventory).values(inventory).returning();

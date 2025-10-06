@@ -1120,6 +1120,8 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     console.log(`[TDP ${tdp}] Complete\n`);
   }
 
+  // Note: Detailed results (production, distribution, sales) are saved during TDP processing
+
   // ========== CREATE ROUND RESULTS (AGGREGATED FROM TDPs) ==========
   console.log('\n--- Creating Round Results (Aggregated from TDPs) ---\n');
 

@@ -19,6 +19,8 @@ import {
   type FactoryInventory, type InsertFactoryInventory,
   type LocationInventory, type InsertLocationInventory,
   type ProductionResult, type InsertProductionResult,
+  type DistributionResultDB, type InsertDistributionResult,
+  type SalesResultDB, type InsertSalesResult,
   type TruckBooking, type InsertTruckBooking,
   type RoundSubmission, type InsertRoundSubmission,
   type LocationDiagramState, type InsertLocationDiagramState
@@ -134,6 +136,14 @@ export interface IStorage {
   createProductionResult(result: InsertProductionResult): Promise<ProductionResult>;
   getProductionResultsByGameRoundTDP(gameId: string, round: number, tdp: number): Promise<ProductionResult[]>;
   getPreviousTDPProduction(gameId: string, round: number, tdp: number): Promise<ProductionResult[]>;
+
+  // Distribution Results
+  createDistributionResult(result: InsertDistributionResult): Promise<DistributionResultDB>;
+  getDistributionResultsByGameAndRound(gameId: string, round: number): Promise<DistributionResultDB[]>;
+  
+  // Sales Results
+  createSalesResult(result: InsertSalesResult): Promise<SalesResultDB>;
+  getSalesResultsByGameAndRound(gameId: string, round: number): Promise<SalesResultDB[]>;
 
   // Location Inventory (Hubs and Depots)
   createLocationInventory(inventory: InsertLocationInventory): Promise<LocationInventory>;
