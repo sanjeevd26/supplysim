@@ -130,7 +130,7 @@ export const teams = pgTable("teams", {
   cumulativeScore: real("cumulative_score").notNull().default(0),
   revenue: real("revenue").notNull().default(0),
   serviceLevel: real("service_level").notNull().default(94),
-  forecastAccuracy: real("forecast_accuracy").notNull().default(100),
+  forecastAccuracy: real("forecast_accuracy").notNull().default(0),
   inventoryCost: real("inventory_cost").notNull().default(0),
   grossMargin: real("gross_margin").notNull().default(30),
   daysOnHand: real("days_on_hand").notNull().default(0),

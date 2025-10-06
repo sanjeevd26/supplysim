@@ -1275,7 +1275,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     
     // Calculate forecast accuracy at TDP level, then roll up to round level
     const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
-    let forecastAccuracy = 100; // Default to 100% if no forecasts
+    let forecastAccuracy = 0; // Default to 0% if no forecasts or no demand
     
     if (teamForecasts.length > 0) {
       let totalWeightedError = 0;
@@ -1325,6 +1325,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
         const weightedAvgError = totalWeightedError / totalWeight;
         forecastAccuracy = Math.max(0, 100 - (weightedAvgError * 100)); // Clamp to 0-100%
       }
+      // If forecasts exist but totalWeight is 0 (no actual demand), accuracy remains 0%
     }
     
     // Calculate COGS (Cost of Goods Sold)
