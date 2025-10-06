@@ -9,19 +9,17 @@ import type { Game, Region, Location, Product, Category, ProductionLine, Route, 
 import { generateNamesForGame } from "@shared/nameGenerator";
 import { useMemo } from "react";
 import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
-import { useLocation } from "wouter";
+import { useLocation, useParams } from "wouter";
 
 export default function Briefing() {
   const [, setLocation] = useLocation();
+  const { gameId } = useParams<{ gameId: string }>();
 
-  const { data: games } = useQuery<Game[]>({
-    queryKey: ['/api/games'],
+  // Get the specific game by ID from route parameter
+  const { data: userGame } = useQuery<Game>({
+    queryKey: ['/api/games', gameId],
+    enabled: !!gameId,
   });
-
-  // Get the user's active game (first game they're participating in)
-  const userGame = games?.find(g => 
-    g.status === 'setup' || g.status === 'waiting' || g.status === 'in-progress'
-  );
 
   // Generate company name deterministically from game ID
   const companyName = useMemo(() => {
