@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Pencil, Save, X } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Game, Region, Product, Location } from "@shared/schema";
+import type { Game, Region, Product, Location, Category } from "@shared/schema";
 
 interface GameParametersStepProps {
   game: Game;
@@ -39,7 +39,7 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
     queryFn: () => fetch(`/api/games/${game.id}/starting-inventory`).then(r => r.json()),
   });
 
-  // Fetch regions, products, and locations for inventory display
+  // Fetch regions, products, categories, and locations for inventory display
   const { data: regions = [] } = useQuery<Region[]>({
     queryKey: ['/api/games', game.id, 'regions'],
     queryFn: () => fetch(`/api/games/${game.id}/regions`).then(r => r.json()),
@@ -48,6 +48,11 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
   const { data: products = [] } = useQuery<Product[]>({
     queryKey: ['/api/games', game.id, 'products'],
     queryFn: () => fetch(`/api/games/${game.id}/products`).then(r => r.json()),
+  });
+
+  const { data: categories = [] } = useQuery<Category[]>({
+    queryKey: ['/api/games', game.id, 'categories'],
+    queryFn: () => fetch(`/api/games/${game.id}/categories`).then(r => r.json()),
   });
 
   const { data: locations = [] } = useQuery<Location[]>({
@@ -314,36 +319,23 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow>
-                  <TableCell>Nutrition</TableCell>
-                  <TableCell>Nutron</TableCell>
-                  <TableCell className="text-right">120</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Nutrition</TableCell>
-                  <TableCell>SuperFuel</TableCell>
-                  <TableCell className="text-right">120</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Nutrition</TableCell>
-                  <TableCell>VitaMax</TableCell>
-                  <TableCell className="text-right">80</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Personal Care</TableCell>
-                  <TableCell>Avion</TableCell>
-                  <TableCell className="text-right">60</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Personal Care</TableCell>
-                  <TableCell>Harmonia</TableCell>
-                  <TableCell className="text-right">80</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Personal Care</TableCell>
-                  <TableCell>Renara</TableCell>
-                  <TableCell className="text-right">60</TableCell>
-                </TableRow>
+                {products.map(product => {
+                  const category = categories.find(c => c.id === product.categoryId);
+                  return (
+                    <TableRow key={product.id}>
+                      <TableCell>{category?.name || 'N/A'}</TableCell>
+                      <TableCell>{product.name}</TableCell>
+                      <TableCell className="text-right">{product.palletSize}</TableCell>
+                    </TableRow>
+                  );
+                })}
+                {products.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center text-muted-foreground">
+                      No product data available
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </div>
