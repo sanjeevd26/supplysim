@@ -1,5 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TrendingUp, TrendingDown, Minus, DollarSign, Package, Target, Truck, Factory, PieChart } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, DollarSign, Package, Target, Truck, Factory, PieChart, BarChart, Activity } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 interface TeamResult {
   teamId: string;
@@ -66,6 +69,12 @@ function ComparisonIndicator({ value, marketAvg }: { value: number; marketAvg: n
 export function CompanyView({ round, teamResult, marketData }: CompanyViewProps) {
   const totalCosts = teamResult.cogs + teamResult.inventoryCost + teamResult.distributionCost;
   const netProfit = teamResult.revenue - totalCosts;
+
+  // Fetch detailed report data
+  const { data: detailedReport, isLoading: reportLoading } = useQuery({
+    queryKey: [`/api/teams/${teamResult.teamId}/detailed-results?round=${round}`],
+    enabled: !!teamResult.teamId && !!round
+  });
 
   return (
     <div className="space-y-6">
@@ -271,6 +280,331 @@ export function CompanyView({ round, teamResult, marketData }: CompanyViewProps)
           </div>
         </CardContent>
       </Card>
+
+      {reportLoading && (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">
+            Loading detailed report...
+          </CardContent>
+        </Card>
+      )}
+
+      {detailedReport && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart className="h-4 w-4" />
+              Detailed Performance Analysis
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Tabs defaultValue="regions" className="w-full">
+              <TabsList className="grid w-full grid-cols-5">
+                <TabsTrigger value="regions" data-testid="tab-regions">Regions</TabsTrigger>
+                <TabsTrigger value="breakdown" data-testid="tab-breakdown">Breakdowns</TabsTrigger>
+                <TabsTrigger value="production" data-testid="tab-production">Production</TabsTrigger>
+                <TabsTrigger value="distribution" data-testid="tab-distribution">Distribution</TabsTrigger>
+                <TabsTrigger value="sales" data-testid="tab-sales">Sales</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="regions" className="space-y-6">
+                {/* Region KPIs */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Regional KPIs</h3>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead data-testid="header-region">Region</TableHead>
+                          <TableHead className="text-right" data-testid="header-forecast">Forecast</TableHead>
+                          <TableHead className="text-right" data-testid="header-demanded">Demanded</TableHead>
+                          <TableHead className="text-right" data-testid="header-fulfilled">Fulfilled</TableHead>
+                          <TableHead className="text-right" data-testid="header-service-level">Service Level</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedReport.regionKPIs?.map((region: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`row-region-kpi-${idx}`}>
+                            <TableCell className="font-medium" data-testid={`cell-region-${idx}`}>{region.region}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-forecast-${idx}`}>{region.totalForecast.toLocaleString()}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-demanded-${idx}`}>{region.totalDemanded.toLocaleString()}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-fulfilled-${idx}`}>{region.totalFulfilled.toLocaleString()}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-service-level-${idx}`}>{region.serviceLevel.toFixed(1)}%</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+
+                {/* Region Income Statement */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Regional Financials</h3>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead data-testid="header-region-financials">Region</TableHead>
+                          <TableHead className="text-right" data-testid="header-gross-revenue">Gross Revenue</TableHead>
+                          <TableHead className="text-right" data-testid="header-promo-cost">Promo Cost</TableHead>
+                          <TableHead className="text-right" data-testid="header-net-revenue">Net Revenue</TableHead>
+                          <TableHead className="text-right" data-testid="header-cogs">COGS</TableHead>
+                          <TableHead className="text-right" data-testid="header-gross-profit">Gross Profit</TableHead>
+                          <TableHead className="text-right" data-testid="header-margin">Margin %</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedReport.regionIncomeStatement?.map((region: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`row-region-financials-${idx}`}>
+                            <TableCell className="font-medium" data-testid={`cell-region-fin-${idx}`}>{region.region}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-gross-revenue-${idx}`}>${(region.grossRevenue / 1000).toFixed(0)}K</TableCell>
+                            <TableCell className="text-right text-red-600" data-testid={`cell-promo-cost-${idx}`}>-${(region.promotionCost / 1000).toFixed(0)}K</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-net-revenue-${idx}`}>${(region.netRevenue / 1000).toFixed(0)}K</TableCell>
+                            <TableCell className="text-right text-red-600" data-testid={`cell-cogs-${idx}`}>-${(region.cogs / 1000).toFixed(0)}K</TableCell>
+                            <TableCell className="text-right font-medium" data-testid={`cell-gross-profit-${idx}`}>${(region.grossProfit / 1000).toFixed(0)}K</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-margin-${idx}`}>{region.grossMarginPercent.toFixed(1)}%</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="breakdown" className="space-y-6">
+                {/* Market Share Breakdown */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Market Share by Category/Product/Region</h3>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead data-testid="header-category">Category</TableHead>
+                          <TableHead data-testid="header-product">Product</TableHead>
+                          <TableHead data-testid="header-region-ms">Region</TableHead>
+                          <TableHead className="text-right" data-testid="header-fulfilled-ms">Fulfilled</TableHead>
+                          <TableHead className="text-right" data-testid="header-demanded-ms">Demanded</TableHead>
+                          <TableHead className="text-right" data-testid="header-market-share">Market Share</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedReport.marketShare?.map((item: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`row-market-share-${idx}`}>
+                            <TableCell data-testid={`cell-category-ms-${idx}`}>{item.category}</TableCell>
+                            <TableCell data-testid={`cell-product-ms-${idx}`}>{item.product}</TableCell>
+                            <TableCell data-testid={`cell-region-ms-${idx}`}>{item.region}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-fulfilled-ms-${idx}`}>{item.fulfilled.toLocaleString()}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-demanded-ms-${idx}`}>{item.demanded.toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-medium" data-testid={`cell-market-share-${idx}`}>{item.marketShare.toFixed(1)}%</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+
+                {/* Service Level Breakdown */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Service Level by Category/Product/Region</h3>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead data-testid="header-category-sl">Category</TableHead>
+                          <TableHead data-testid="header-product-sl">Product</TableHead>
+                          <TableHead data-testid="header-region-sl">Region</TableHead>
+                          <TableHead className="text-right" data-testid="header-fulfilled-sl">Fulfilled</TableHead>
+                          <TableHead className="text-right" data-testid="header-demanded-sl">Demanded</TableHead>
+                          <TableHead className="text-right" data-testid="header-service-level-sl">Service Level</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedReport.serviceLevel?.map((item: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`row-service-level-${idx}`}>
+                            <TableCell data-testid={`cell-category-sl-${idx}`}>{item.category}</TableCell>
+                            <TableCell data-testid={`cell-product-sl-${idx}`}>{item.product}</TableCell>
+                            <TableCell data-testid={`cell-region-sl-${idx}`}>{item.region}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-fulfilled-sl-${idx}`}>{item.fulfilled.toLocaleString()}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-demanded-sl-${idx}`}>{item.demanded.toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-medium" data-testid={`cell-service-level-sl-${idx}`}>{item.serviceLevel.toFixed(1)}%</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+
+                {/* Forecast Accuracy Breakdown */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Forecast Accuracy by Category/Product/Region</h3>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead data-testid="header-category-fa">Category</TableHead>
+                          <TableHead data-testid="header-product-fa">Product</TableHead>
+                          <TableHead data-testid="header-region-fa">Region</TableHead>
+                          <TableHead className="text-right" data-testid="header-forecast-fa">Forecast</TableHead>
+                          <TableHead className="text-right" data-testid="header-actual-fa">Actual</TableHead>
+                          <TableHead className="text-right" data-testid="header-accuracy-fa">Accuracy</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedReport.forecastAccuracy?.map((item: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`row-forecast-accuracy-${idx}`}>
+                            <TableCell data-testid={`cell-category-fa-${idx}`}>{item.category}</TableCell>
+                            <TableCell data-testid={`cell-product-fa-${idx}`}>{item.product}</TableCell>
+                            <TableCell data-testid={`cell-region-fa-${idx}`}>{item.region}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-forecast-fa-${idx}`}>{item.forecast.toLocaleString()}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-actual-fa-${idx}`}>{item.actual.toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-medium" data-testid={`cell-accuracy-fa-${idx}`}>{item.forecastAccuracy.toFixed(1)}%</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="production" className="space-y-4">
+                <h3 className="text-lg font-semibold mb-3">Production Results by TDP</h3>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead data-testid="header-tdp-prod">TDP</TableHead>
+                        <TableHead data-testid="header-factory">Factory</TableHead>
+                        <TableHead data-testid="header-product-prod">Product</TableHead>
+                        <TableHead className="text-right" data-testid="header-planned">Planned</TableHead>
+                        <TableHead className="text-right" data-testid="header-produced">Produced</TableHead>
+                        <TableHead className="text-right" data-testid="header-efficiency-loss">Efficiency Loss</TableHead>
+                        <TableHead className="text-center" data-testid="header-changeover">Changeover</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {detailedReport.productionTable?.map((item: any, idx: number) => (
+                        <TableRow key={idx} data-testid={`row-production-${idx}`}>
+                          <TableCell data-testid={`cell-tdp-prod-${idx}`}>TDP {item.tdp}</TableCell>
+                          <TableCell data-testid={`cell-factory-${idx}`}>{item.factory}</TableCell>
+                          <TableCell data-testid={`cell-product-prod-${idx}`}>{item.product}</TableCell>
+                          <TableCell className="text-right" data-testid={`cell-planned-${idx}`}>{item.plannedQuantity.toLocaleString()}</TableCell>
+                          <TableCell className="text-right font-medium" data-testid={`cell-produced-${idx}`}>{item.producedQuantity.toLocaleString()}</TableCell>
+                          <TableCell className="text-right text-red-600" data-testid={`cell-efficiency-loss-${idx}`}>{item.efficiencyLoss}</TableCell>
+                          <TableCell className="text-center" data-testid={`cell-changeover-${idx}`}>{item.changeoverApplied ? 'Yes' : 'No'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="distribution" className="space-y-6">
+                {/* Distribution Dispatch */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Distribution Dispatch by TDP</h3>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead data-testid="header-tdp-dist">TDP</TableHead>
+                          <TableHead data-testid="header-product-dist">Product</TableHead>
+                          <TableHead data-testid="header-from">From</TableHead>
+                          <TableHead data-testid="header-to">To</TableHead>
+                          <TableHead className="text-right" data-testid="header-quantity">Quantity</TableHead>
+                          <TableHead className="text-right" data-testid="header-truck30">30T</TableHead>
+                          <TableHead className="text-right" data-testid="header-truck60">60T</TableHead>
+                          <TableHead className="text-right" data-testid="header-spot30">Spot 30T</TableHead>
+                          <TableHead className="text-right" data-testid="header-spot60">Spot 60T</TableHead>
+                          <TableHead className="text-right" data-testid="header-cost-dist">Cost</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedReport.distributionDispatchTable?.map((item: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`row-distribution-dispatch-${idx}`}>
+                            <TableCell data-testid={`cell-tdp-dist-${idx}`}>TDP {item.tdp}</TableCell>
+                            <TableCell data-testid={`cell-product-dist-${idx}`}>{item.product}</TableCell>
+                            <TableCell data-testid={`cell-from-${idx}`}>{item.from}</TableCell>
+                            <TableCell data-testid={`cell-to-${idx}`}>{item.to}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-quantity-${idx}`}>{item.quantityShipped.toLocaleString()}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-truck30-${idx}`}>{item.truck30Count}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-truck60-${idx}`}>{item.truck60Count}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-spot30-${idx}`}>{item.spotBookedTruck30}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-spot60-${idx}`}>{item.spotBookedTruck60}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-cost-dist-${idx}`}>${item.totalCost.toLocaleString()}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+
+                {/* Distribution Receipts */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-3">Distribution Receipts by TDP</h3>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead data-testid="header-tdp-receipt">TDP</TableHead>
+                          <TableHead data-testid="header-product-receipt">Product</TableHead>
+                          <TableHead data-testid="header-from-receipt">From</TableHead>
+                          <TableHead data-testid="header-to-receipt">To</TableHead>
+                          <TableHead className="text-right" data-testid="header-quantity-receipt">Quantity</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedReport.distributionReceiptsTable?.map((item: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`row-distribution-receipt-${idx}`}>
+                            <TableCell data-testid={`cell-tdp-receipt-${idx}`}>TDP {item.tdp}</TableCell>
+                            <TableCell data-testid={`cell-product-receipt-${idx}`}>{item.product}</TableCell>
+                            <TableCell data-testid={`cell-from-receipt-${idx}`}>{item.from}</TableCell>
+                            <TableCell data-testid={`cell-to-receipt-${idx}`}>{item.to}</TableCell>
+                            <TableCell className="text-right" data-testid={`cell-quantity-receipt-${idx}`}>{item.quantityReceived.toLocaleString()}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="sales" className="space-y-4">
+                <h3 className="text-lg font-semibold mb-3">Sales Results by TDP</h3>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead data-testid="header-tdp-sales">TDP</TableHead>
+                        <TableHead data-testid="header-location">Location</TableHead>
+                        <TableHead data-testid="header-product-sales">Product</TableHead>
+                        <TableHead className="text-right" data-testid="header-demanded-sales">Demanded</TableHead>
+                        <TableHead className="text-right" data-testid="header-fulfilled-sales">Fulfilled</TableHead>
+                        <TableHead className="text-right" data-testid="header-lost-sales">Lost Sales</TableHead>
+                        <TableHead className="text-right" data-testid="header-revenue-sales">Revenue</TableHead>
+                        <TableHead className="text-right" data-testid="header-service-level-sales">Service Level</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {detailedReport.salesTable?.map((item: any, idx: number) => (
+                        <TableRow key={idx} data-testid={`row-sales-${idx}`}>
+                          <TableCell data-testid={`cell-tdp-sales-${idx}`}>TDP {item.tdp}</TableCell>
+                          <TableCell data-testid={`cell-location-${idx}`}>{item.location}</TableCell>
+                          <TableCell data-testid={`cell-product-sales-${idx}`}>{item.product}</TableCell>
+                          <TableCell className="text-right" data-testid={`cell-demanded-sales-${idx}`}>{item.demandedUnits.toLocaleString()}</TableCell>
+                          <TableCell className="text-right font-medium" data-testid={`cell-fulfilled-sales-${idx}`}>{item.fulfilledUnits.toLocaleString()}</TableCell>
+                          <TableCell className="text-right text-red-600" data-testid={`cell-lost-sales-${idx}`}>{item.lostSales.toLocaleString()}</TableCell>
+                          <TableCell className="text-right" data-testid={`cell-revenue-sales-${idx}`}>${item.revenue.toLocaleString()}</TableCell>
+                          <TableCell className="text-right" data-testid={`cell-service-level-sales-${idx}`}>{item.serviceLevel.toFixed(1)}%</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

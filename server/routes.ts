@@ -37,6 +37,7 @@ import { setupAuth, requireAuth, requireAdmin, hashPassword } from "./auth";
 import { randomBytes } from 'crypto';
 import { calculateStartingInventory } from "./startingInventoryCalculator";
 import { emailService } from "./emailService";
+import { buildCompanyReport } from "./companyReportBuilder";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
@@ -2360,11 +2361,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allSalesResults = await storage.getSalesResultsByGameAndRound(team.gameId, round);
       const salesResults = allSalesResults.filter(r => r.teamId === req.params.teamId);
 
-      res.json({
-        production: productionResults,
-        distribution: distributionResults,
-        sales: salesResults,
+      // Fetch game data for aggregations
+      const [regions, products, categories, locations, routes, forecasts, pricing] = await Promise.all([
+        storage.getRegionsByGame(team.gameId),
+        storage.getProductsByGame(team.gameId),
+        storage.getCategoriesByGame(team.gameId),
+        storage.getLocationsByGame(team.gameId),
+        storage.getRoutesByGame(team.gameId),
+        storage.getForecastsByTeamAndRound(req.params.teamId, round),
+        storage.getPricingByTeamAndRound(req.params.teamId, round)
+      ]);
+
+      // Build aggregated report data
+      const report = buildCompanyReport({
+        teamId: req.params.teamId,
+        round,
+        productionResults,
+        distributionResults,
+        salesResults,
+        regions,
+        products,
+        categories,
+        locations,
+        routes,
+        forecasts,
+        pricing
       });
+
+      res.json(report);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       res.status(400).json({ message: errorMessage });
