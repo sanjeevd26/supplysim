@@ -54,6 +54,7 @@ Preferred communication style: Simple, everyday language.
 - **Simulation Engine**: Calculates round results based on team decisions and economic models, incorporating history-based demand generation, price elasticity, and cost/revenue computations.
 **WebSocket Architecture**: Connection pooling, broadcast messaging, auto-reconnection, and specific message types for game updates.
 **Deterministic Name Generation**: Unique, realistic names for game entities are generated deterministically using a seeded PRNG.
+**Email Notification System**: Integrated SendGrid-based email service for all crucial game phases. Sends transactional emails for: (1) Game Setup - welcome emails with login credentials when players are created, (2) Round Briefing - notifications when new round briefing is available, (3) Decision Phase Start - alerts when decision period opens with deadline information, (4) Round Locked - confirmation when decisions are locked for processing, (5) Results Published - notifications when round results are available. All emails include direct links to relevant game pages and are sent asynchronously without blocking API responses.
 
 ### Data Storage
 
