@@ -130,10 +130,11 @@ export function executeDistribution(
  * Given a required number of pallets, find the optimal combination of 
  * 30-pallet and 60-pallet trucks that:
  * 1. Meets or exceeds the required capacity
- * 2. Minimizes wasted space (maximizes utilization)
- * 3. Prefers fewer, larger trucks when utilization is equal
+ * 2. Maximizes utilization (minimizes wasted space)
+ * 3. When utilization is equal, prefers fewer trucks
+ * 4. When truck count is equal, prefers larger trucks (60P over 30P)
  * 
- * Strategy: Try all feasible combinations and select the one with highest utilization
+ * Strategy: Try all feasible combinations and select using the above priority rules
  */
 function optimizeTruckLoading(requiredPallets: number): { truck30: number; truck60: number; utilization: number } {
   if (requiredPallets === 0) {
@@ -142,6 +143,7 @@ function optimizeTruckLoading(requiredPallets: number): { truck30: number; truck
   
   let bestMix = { truck30: 0, truck60: 0, utilization: 0 };
   let bestWaste = Infinity;
+  let bestTotalTrucks = Infinity;
   
   // Try different combinations of 60P and 30P trucks
   // Start with maximum 60P trucks and decrease
@@ -155,12 +157,16 @@ function optimizeTruckLoading(requiredPallets: number): { truck30: number; truck
       const capacity = truck60 * 60;
       const utilization = (requiredPallets / capacity) * 100;
       const waste = capacity - requiredPallets;
+      const totalTrucks = truck60;
       
-      // Prefer this if utilization is better or same utilization but less waste
+      // Priority: 1) utilization, 2) fewer trucks, 3) more 60P trucks, 4) less waste
       if (utilization > bestMix.utilization || 
-          (utilization === bestMix.utilization && waste < bestWaste)) {
+          (utilization === bestMix.utilization && totalTrucks < bestTotalTrucks) ||
+          (utilization === bestMix.utilization && totalTrucks === bestTotalTrucks && truck60 > bestMix.truck60) ||
+          (utilization === bestMix.utilization && totalTrucks === bestTotalTrucks && truck60 === bestMix.truck60 && waste < bestWaste)) {
         bestMix = { truck30: 0, truck60, utilization };
         bestWaste = waste;
+        bestTotalTrucks = totalTrucks;
       }
     } else {
       // Need some 30P trucks for the remainder
@@ -168,12 +174,16 @@ function optimizeTruckLoading(requiredPallets: number): { truck30: number; truck
       const capacity = (truck60 * 60) + (truck30 * 30);
       const utilization = (requiredPallets / capacity) * 100;
       const waste = capacity - requiredPallets;
+      const totalTrucks = truck60 + truck30;
       
-      // Prefer this if utilization is better or same utilization but less waste
+      // Priority: 1) utilization, 2) fewer trucks, 3) more 60P trucks, 4) less waste
       if (utilization > bestMix.utilization || 
-          (utilization === bestMix.utilization && waste < bestWaste)) {
+          (utilization === bestMix.utilization && totalTrucks < bestTotalTrucks) ||
+          (utilization === bestMix.utilization && totalTrucks === bestTotalTrucks && truck60 > bestMix.truck60) ||
+          (utilization === bestMix.utilization && totalTrucks === bestTotalTrucks && truck60 === bestMix.truck60 && waste < bestWaste)) {
         bestMix = { truck30, truck60, utilization };
         bestWaste = waste;
+        bestTotalTrucks = totalTrucks;
       }
     }
   }
@@ -183,10 +193,16 @@ function optimizeTruckLoading(requiredPallets: number): { truck30: number; truck
   const capacity30 = onlyTruck30 * 30;
   const utilization30 = (requiredPallets / capacity30) * 100;
   const waste30 = capacity30 - requiredPallets;
+  const totalTrucks30 = onlyTruck30;
   
+  // Priority: 1) utilization, 2) fewer trucks, 3) more 60P trucks, 4) less waste
   if (utilization30 > bestMix.utilization || 
-      (utilization30 === bestMix.utilization && waste30 < bestWaste)) {
+      (utilization30 === bestMix.utilization && totalTrucks30 < bestTotalTrucks) ||
+      (utilization30 === bestMix.utilization && totalTrucks30 === bestTotalTrucks && 0 > bestMix.truck60) ||
+      (utilization30 === bestMix.utilization && totalTrucks30 === bestTotalTrucks && 0 === bestMix.truck60 && waste30 < bestWaste)) {
     bestMix = { truck30: onlyTruck30, truck60: 0, utilization: utilization30 };
+    bestWaste = waste30;
+    bestTotalTrucks = totalTrucks30;
   }
   
   return bestMix;
