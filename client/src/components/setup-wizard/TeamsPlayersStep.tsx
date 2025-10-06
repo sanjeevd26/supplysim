@@ -39,6 +39,12 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   const [showAddTeamDialog, setShowAddTeamDialog] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [editingTeam, setEditingTeam] = useState<Team | null>(null);
+  const [editTeamData, setEditTeamData] = useState<{
+    teamName: string;
+    isAI: boolean;
+    aiPersonality: AIPersonality | null;
+    aiDifficulty: AIDifficulty | null;
+  } | null>(null);
   const [teamFilter, setTeamFilter] = useState('');
   const [playerFilter, setPlayerFilter] = useState('');
   const [playerMode, setPlayerMode] = useState<'new' | 'existing'>('new');
@@ -132,8 +138,8 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
       id: string; 
       teamName?: string; 
       isAI?: boolean;
-      aiPersonality?: AIPersonality;
-      aiDifficulty?: AIDifficulty;
+      aiPersonality?: AIPersonality | null;
+      aiDifficulty?: AIDifficulty | null;
     }) => {
       const updateData: any = {};
       if (teamName !== undefined) updateData.teamName = teamName;
@@ -155,6 +161,7 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
         description: "Team updated successfully",
       });
       setEditingTeam(null);
+      setEditTeamData(null);
     },
     onError: (error: Error) => {
       toast({
@@ -379,8 +386,8 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
     team: Team, 
     newName: string, 
     newIsAI?: boolean,
-    newAiPersonality?: AIPersonality,
-    newAiDifficulty?: AIDifficulty
+    newAiPersonality?: AIPersonality | null,
+    newAiDifficulty?: AIDifficulty | null
   ) => {
     if (!newName.trim()) {
       toast({
@@ -390,12 +397,24 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
       });
       return;
     }
+    
+    const isAIValue = newIsAI !== undefined ? newIsAI : team.isAI;
+    
+    if (isAIValue && (!newAiPersonality || !newAiDifficulty)) {
+      toast({
+        title: "Validation error",
+        description: "AI teams must have personality and difficulty configured",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     updateTeamMutation.mutate({ 
       id: team.id, 
       teamName: newName,
-      isAI: newIsAI !== undefined ? newIsAI : team.isAI,
-      aiPersonality: newAiPersonality,
-      aiDifficulty: newAiDifficulty,
+      isAI: isAIValue,
+      aiPersonality: isAIValue ? newAiPersonality : null,
+      aiDifficulty: isAIValue ? newAiDifficulty : null,
     });
   };
 
@@ -502,7 +521,15 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setEditingTeam(team)}
+                      onClick={() => {
+                        setEditingTeam(team);
+                        setEditTeamData({
+                          teamName: team.teamName,
+                          isAI: team.isAI,
+                          aiPersonality: team.aiPersonality || null,
+                          aiDifficulty: team.aiDifficulty || null,
+                        });
+                      }}
                       data-testid={`button-edit-team-${team.id}`}
                     >
                       <Edit className="h-4 w-4" />
@@ -852,8 +879,11 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
       </Dialog>
 
       {/* Edit Team Dialog */}
-      {editingTeam && (
-        <Dialog open={!!editingTeam} onOpenChange={() => setEditingTeam(null)}>
+      {editingTeam && editTeamData && (
+        <Dialog open={!!editingTeam} onOpenChange={() => {
+          setEditingTeam(null);
+          setEditTeamData(null);
+        }}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Edit Team: {editingTeam.teamName}</DialogTitle>
@@ -866,7 +896,8 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                 <Label htmlFor="edit-team-name">Team Name</Label>
                 <Input
                   id="edit-team-name"
-                  defaultValue={editingTeam.teamName}
+                  value={editTeamData.teamName}
+                  onChange={(e) => setEditTeamData({ ...editTeamData, teamName: e.target.value })}
                   placeholder="Team Alpha"
                   data-testid="input-edit-team-name"
                 />
@@ -875,7 +906,16 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                 <input
                   type="checkbox"
                   id="edit-team-ai"
-                  defaultChecked={editingTeam.isAI}
+                  checked={editTeamData.isAI}
+                  onChange={(e) => {
+                    const isAI = e.target.checked;
+                    setEditTeamData({ 
+                      ...editTeamData, 
+                      isAI,
+                      aiPersonality: isAI && !editTeamData.aiPersonality ? 'balanced' : editTeamData.aiPersonality,
+                      aiDifficulty: isAI && !editTeamData.aiDifficulty ? 'medium' : editTeamData.aiDifficulty,
+                    });
+                  }}
                   className="h-4 w-4 rounded border-gray-300"
                   data-testid="checkbox-edit-team-ai"
                 />
@@ -884,12 +924,13 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                 </Label>
               </div>
               
-              {editingTeam.isAI && (
+              {editTeamData.isAI && (
                 <>
                   <div className="space-y-2">
                     <Label htmlFor="edit-team-ai-personality">AI Personality</Label>
                     <Select
-                      defaultValue={editingTeam.aiPersonality || 'balanced'}
+                      value={editTeamData.aiPersonality || undefined}
+                      onValueChange={(value) => setEditTeamData({ ...editTeamData, aiPersonality: value as AIPersonality })}
                     >
                       <SelectTrigger id="edit-team-ai-personality" data-testid="select-edit-team-ai-personality">
                         <SelectValue placeholder="Select personality" />
@@ -902,15 +943,18 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                         <SelectItem value="service_focused">Service Focused</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-xs text-muted-foreground">
-                      {AI_PERSONALITY_DESCRIPTIONS[(editingTeam.aiPersonality as AIPersonality) || 'balanced']}
-                    </p>
+                    {editTeamData.aiPersonality && (
+                      <p className="text-xs text-muted-foreground">
+                        {AI_PERSONALITY_DESCRIPTIONS[editTeamData.aiPersonality]}
+                      </p>
+                    )}
                   </div>
                   
                   <div className="space-y-2">
                     <Label htmlFor="edit-team-ai-difficulty">AI Difficulty</Label>
                     <Select
-                      defaultValue={editingTeam.aiDifficulty || 'medium'}
+                      value={editTeamData.aiDifficulty || undefined}
+                      onValueChange={(value) => setEditTeamData({ ...editTeamData, aiDifficulty: value as AIDifficulty })}
                     >
                       <SelectTrigger id="edit-team-ai-difficulty" data-testid="select-edit-team-ai-difficulty">
                         <SelectValue placeholder="Select difficulty" />
@@ -927,22 +971,20 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
               )}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setEditingTeam(null)}>
+              <Button variant="outline" onClick={() => {
+                setEditingTeam(null);
+                setEditTeamData(null);
+              }}>
                 Cancel
               </Button>
               <Button 
-                onClick={(e) => {
-                  const nameInput = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-name') as HTMLInputElement);
-                  const aiCheckbox = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-ai') as HTMLInputElement);
-                  const personalitySelect = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-ai-personality') as HTMLButtonElement);
-                  const difficultySelect = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-ai-difficulty') as HTMLButtonElement);
-                  
+                onClick={() => {
                   handleUpdateTeam(
                     editingTeam, 
-                    nameInput.value, 
-                    aiCheckbox.checked,
-                    personalitySelect?.getAttribute('data-value') as AIPersonality | undefined,
-                    difficultySelect?.getAttribute('data-value') as AIDifficulty | undefined
+                    editTeamData.teamName, 
+                    editTeamData.isAI,
+                    editTeamData.isAI ? editTeamData.aiPersonality : undefined,
+                    editTeamData.isAI ? editTeamData.aiDifficulty : undefined
                   );
                 }}
                 disabled={updateTeamMutation.isPending}
