@@ -104,8 +104,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Send welcome email with credentials (async, don't block response)
       if (validated.email) {
         const game = await storage.getGame(gameId);
-        const gameUrl = process.env.REPL_SLUG 
-          ? `https://${process.env.REPL_SLUG}.replit.app/game/${gameId}`
+        const gameUrl = process.env.REPLIT_DOMAINS 
+          ? `https://${process.env.REPLIT_DOMAINS}/game/${gameId}`
           : `http://localhost:5000/game/${gameId}`;
         
         emailService.sendGameSetupEmail(
@@ -680,8 +680,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Send game activation emails to all players and admins (async, don't block response)
       const teams = await storage.getTeamsByGame(req.params.gameId);
-      const gameUrl = process.env.REPL_SLUG 
-        ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
+      const gameUrl = process.env.REPLIT_DOMAINS 
+        ? `https://${process.env.REPLIT_DOMAINS}/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
 
       // Get all admin users
@@ -1882,8 +1882,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Send decision phase emails to all players and admins (async, don't block response)
       const teams = await storage.getTeamsByGame(req.params.gameId);
-      const gameUrl = process.env.REPL_SLUG 
-        ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
+      const gameUrl = process.env.REPLIT_DOMAINS 
+        ? `https://${process.env.REPLIT_DOMAINS}/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
 
       // Get all admin users
@@ -2081,8 +2081,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Send round locked emails to all players and admins (async, don't block response)
       const teams = await storage.getTeamsByGame(req.params.gameId);
-      const gameUrl = process.env.REPL_SLUG 
-        ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
+      const gameUrl = process.env.REPLIT_DOMAINS 
+        ? `https://${process.env.REPLIT_DOMAINS}/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
 
       // Get all admin users
@@ -2156,8 +2156,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Send results published emails to all players and admins (async, don't block response)
       const teams = await storage.getTeamsByGame(req.params.gameId);
-      const gameUrl = process.env.REPL_SLUG 
-        ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
+      const gameUrl = process.env.REPLIT_DOMAINS 
+        ? `https://${process.env.REPLIT_DOMAINS}/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
 
       // Get all admin users
@@ -2239,8 +2239,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Send briefing emails for next round to all players and admins (async, don't block response)
       if (!isGameCompleted) {
         const teams = await storage.getTeamsByGame(req.params.gameId);
-        const gameUrl = process.env.REPL_SLUG 
-          ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
+        const gameUrl = process.env.REPLIT_DOMAINS 
+          ? `https://${process.env.REPLIT_DOMAINS}/game/${req.params.gameId}`
           : `http://localhost:5000/game/${req.params.gameId}`;
 
         // Get all admin users
