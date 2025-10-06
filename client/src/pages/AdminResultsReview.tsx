@@ -6,13 +6,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, Eye, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Eye, CheckCircle2, Package, TruckIcon, DollarSign } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useState, useEffect } from "react";
 
 export default function AdminResultsReview() {
   const { gameId } = useParams<{ gameId: string }>();
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
 
   const { data: game, isLoading: gameLoading } = useQuery({
     queryKey: ["/api/games", gameId],
@@ -22,6 +25,13 @@ export default function AdminResultsReview() {
     queryKey: ["/api/games", gameId, "teams"],
     enabled: !!gameId,
   });
+
+  // Auto-select first team when teams load
+  useEffect(() => {
+    if (teams.length > 0 && !selectedTeam) {
+      setSelectedTeam(teams[0].id);
+    }
+  }, [teams, selectedTeam]);
 
   // Fetch round results for the processed round
   // After processing, currentRound is advanced, so we need to query the previous round
@@ -37,6 +47,23 @@ export default function AdminResultsReview() {
       return res.json();
     },
     enabled: !!gameId && !!game && !!processedRound && processedRound > 0,
+  });
+
+  // Fetch detailed results for selected team
+  const { data: detailedResults } = useQuery<{
+    production: any[];
+    distribution: any[];
+    sales: any[];
+  }>({
+    queryKey: ["/api/teams", selectedTeam, "detailed-results", processedRound],
+    queryFn: async () => {
+      const res = await fetch(`/api/teams/${selectedTeam}/detailed-results?round=${processedRound}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch detailed results");
+      return res.json();
+    },
+    enabled: !!selectedTeam && !!processedRound && processedRound > 0,
   });
 
   const publishResultsMutation = useMutation({
@@ -159,51 +186,69 @@ export default function AdminResultsReview() {
       </header>
 
       <main className="container mx-auto px-4 py-6 max-w-7xl">
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Round {processedRound} Financial Results</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Team</TableHead>
-                    <TableHead className="text-right">Revenue</TableHead>
-                    <TableHead className="text-right">COGS</TableHead>
-                    <TableHead className="text-right">Gross Profit</TableHead>
-                    <TableHead className="text-right">Gross Margin</TableHead>
-                    <TableHead className="text-right">Market Share</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {teamSummary.map((summary) => (
-                    <TableRow key={summary.team.id} data-testid={`result-row-${summary.team.id}`}>
-                      <TableCell className="font-medium">{summary.team.teamName}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(summary.revenue)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(summary.cogs)}</TableCell>
-                      <TableCell className="text-right">
-                        <span className={summary.grossProfit >= 0 ? "text-primary" : "text-destructive"}>
-                          {formatCurrency(summary.grossProfit)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">{summary.grossMargin.toFixed(1)}%</TableCell>
-                      <TableCell className="text-right">{summary.marketShare.toFixed(1)}%</TableCell>
-                      <TableCell className="text-center">
-                        {summary.hasResults ? (
-                          <CheckCircle2 className="h-5 w-5 text-primary inline" data-testid={`status-success-${summary.team.id}`} />
-                        ) : (
-                          <span className="text-xs text-muted-foreground" data-testid={`status-no-data-${summary.team.id}`}>No data</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
+        <Tabs defaultValue="summary" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="summary" data-testid="tab-summary">Summary</TabsTrigger>
+            <TabsTrigger value="production" data-testid="tab-production">
+              <Package className="h-4 w-4 mr-2" />
+              Production Details
+            </TabsTrigger>
+            <TabsTrigger value="distribution" data-testid="tab-distribution">
+              <TruckIcon className="h-4 w-4 mr-2" />
+              Distribution Details
+            </TabsTrigger>
+            <TabsTrigger value="sales" data-testid="tab-sales">
+              <DollarSign className="h-4 w-4 mr-2" />
+              Sales Details
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="summary" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Round {processedRound} Financial Results</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Team</TableHead>
+                        <TableHead className="text-right">Revenue</TableHead>
+                        <TableHead className="text-right">COGS</TableHead>
+                        <TableHead className="text-right">Gross Profit</TableHead>
+                        <TableHead className="text-right">Gross Margin</TableHead>
+                        <TableHead className="text-right">Market Share</TableHead>
+                        <TableHead className="text-center">Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {teamSummary.map((summary) => (
+                        <TableRow key={summary.team.id} data-testid={`result-row-${summary.team.id}`}>
+                          <TableCell className="font-medium">{summary.team.teamName}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(summary.revenue)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(summary.cogs)}</TableCell>
+                          <TableCell className="text-right">
+                            <span className={summary.grossProfit >= 0 ? "text-primary" : "text-destructive"}>
+                              {formatCurrency(summary.grossProfit)}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right">{summary.grossMargin.toFixed(1)}%</TableCell>
+                          <TableCell className="text-right">{summary.marketShare.toFixed(1)}%</TableCell>
+                          <TableCell className="text-center">
+                            {summary.hasResults ? (
+                              <CheckCircle2 className="h-5 w-5 text-primary inline" data-testid={`status-success-${summary.team.id}`} />
+                            ) : (
+                              <span className="text-xs text-muted-foreground" data-testid={`status-no-data-${summary.team.id}`}>No data</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
 
         <Card className="mb-6">
           <CardHeader>
@@ -304,7 +349,189 @@ export default function AdminResultsReview() {
           </CardContent>
         </Card>
 
-        <Card>
+          </TabsContent>
+
+          <TabsContent value="production" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Production Details - Round {processedRound}</CardTitle>
+                  <select
+                    className="px-3 py-1 border rounded-md text-sm"
+                    value={selectedTeam || ''}
+                    onChange={(e) => setSelectedTeam(e.target.value)}
+                    data-testid="select-team-production"
+                  >
+                    <option value="">Select a team...</option>
+                    {teams.map((team: any) => (
+                      <option key={team.id} value={team.id}>{team.teamName}</option>
+                    ))}
+                  </select>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {!selectedTeam ? (
+                  <p className="text-muted-foreground text-center py-8">Select a team to view production details</p>
+                ) : !detailedResults?.production.length ? (
+                  <p className="text-muted-foreground text-center py-8">No production data available</p>
+                ) : (
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>TDP</TableHead>
+                          <TableHead>Product</TableHead>
+                          <TableHead>Factory</TableHead>
+                          <TableHead className="text-right">Requested</TableHead>
+                          <TableHead className="text-right">Produced</TableHead>
+                          <TableHead className="text-right">Efficiency Loss</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedResults.production.map((prod: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`production-row-${idx}`}>
+                            <TableCell>{prod.tdp}</TableCell>
+                            <TableCell>{prod.productId}</TableCell>
+                            <TableCell>{prod.factoryId}</TableCell>
+                            <TableCell className="text-right">{prod.requestedQuantity}</TableCell>
+                            <TableCell className="text-right">{prod.producedQuantity}</TableCell>
+                            <TableCell className="text-right">{prod.efficiencyLoss.toFixed(1)}%</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="distribution" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Distribution Details - Round {processedRound}</CardTitle>
+                  <select
+                    className="px-3 py-1 border rounded-md text-sm"
+                    value={selectedTeam || ''}
+                    onChange={(e) => setSelectedTeam(e.target.value)}
+                    data-testid="select-team-distribution"
+                  >
+                    <option value="">Select a team...</option>
+                    {teams.map((team: any) => (
+                      <option key={team.id} value={team.id}>{team.teamName}</option>
+                    ))}
+                  </select>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {!selectedTeam ? (
+                  <p className="text-muted-foreground text-center py-8">Select a team to view distribution details</p>
+                ) : !detailedResults?.distribution.length ? (
+                  <p className="text-muted-foreground text-center py-8">No distribution data available</p>
+                ) : (
+                  <div className="rounded-md border overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>TDP</TableHead>
+                          <TableHead>Product</TableHead>
+                          <TableHead>From → To</TableHead>
+                          <TableHead className="text-right">Requested</TableHead>
+                          <TableHead className="text-right">Shipped</TableHead>
+                          <TableHead className="text-right">Trucks Used</TableHead>
+                          <TableHead className="text-right">Trucking Cost</TableHead>
+                          <TableHead className="text-center">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedResults.distribution.map((dist: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`distribution-row-${idx}`}>
+                            <TableCell>{dist.tdp}</TableCell>
+                            <TableCell>{dist.productId}</TableCell>
+                            <TableCell className="text-xs">{dist.fromLocationId} → {dist.toLocationId}</TableCell>
+                            <TableCell className="text-right">{dist.quantityRequested}</TableCell>
+                            <TableCell className="text-right">{dist.quantityShipped}</TableCell>
+                            <TableCell className="text-right text-xs">30P:{dist.actualTruck30Used} / 60P:{dist.actualTruck60Used}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(dist.totalTruckingCost)}</TableCell>
+                            <TableCell className="text-center">
+                              {dist.fulfilled ? (
+                                <Badge variant="secondary" className="text-xs">Fulfilled</Badge>
+                              ) : (
+                                <Badge variant="destructive" className="text-xs">Partial</Badge>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="sales" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Sales Details - Round {processedRound}</CardTitle>
+                  <select
+                    className="px-3 py-1 border rounded-md text-sm"
+                    value={selectedTeam || ''}
+                    onChange={(e) => setSelectedTeam(e.target.value)}
+                    data-testid="select-team-sales"
+                  >
+                    <option value="">Select a team...</option>
+                    {teams.map((team: any) => (
+                      <option key={team.id} value={team.id}>{team.teamName}</option>
+                    ))}
+                  </select>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {!selectedTeam ? (
+                  <p className="text-muted-foreground text-center py-8">Select a team to view sales details</p>
+                ) : !detailedResults?.sales.length ? (
+                  <p className="text-muted-foreground text-center py-8">No sales data available</p>
+                ) : (
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>TDP</TableHead>
+                          <TableHead>Product</TableHead>
+                          <TableHead>Depot</TableHead>
+                          <TableHead className="text-right">Demanded</TableHead>
+                          <TableHead className="text-right">Fulfilled</TableHead>
+                          <TableHead className="text-right">Lost Sales</TableHead>
+                          <TableHead className="text-right">Revenue</TableHead>
+                          <TableHead className="text-right">Service Level</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {detailedResults.sales.map((sale: any, idx: number) => (
+                          <TableRow key={idx} data-testid={`sales-row-${idx}`}>
+                            <TableCell>{sale.tdp}</TableCell>
+                            <TableCell>{sale.productId}</TableCell>
+                            <TableCell>{sale.depotId}</TableCell>
+                            <TableCell className="text-right">{sale.demandedUnits}</TableCell>
+                            <TableCell className="text-right">{sale.fulfilledUnits}</TableCell>
+                            <TableCell className="text-right text-destructive">{sale.lostSales}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(sale.revenue)}</TableCell>
+                            <TableCell className="text-right">{sale.serviceLevel.toFixed(1)}%</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        <Card className="mt-6">
           <CardHeader>
             <CardTitle>Publish Results</CardTitle>
           </CardHeader>
