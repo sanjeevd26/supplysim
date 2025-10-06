@@ -17,7 +17,7 @@ export default function Briefing() {
 
   // Get the specific game by ID from route parameter
   const { data: userGame } = useQuery<Game>({
-    queryKey: ['/api/games', gameId],
+    queryKey: [`/api/games/${gameId}`],
     enabled: !!gameId,
   });
 
@@ -34,43 +34,43 @@ export default function Briefing() {
   }, [companyName]);
 
   const { data: regions } = useQuery<Region[]>({
-    queryKey: ['/api/games', userGame?.id, 'regions'],
-    enabled: !!userGame,
+    queryKey: [`/api/games/${gameId}/regions`],
+    enabled: !!gameId,
   });
 
   const { data: locations } = useQuery<Location[]>({
-    queryKey: ['/api/games', userGame?.id, 'locations'],
-    enabled: !!userGame,
+    queryKey: [`/api/games/${gameId}/locations`],
+    enabled: !!gameId,
   });
 
   const { data: products } = useQuery<Product[]>({
-    queryKey: ['/api/games', userGame?.id, 'products'],
-    enabled: !!userGame,
+    queryKey: [`/api/games/${gameId}/products`],
+    enabled: !!gameId,
   });
 
   const { data: categories } = useQuery<Category[]>({
-    queryKey: ['/api/games', userGame?.id, 'categories'],
-    enabled: !!userGame,
+    queryKey: [`/api/games/${gameId}/categories`],
+    enabled: !!gameId,
   });
 
   const { data: productionLines } = useQuery<ProductionLine[]>({
-    queryKey: ['/api/games', userGame?.id, 'production-lines'],
-    enabled: !!userGame,
+    queryKey: [`/api/games/${gameId}/production-lines`],
+    enabled: !!gameId,
   });
 
   const { data: routes } = useQuery<Route[]>({
-    queryKey: ['/api/games', userGame?.id, 'routes'],
-    enabled: !!userGame,
+    queryKey: [`/api/games/${gameId}/routes`],
+    enabled: !!gameId,
   });
 
   const { data: salesHistory } = useQuery<SalesHistory[]>({
-    queryKey: ['/api/games', userGame?.id, 'sales-history'],
-    enabled: !!userGame,
+    queryKey: [`/api/games/${gameId}/sales-history`],
+    enabled: !!gameId,
   });
 
   const { data: locationInventory } = useQuery<LocationInventory[]>({
-    queryKey: ['/api/games', userGame?.id, 'location-inventory'],
-    enabled: !!userGame,
+    queryKey: [`/api/games/${gameId}/location-inventory`],
+    enabled: !!gameId,
   });
 
   if (!userGame) {
