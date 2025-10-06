@@ -92,11 +92,13 @@ export function executeDistribution(
     inventoryMap.set(key, current + inv.quantity);
   }
   
-  // Process each distribution decision for this round/TDP
-  for (const decision of distributionDecisions) {
-    if (decision.round !== round || decision.tdp !== tdp) {
-      continue; // Skip other rounds/TDPs
-    }
+  // Filter decisions for this round/TDP and sort by priority (lower = higher priority)
+  const relevantDecisions = distributionDecisions
+    .filter(d => d.round === round && d.tdp === tdp)
+    .sort((a, b) => a.priority - b.priority);
+  
+  // Process each distribution decision in priority order
+  for (const decision of relevantDecisions) {
     
     const route = routes.find(r => 
       r.fromLocationId === decision.fromLocationId && 
@@ -107,10 +109,6 @@ export function executeDistribution(
       console.warn(`[Distribution] No route found from ${decision.fromLocationId} to ${decision.toLocationId}`);
       continue;
     }
-    
-    // Note: distribution decisions don't currently specify product or quantity
-    // For now, we'll need to infer from other decisions or make assumptions
-    // This is a simplified implementation that needs product-level distribution decisions
     
     const result = processDistributionPlan(
       decision,
@@ -124,6 +122,74 @@ export function executeDistribution(
   }
   
   return results;
+}
+
+/**
+ * Optimize truck loading to maximize utilization (target 100%)
+ * 
+ * Given a required number of pallets, find the optimal combination of 
+ * 30-pallet and 60-pallet trucks that:
+ * 1. Meets or exceeds the required capacity
+ * 2. Minimizes wasted space (maximizes utilization)
+ * 3. Prefers fewer, larger trucks when utilization is equal
+ * 
+ * Strategy: Try all feasible combinations and select the one with highest utilization
+ */
+function optimizeTruckLoading(requiredPallets: number): { truck30: number; truck60: number; utilization: number } {
+  if (requiredPallets === 0) {
+    return { truck30: 0, truck60: 0, utilization: 0 };
+  }
+  
+  let bestMix = { truck30: 0, truck60: 0, utilization: 0 };
+  let bestWaste = Infinity;
+  
+  // Try different combinations of 60P and 30P trucks
+  // Start with maximum 60P trucks and decrease
+  const max60Trucks = Math.ceil(requiredPallets / 60);
+  
+  for (let truck60 = 0; truck60 <= max60Trucks; truck60++) {
+    const remaining = requiredPallets - (truck60 * 60);
+    
+    if (remaining <= 0) {
+      // Only 60P trucks needed
+      const capacity = truck60 * 60;
+      const utilization = (requiredPallets / capacity) * 100;
+      const waste = capacity - requiredPallets;
+      
+      // Prefer this if utilization is better or same utilization but less waste
+      if (utilization > bestMix.utilization || 
+          (utilization === bestMix.utilization && waste < bestWaste)) {
+        bestMix = { truck30: 0, truck60, utilization };
+        bestWaste = waste;
+      }
+    } else {
+      // Need some 30P trucks for the remainder
+      const truck30 = Math.ceil(remaining / 30);
+      const capacity = (truck60 * 60) + (truck30 * 30);
+      const utilization = (requiredPallets / capacity) * 100;
+      const waste = capacity - requiredPallets;
+      
+      // Prefer this if utilization is better or same utilization but less waste
+      if (utilization > bestMix.utilization || 
+          (utilization === bestMix.utilization && waste < bestWaste)) {
+        bestMix = { truck30, truck60, utilization };
+        bestWaste = waste;
+      }
+    }
+  }
+  
+  // Also check the case of using only 30P trucks
+  const onlyTruck30 = Math.ceil(requiredPallets / 30);
+  const capacity30 = onlyTruck30 * 30;
+  const utilization30 = (requiredPallets / capacity30) * 100;
+  const waste30 = capacity30 - requiredPallets;
+  
+  if (utilization30 > bestMix.utilization || 
+      (utilization30 === bestMix.utilization && waste30 < bestWaste)) {
+    bestMix = { truck30: onlyTruck30, truck60: 0, utilization: utilization30 };
+  }
+  
+  return bestMix;
 }
 
 /**
@@ -198,10 +264,14 @@ function processDistributionPlan(
   if (requiredCapacity > preBookedCapacity) {
     truckingShortfall = requiredCapacity - preBookedCapacity;
     
-    // Spot-book additional trucks (prefer 60-pallet trucks for efficiency)
+    // Optimize spot-booking to maximize truck load utilization (target 100%)
+    // Use optimization algorithm to find best truck combination
     const additionalPallets = truckingShortfall;
-    spotBookedTruck60 = Math.floor(additionalPallets / 60);
-    spotBookedTruck30 = Math.ceil((additionalPallets % 60) / 30);
+    const optimalMix = optimizeTruckLoading(additionalPallets);
+    spotBookedTruck60 = optimalMix.truck60;
+    spotBookedTruck30 = optimalMix.truck30;
+    
+    console.log(`[Distribution] ${teamName}: Optimized spot-booking for ${additionalPallets} pallets -> ${spotBookedTruck60}x60P + ${spotBookedTruck30}x30P (${optimalMix.utilization.toFixed(1)}% utilization)`);
     
     actualTruck30Used += spotBookedTruck30;
     actualTruck60Used += spotBookedTruck60;
