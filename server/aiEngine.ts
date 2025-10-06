@@ -1,5 +1,5 @@
 import { storage } from "./storage";
-import type { Region, Product, Location, Route, SalesHistory, Category } from "@shared/schema";
+import type { Region, Product, Location, Route, SalesHistory, Category, ProductionLine, InsertProductionDecision } from "@shared/schema";
 
 /**
  * Enhanced AI Decision Engine
@@ -19,6 +19,7 @@ interface AIContext {
   products: Product[];
   locations: Location[];
   routes: Route[];
+  productionLines: ProductionLine[];
   salesHistory: SalesHistory[];
   categories: Category[];
 }
@@ -39,16 +40,6 @@ interface ForecastDecision {
   tdp7: number;
   tdp8: number;
   tdp9: number;
-}
-
-interface ProductionDecision {
-  gameId: string;
-  teamId: string;
-  round: number;
-  productionLineId: string;
-  productId: string;
-  tdp: number; // 1, 2, or 3
-  quantity: number;
 }
 
 interface PricingDecision {
@@ -80,11 +71,12 @@ interface DistributionDecision {
  * Load all necessary game data for AI decision making
  */
 export async function loadAIContext(gameId: string, teamId: string, round: number): Promise<AIContext> {
-  const [regions, products, locations, routes, salesHistory, categories] = await Promise.all([
+  const [regions, products, locations, routes, productionLines, salesHistory, categories] = await Promise.all([
     storage.getRegionsByGame(gameId),
     storage.getProductsByGame(gameId),
     storage.getLocationsByGame(gameId),
     storage.getRoutesByGame(gameId),
+    storage.getProductionLinesByGame(gameId),
     storage.getSalesHistoryByGame(gameId),
     storage.getCategoriesByGame(gameId),
   ]);
@@ -97,6 +89,7 @@ export async function loadAIContext(gameId: string, teamId: string, round: numbe
     products,
     locations,
     routes,
+    productionLines,
     salesHistory,
     categories,
   };
@@ -264,8 +257,8 @@ function generatePricing(context: AIContext): PricingDecision[] {
  * - Respect production line constraints (never exceed capacity)
  * - Use priority-based allocation when capacity is limited
  */
-async function generateProduction(context: AIContext, forecasts: ForecastDecision[]): Promise<ProductionDecision[]> {
-  const production: ProductionDecision[] = [];
+async function generateProduction(context: AIContext, forecasts: ForecastDecision[]): Promise<InsertProductionDecision[]> {
+  const production: InsertProductionDecision[] = [];
   
   // Get all production lines
   const productionLines = await storage.getProductionLinesByGame(context.gameId);
@@ -366,15 +359,14 @@ async function generateProduction(context: AIContext, forecasts: ForecastDecisio
  * 
  * Strategy:
  * - Calculate required capacity based on demand forecasts per TDP
+ * - Only ship products that are actually produced or available at source
  * - Allocate trucks optimally (mix of 30 and 60-pallet trucks)
- * - Consider route lead times
- * - Balance inventory across network
- * - Create decisions per TDP, per product, per route
+ * - Skip routes with zero demand to avoid gaps
  */
-function generateDistribution(context: AIContext, forecasts: ForecastDecision[]): DistributionDecision[] {
+function generateDistribution(context: AIContext, forecasts: ForecastDecision[], production: InsertProductionDecision[]): DistributionDecision[] {
   const distribution: DistributionDecision[] = [];
 
-  // Calculate demand by depot, product, and TDP
+  // Calculate initial demand by depot, product, and TDP
   const demandByDepotProductTDP = new Map<string, { depot: string, productName: string, tdp: number, demand: number }[]>();
   
   for (const forecast of forecasts) {
@@ -389,51 +381,335 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[])
     );
   }
 
-  // For each route and product combination, create distribution decisions for each TDP
-  for (const route of context.routes) {
+  // Track remaining (unmet) demand at each depot
+  // Key: "depotName-productName-tdp" → remaining demand
+  const remainingDemand = new Map<string, number>();
+  
+  // Initialize with forecast demand
+  for (const [_, demands] of demandByDepotProductTDP) {
+    for (const d of demands) {
+      const key = `${d.depot}-${d.productName}-${d.tdp}`;
+      remainingDemand.set(key, d.demand);
+    }
+  }
+
+  // Track production quantities at factories
+  // Key: "factoryId-tdp-productId" → quantity
+  const productionQtyByFactoryTDP = new Map<string, number>();
+
+  for (const prod of production) {
+    const line = context.productionLines?.find(pl => pl.id === prod.productionLineId);
+    if (!line) continue;
+    
+    const factory = context.locations.find(l => l.id === line.factoryId);
+    if (!factory) continue;
+
+    const key = `${factory.id}-${prod.tdp}-${prod.productId}`;
+    const current = productionQtyByFactoryTDP.get(key) || 0;
+    productionQtyByFactoryTDP.set(key, current + prod.quantity);
+  }
+
+  // Determine product reachability (which products CAN flow through network)
+  // Use set semantics for reachability, quantity tracking for allocation
+  const productsReachableAtLocationTDP = new Map<string, Set<string>>();
+
+  // Initialize factories with their produced products
+  for (const location of context.locations.filter(l => l.type === 'factory')) {
+    for (let tdp = 1; tdp <= 3; tdp++) {
+      const products = new Set<string>();
+      for (const product of context.products) {
+        const key = `${location.id}-${tdp}-${product.id}`;
+        if (productionQtyByFactoryTDP.has(key)) {
+          products.add(product.id);
+        }
+      }
+      if (products.size > 0) {
+        productsReachableAtLocationTDP.set(`${location.id}-${tdp}`, products);
+      }
+    }
+  }
+
+  // Propagate reachability through network (fixpoint)
+  for (let tdp = 1; tdp <= 3; tdp++) {
+    let changed = true;
+    let iterations = 0;
+    const maxIterations = context.locations.length;
+
+    while (changed && iterations < maxIterations) {
+      changed = false;
+      iterations++;
+
+      for (const route of context.routes) {
+        const arrivalTdp = tdp + (route.leadTime || 0);
+        if (arrivalTdp > 3) continue;
+
+        const fromKey = `${route.fromLocationId}-${tdp}`;
+        const toKey = `${route.toLocationId}-${arrivalTdp}`;
+
+        const fromProducts = productsReachableAtLocationTDP.get(fromKey);
+        if (!fromProducts || fromProducts.size === 0) continue;
+
+        if (!productsReachableAtLocationTDP.has(toKey)) {
+          productsReachableAtLocationTDP.set(toKey, new Set());
+        }
+
+        const toProducts = productsReachableAtLocationTDP.get(toKey)!;
+        const initialSize = toProducts.size;
+        fromProducts.forEach(pid => toProducts.add(pid));
+
+        if (toProducts.size > initialSize) {
+          changed = true;
+        }
+      }
+    }
+  }
+
+  // Track inventory at each location after inbound shipments
+  // Key: "locationId-tdp-productId" → quantity
+  const inventoryAtLocation = new Map<string, number>();
+
+  // Initialize factories with their production
+  for (const [key, qty] of productionQtyByFactoryTDP.entries()) {
+    inventoryAtLocation.set(key, qty);
+  }
+
+  // Sort routes by topology: factory→hub, then hub→depot
+  const factoryRoutes = context.routes.filter(r => {
+    const from = context.locations.find(l => l.id === r.fromLocationId);
+    return from?.type === 'factory';
+  });
+  const hubRoutes = context.routes.filter(r => {
+    const from = context.locations.find(l => l.id === r.fromLocationId);
+    return from?.type === 'hub';
+  });
+  const sortedRoutes = [...factoryRoutes, ...hubRoutes];
+
+  // Create distribution decisions with topologically-ordered allocation
+  for (const route of sortedRoutes) {
     const fromLocation = context.locations.find(l => l.id === route.fromLocationId);
     const toLocation = context.locations.find(l => l.id === route.toLocationId);
     
     if (!fromLocation || !toLocation) continue;
 
-    // Get products that flow through this route
-    const routeProducts = context.products.filter(p => {
-      // For now, assume all products flow through all routes
-      // This could be optimized based on product categories and regions
-      return true;
-    });
+    for (let tdp = 1; tdp <= 3; tdp++) {
+      // Check product reachability at source
+      const reachKey = `${fromLocation.id}-${tdp}`;
+      const reachableProducts = productsReachableAtLocationTDP.get(reachKey);
+      if (!reachableProducts || reachableProducts.size === 0) continue;
 
-    for (const product of routeProducts) {
-      // Create distribution decision for each TDP
-      for (let tdp = 1; tdp <= 3; tdp++) {
+      // For each reachable product
+      for (const productId of reachableProducts) {
+        const product = context.products.find(p => p.id === productId);
+        if (!product) continue;
+
+        // Calculate REMAINING (unmet) demand based on destination type
+        // IMPORTANT: Use ARRIVAL TDP (accounting for lead time)
+        const arrivalTdpForDemand = tdp + (route.leadTime || 0);
         let requiredCapacity = 0;
 
-        // If route leads to a depot, use forecasted demand for that depot-product-TDP
         if (toLocation.type === 'depot') {
-          const key = `${toLocation.name}-${product.name}`;
-          const demands = demandByDepotProductTDP.get(key) || [];
-          const tdpDemand = demands.find(d => d.tdp === tdp);
-          requiredCapacity = tdpDemand ? tdpDemand.demand : 0;
-        } 
-        // If route leads to a hub, aggregate demand from downstream depots
-        else if (toLocation.type === 'hub') {
-          const downstreamRoutes = context.routes.filter(r => r.fromLocationId === toLocation.id);
-          for (const downRoute of downstreamRoutes) {
-            const depot = context.locations.find(l => l.id === downRoute.toLocationId);
-            if (depot && depot.type === 'depot') {
-              const key = `${depot.name}-${product.name}`;
-              const demands = demandByDepotProductTDP.get(key) || [];
-              const tdpDemand = demands.find(d => d.tdp === tdp);
-              requiredCapacity += tdpDemand ? tdpDemand.demand : 0;
-            }
+          // Use remaining demand at this depot at arrival TDP
+          if (arrivalTdpForDemand <= 3) {
+            const key = `${toLocation.name}-${product.name}-${arrivalTdpForDemand}`;
+            requiredCapacity = remainingDemand.get(key) || 0;
+          }
+        } else if (toLocation.type === 'hub') {
+          // Recursively aggregate REMAINING demand from all downstream depots
+          if (arrivalTdpForDemand <= 3) {
+            const visited = new Set<string>();
+            const aggregateRemainingDemandAtTdp = (hubId: string, atTdp: number): number => {
+              if (visited.has(hubId) || atTdp > 3) return 0;
+              visited.add(hubId);
+
+              let totalDemand = 0;
+              const downstreamRoutes = context.routes.filter(r => r.fromLocationId === hubId);
+              
+              for (const downRoute of downstreamRoutes) {
+                const destLoc = context.locations.find(l => l.id === downRoute.toLocationId);
+                if (!destLoc) continue;
+
+                const downstreamArrivalTdp = atTdp + (downRoute.leadTime || 0);
+                if (downstreamArrivalTdp > 3) continue;
+
+                if (destLoc.type === 'depot') {
+                  // Use remaining demand at depot at cumulative arrival TDP
+                  const key = `${destLoc.name}-${product.name}-${downstreamArrivalTdp}`;
+                  totalDemand += remainingDemand.get(key) || 0;
+                } else if (destLoc.type === 'hub') {
+                  // Recursive hub remaining demand at cumulative arrival TDP
+                  totalDemand += aggregateRemainingDemandAtTdp(destLoc.id, downstreamArrivalTdp);
+                }
+              }
+              return totalDemand;
+            };
+
+            requiredCapacity = aggregateRemainingDemandAtTdp(toLocation.id, arrivalTdpForDemand);
           }
         }
 
-        // Add safety buffer (15%)
-        requiredCapacity = Math.round(requiredCapacity * 1.15);
+        // Skip if no demand (avoid creating gap entries)
+        if (requiredCapacity === 0) continue;
+
+        // Get available inventory at source location
+        const sourceKey = `${fromLocation.id}-${tdp}-${productId}`;
+        const availableSupply = inventoryAtLocation.get(sourceKey) || 0;
+
+        // Skip if no supply available
+        if (availableSupply === 0) continue;
+
+        // Cap requested quantity by available supply
+        const cappedQuantity = Math.min(requiredCapacity, availableSupply);
+
+        // Add modest safety buffer (10%) but cap to BOTH supply AND remaining demand
+        // CRITICAL: Ensures inventory consumption = demand decrement (no excess buffer!)
+        const bufferedQuantity = Math.min(
+          Math.round(cappedQuantity * 1.10),
+          availableSupply,
+          requiredCapacity // Don't ship more than remaining demand
+        );
+
+        // Calculate arrival TDP (accounting for lead time)
+        const arrivalTdp = tdp + (route.leadTime || 0);
+        
+        // Decrement remaining demand and get ACTUAL amount decremented
+        // CRITICAL: Ship only what we can decrement from demand!
+        let actualShipment = bufferedQuantity;
+        
+        if (toLocation.type === 'depot') {
+          // Direct depot delivery
+          const demandKey = `${toLocation.name}-${product.name}-${arrivalTdp}`;
+          const currentRemaining = remainingDemand.get(demandKey) || 0;
+          actualShipment = Math.min(bufferedQuantity, currentRemaining);
+          remainingDemand.set(demandKey, currentRemaining - actualShipment);
+        } else if (toLocation.type === 'hub') {
+          // Hub delivery - recursively decrement downstream depot demand
+          const visited = new Set<string>();
+          const decrementDownstreamDemand = (hubId: string, amountToDistribute: number, currentArrivalTdp: number): number => {
+            if (visited.has(hubId) || amountToDistribute <= 0 || currentArrivalTdp > 3) return 0;
+            visited.add(hubId);
+
+            const downstreamRoutes = context.routes.filter(r => r.fromLocationId === hubId);
+            let totalDownstreamDemand = 0;
+            const destinations: Array<{ 
+              type: 'depot' | 'hub', 
+              id: string, 
+              name: string, 
+              demand: number,
+              route: typeof downstreamRoutes[0]
+            }> = [];
+
+            // Calculate total downstream demand at the ARRIVAL TDP (including nested hubs)
+            for (const downRoute of downstreamRoutes) {
+              const destLoc = context.locations.find(l => l.id === downRoute.toLocationId);
+              if (!destLoc) continue;
+
+              const downstreamArrivalTdp = currentArrivalTdp + (downRoute.leadTime || 0);
+              if (downstreamArrivalTdp > 3) continue; // Product won't arrive in time
+
+              if (destLoc.type === 'depot') {
+                const demandKey = `${destLoc.name}-${product.name}-${downstreamArrivalTdp}`;
+                const demand = remainingDemand.get(demandKey) || 0;
+                destinations.push({ type: 'depot', id: destLoc.id, name: destLoc.name, demand, route: downRoute });
+                totalDownstreamDemand += demand;
+              } else if (destLoc.type === 'hub') {
+                // Recursive hub demand at cumulative arrival TDP
+                const hubDemand = aggregateRemainingDemand(destLoc.id, downstreamArrivalTdp);
+                destinations.push({ type: 'hub', id: destLoc.id, name: destLoc.name, demand: hubDemand, route: downRoute });
+                totalDownstreamDemand += hubDemand;
+              }
+            }
+
+            // Distribute the shipment using deterministic allocation (no rounding errors!)
+            let totalAllocated = 0;
+            let remaining = amountToDistribute;
+            
+            if (totalDownstreamDemand > 0) {
+              // Sort destinations to ensure deterministic allocation order
+              destinations.sort((a, b) => {
+                if (a.type !== b.type) return a.type === 'depot' ? -1 : 1; // depots first
+                return a.name.localeCompare(b.name);
+              });
+
+              for (let i = 0; i < destinations.length; i++) {
+                const dest = destinations[i];
+                const proportion = dest.demand / totalDownstreamDemand;
+                
+                // Deterministic allocation: last item gets remaining to avoid rounding errors
+                const allocated = (i === destinations.length - 1) 
+                  ? remaining 
+                  : Math.floor(amountToDistribute * proportion);
+                
+                if (allocated <= 0) continue;
+                
+                const downstreamArrivalTdp = currentArrivalTdp + (dest.route.leadTime || 0);
+                
+                if (dest.type === 'depot') {
+                  // Direct depot - decrement its demand at arrival TDP
+                  const demandKey = `${dest.name}-${product.name}-${downstreamArrivalTdp}`;
+                  const currentRemaining = remainingDemand.get(demandKey) || 0;
+                  const actualDecrement = Math.min(allocated, currentRemaining);
+                  remainingDemand.set(demandKey, currentRemaining - actualDecrement);
+                  totalAllocated += actualDecrement;
+                  remaining -= actualDecrement;
+                } else if (dest.type === 'hub') {
+                  // Recursive hub - decrement its downstream depots with cumulative arrival TDP
+                  const hubAllocated = decrementDownstreamDemand(dest.id, allocated, downstreamArrivalTdp);
+                  totalAllocated += hubAllocated;
+                  remaining -= hubAllocated;
+                }
+              }
+            }
+            return totalAllocated;
+          };
+
+          // Helper function to aggregate remaining demand at a specific arrival TDP
+          const aggregateRemainingDemand = (hubId: string, currentTdp: number): number => {
+            const visited2 = new Set<string>();
+            const aggregate = (hId: string, atTdp: number): number => {
+              if (visited2.has(hId) || atTdp > 3) return 0;
+              visited2.add(hId);
+
+              let totalDemand = 0;
+              const downstreamRoutes = context.routes.filter(r => r.fromLocationId === hId);
+              
+              for (const downRoute of downstreamRoutes) {
+                const destLoc = context.locations.find(l => l.id === downRoute.toLocationId);
+                if (!destLoc) continue;
+
+                const downstreamTdp = atTdp + (downRoute.leadTime || 0);
+                if (downstreamTdp > 3) continue;
+
+                if (destLoc.type === 'depot') {
+                  const key = `${destLoc.name}-${product.name}-${downstreamTdp}`;
+                  totalDemand += remainingDemand.get(key) || 0;
+                } else if (destLoc.type === 'hub') {
+                  totalDemand += aggregate(destLoc.id, downstreamTdp);
+                }
+              }
+              return totalDemand;
+            };
+            return aggregate(hubId, currentTdp);
+          };
+
+          // Hub delivery returns actual amount decremented
+          actualShipment = decrementDownstreamDemand(toLocation.id, bufferedQuantity, arrivalTdp);
+        }
+
+        // Skip if no actual shipment (demand was already satisfied)
+        if (actualShipment === 0) continue;
+
+        // Deduct ACTUAL shipment from source inventory
+        inventoryAtLocation.set(sourceKey, availableSupply - actualShipment);
+
+        // Add ACTUAL shipment to destination inventory at arrival TDP
+        if (arrivalTdp <= 3) {
+          const destKey = `${toLocation.id}-${arrivalTdp}-${productId}`;
+          const currentDest = inventoryAtLocation.get(destKey) || 0;
+          inventoryAtLocation.set(destKey, currentDest + actualShipment);
+        }
 
         // Convert units to pallets using product's pallet size
-        const requiredPallets = Math.ceil(requiredCapacity / product.palletSize);
+        const requiredPallets = Math.ceil(actualShipment / product.palletSize);
 
         // Optimize truck mix (prefer 60-pallet trucks for efficiency)
         const truck60Count = Math.floor(requiredPallets / 60);
@@ -450,7 +726,7 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[])
           fromLocationId: fromLocation.id,
           toLocationId: toLocation.id,
           productId: product.id,
-          quantityRequested: requiredCapacity,
+          quantityRequested: actualShipment, // Actual quantity shipped (not buffered!)
           truck30Count: Math.max(0, truck30Count),
           truck60Count: Math.max(0, truck60Count),
         });
@@ -479,7 +755,7 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
   const forecasts = generateForecasts(context);
   const pricing = generatePricing(context);
   const production = await generateProduction(context, forecasts);
-  const distributionDecisions = generateDistribution(context, forecasts);
+  const distributionDecisions = generateDistribution(context, forecasts, production);
 
   if (isDev) {
     console.log(`[AI Engine] Generated: ${forecasts.length} forecasts, ${pricing.length} pricing decisions, ${production.length} production decisions, ${distributionDecisions.length} distribution decisions`);
@@ -529,7 +805,7 @@ export async function generateAIDecisionsWithGemini(
   const forecasts = generateForecasts(context);
   const pricing = generatePricing(context);
   const production = await generateProduction(context, forecasts);
-  const distributionDecisions = generateDistribution(context, forecasts);
+  const distributionDecisions = generateDistribution(context, forecasts, production);
 
   // Try to enhance with Gemini AI
   try {
