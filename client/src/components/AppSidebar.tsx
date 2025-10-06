@@ -11,6 +11,7 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { Home, TrendingUp, Package, Truck, BarChart3, Settings } from "lucide-react";
+import logoImage from "@assets/stock_images/supply_chain_network_90458149.jpg";
 
 const menuItems = [
   { title: "Dashboard", url: "/game", icon: Home },
@@ -26,7 +27,10 @@ export default function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="p-4 border-b">
-        <h2 className="text-lg font-bold text-primary">SupplySim AI</h2>
+        <div className="flex items-center gap-3">
+          <img src={logoImage} alt="SupplySim AI Logo" className="w-10 h-10 rounded-md object-cover" data-testid="img-logo-sidebar" />
+          <h2 className="text-lg font-bold">SupplySim AI</h2>
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

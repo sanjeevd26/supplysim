@@ -11,6 +11,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationCenter } from "@/components/NotificationCenter";
 import { useState } from "react";
+import logoImage from "@assets/stock_images/supply_chain_network_90458149.jpg";
 
 export default function Lobby() {
   const [, setLocation] = useLocation();
@@ -157,7 +158,8 @@ export default function Lobby() {
       <header className="border-b">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="text-xl font-bold text-primary">SupplySim AI</div>
+            <img src={logoImage} alt="SupplySim AI Logo" className="w-10 h-10 rounded-md object-cover" data-testid="img-logo-header" />
+            <div className="text-xl font-bold">SupplySim AI</div>
           </div>
           <div className="flex items-center gap-2">
             {user && (
