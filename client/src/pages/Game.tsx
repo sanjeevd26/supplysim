@@ -59,17 +59,35 @@ export default function Game() {
   
   const hasRound1Results = round1Results && round1Results.length > 0;
 
+  // WebSocket connection for game updates
   useEffect(() => {
     if (!gameId || !ws) return;
+
+    // Admins join as observers, players join with their participant ID
+    if (isAdmin) {
+      ws.joinGameAsObserver(gameId);
+    } else if (myParticipant) {
+      ws.joinGame(gameId, myParticipant.id);
+    }
 
     const unsubscribe = ws.subscribe((message) => {
       if (message.type === 'game_updated' && message.gameId === gameId) {
         queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
       }
+      if (message.type === 'observer_joined' || message.type === 'joined') {
+        console.log('Successfully joined game');
+      }
     });
 
-    return unsubscribe;
-  }, [gameId, ws]);
+    return () => {
+      if (isAdmin) {
+        ws.leaveObserver(gameId);
+      } else if (myParticipant) {
+        ws.leaveGame(gameId, myParticipant.id);
+      }
+      unsubscribe();
+    };
+  }, [gameId, ws, isAdmin, myParticipant]);
 
   const handleLogout = async () => {
     await apiRequest('POST', '/api/logout');
