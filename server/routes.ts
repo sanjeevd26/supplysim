@@ -27,7 +27,8 @@ import {
   insertSalesHistorySchema,
   insertLocationDiagramStateSchema,
   type Game,
-  type Team
+  type Team,
+  type Participant
 } from "@shared/schema";
 import { z } from "zod";
 import { advanceRoundTDPbyTDP } from "./roundProgressionTDP";
@@ -269,11 +270,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(games);
       }
       
-      // Player only sees games where they have a team
-      const userEmail = req.user!.email;
-      const teams = await storage.getAllTeams();
-      const userTeams = teams.filter((team: Team) => team.email === userEmail);
-      const userGameIds = new Set(userTeams.map((team: Team) => team.gameId));
+      // Player only sees games where they are a participant
+      const userId = req.user!.id;
+      const allParticipants = await storage.getAllParticipants();
+      const userParticipants = allParticipants.filter((p: Participant) => p.userId === userId);
+      const userGameIds = new Set(userParticipants.map((p: Participant) => p.gameId));
       const filteredGames = games.filter((game: Game) => userGameIds.has(game.id));
       
       res.json(filteredGames);

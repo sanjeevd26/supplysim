@@ -201,6 +201,10 @@ export class DbStorage implements IStorage {
     return db.select().from(participants).where(eq(participants.teamId, teamId));
   }
 
+  async getAllParticipants(): Promise<Participant[]> {
+    return db.select().from(participants);
+  }
+
   async updateParticipant(id: string, updates: Partial<Participant>): Promise<Participant | undefined> {
     const result = await db.update(participants)
       .set(updates)
