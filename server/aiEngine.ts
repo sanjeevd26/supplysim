@@ -440,7 +440,7 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
       iterations++;
 
       for (const route of context.routes) {
-        const arrivalTdp = tdp + (route.leadTime || 0);
+        const arrivalTdp = tdp + (route.leadTimeTDPs || 0);
         if (arrivalTdp > 3) continue;
 
         const fromKey = `${route.fromLocationId}-${tdp}`;
@@ -504,7 +504,7 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
 
         // Calculate REMAINING (unmet) demand based on destination type
         // IMPORTANT: Use ARRIVAL TDP (accounting for lead time)
-        const arrivalTdpForDemand = tdp + (route.leadTime || 0);
+        const arrivalTdpForDemand = tdp + (route.leadTimeTDPs || 0);
         let requiredCapacity = 0;
 
         if (toLocation.type === 'depot') {
@@ -528,7 +528,7 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
                 const destLoc = context.locations.find(l => l.id === downRoute.toLocationId);
                 if (!destLoc) continue;
 
-                const downstreamArrivalTdp = atTdp + (downRoute.leadTime || 0);
+                const downstreamArrivalTdp = atTdp + (downRoute.leadTimeTDPs || 0);
                 if (downstreamArrivalTdp > 3) continue;
 
                 if (destLoc.type === 'depot') {
@@ -569,7 +569,7 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
         );
 
         // Calculate arrival TDP (accounting for lead time)
-        const arrivalTdp = tdp + (route.leadTime || 0);
+        const arrivalTdp = tdp + (route.leadTimeTDPs || 0);
         
         // Decrement remaining demand and get ACTUAL amount decremented
         // CRITICAL: Ship only what we can decrement from demand!
@@ -603,7 +603,7 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
               const destLoc = context.locations.find(l => l.id === downRoute.toLocationId);
               if (!destLoc) continue;
 
-              const downstreamArrivalTdp = currentArrivalTdp + (downRoute.leadTime || 0);
+              const downstreamArrivalTdp = currentArrivalTdp + (downRoute.leadTimeTDPs || 0);
               if (downstreamArrivalTdp > 3) continue; // Product won't arrive in time
 
               if (destLoc.type === 'depot') {
@@ -641,7 +641,7 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
                 
                 if (allocated <= 0) continue;
                 
-                const downstreamArrivalTdp = currentArrivalTdp + (dest.route.leadTime || 0);
+                const downstreamArrivalTdp = currentArrivalTdp + (dest.route.leadTimeTDPs || 0);
                 
                 if (dest.type === 'depot') {
                   // Direct depot - decrement its demand at arrival TDP
@@ -676,7 +676,7 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
                 const destLoc = context.locations.find(l => l.id === downRoute.toLocationId);
                 if (!destLoc) continue;
 
-                const downstreamTdp = atTdp + (downRoute.leadTime || 0);
+                const downstreamTdp = atTdp + (downRoute.leadTimeTDPs || 0);
                 if (downstreamTdp > 3) continue;
 
                 if (destLoc.type === 'depot') {
