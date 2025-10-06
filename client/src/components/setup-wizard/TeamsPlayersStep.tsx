@@ -17,7 +17,8 @@ import { Plus, Trash2, Edit, Users as UsersIcon, Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Team, User } from "@shared/schema";
+import type { Team, User, AIPersonality, AIDifficulty } from "@shared/schema";
+import { AI_PERSONALITY_DESCRIPTIONS } from "@shared/schema";
 
 interface Participant {
   id: string;
@@ -54,6 +55,8 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   const [newTeam, setNewTeam] = useState({
     teamName: "",
     isAI: false,
+    aiPersonality: 'balanced' as AIPersonality,
+    aiDifficulty: 'medium' as AIDifficulty,
   });
 
   // Fetch teams for this game
@@ -83,10 +86,17 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   // Create team mutation
   const createTeamMutation = useMutation({
     mutationFn: async (teamData: typeof newTeam) => {
-      const res = await apiRequest("POST", `/api/games/${gameId}/teams`, {
+      const requestData: any = {
         teamName: teamData.teamName,
         isAI: teamData.isAI,
-      });
+      };
+      
+      if (teamData.isAI) {
+        requestData.aiPersonality = teamData.aiPersonality;
+        requestData.aiDifficulty = teamData.aiDifficulty;
+      }
+      
+      const res = await apiRequest("POST", `/api/games/${gameId}/teams`, requestData);
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || "Failed to create team");
@@ -100,7 +110,12 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
         description: "New team added successfully",
       });
       setShowAddTeamDialog(false);
-      setNewTeam({ teamName: "", isAI: false });
+      setNewTeam({ 
+        teamName: "", 
+        isAI: false,
+        aiPersonality: 'balanced' as AIPersonality,
+        aiDifficulty: 'medium' as AIDifficulty,
+      });
     },
     onError: (error: Error) => {
       toast({
@@ -113,10 +128,18 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
 
   // Update team mutation
   const updateTeamMutation = useMutation({
-    mutationFn: async ({ id, teamName, isAI }: { id: string; teamName?: string; isAI?: boolean }) => {
+    mutationFn: async ({ id, teamName, isAI, aiPersonality, aiDifficulty }: { 
+      id: string; 
+      teamName?: string; 
+      isAI?: boolean;
+      aiPersonality?: AIPersonality;
+      aiDifficulty?: AIDifficulty;
+    }) => {
       const updateData: any = {};
       if (teamName !== undefined) updateData.teamName = teamName;
       if (isAI !== undefined) updateData.isAI = isAI;
+      if (aiPersonality !== undefined) updateData.aiPersonality = aiPersonality;
+      if (aiDifficulty !== undefined) updateData.aiDifficulty = aiDifficulty;
       
       const res = await apiRequest("PATCH", `/api/teams/${id}`, updateData);
       if (!res.ok) {
@@ -129,7 +152,7 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
       queryClient.invalidateQueries({ queryKey: ['/api/games', gameId, 'teams'] });
       toast({
         title: "Team updated",
-        description: "Team name updated successfully",
+        description: "Team updated successfully",
       });
       setEditingTeam(null);
     },
@@ -352,7 +375,13 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
     createTeamMutation.mutate(newTeam);
   };
 
-  const handleUpdateTeam = (team: Team, newName: string, newIsAI?: boolean) => {
+  const handleUpdateTeam = (
+    team: Team, 
+    newName: string, 
+    newIsAI?: boolean,
+    newAiPersonality?: AIPersonality,
+    newAiDifficulty?: AIDifficulty
+  ) => {
     if (!newName.trim()) {
       toast({
         title: "Validation error",
@@ -364,7 +393,9 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
     updateTeamMutation.mutate({ 
       id: team.id, 
       teamName: newName,
-      isAI: newIsAI !== undefined ? newIsAI : team.isAI
+      isAI: newIsAI !== undefined ? newIsAI : team.isAI,
+      aiPersonality: newAiPersonality,
+      aiDifficulty: newAiDifficulty,
     });
   };
 
@@ -753,6 +784,50 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                 AI Team (computer-controlled)
               </Label>
             </div>
+            
+            {newTeam.isAI && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="new-team-ai-personality">AI Personality</Label>
+                  <Select
+                    value={newTeam.aiPersonality}
+                    onValueChange={(value) => setNewTeam({ ...newTeam, aiPersonality: value as AIPersonality })}
+                  >
+                    <SelectTrigger id="new-team-ai-personality" data-testid="select-new-team-ai-personality">
+                      <SelectValue placeholder="Select personality" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="cost_minimizer">Cost Minimizer</SelectItem>
+                      <SelectItem value="revenue_maximizer">Revenue Maximizer</SelectItem>
+                      <SelectItem value="balanced">Balanced</SelectItem>
+                      <SelectItem value="risk_taker">Risk Taker</SelectItem>
+                      <SelectItem value="service_focused">Service Focused</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    {AI_PERSONALITY_DESCRIPTIONS[newTeam.aiPersonality]}
+                  </p>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="new-team-ai-difficulty">AI Difficulty</Label>
+                  <Select
+                    value={newTeam.aiDifficulty}
+                    onValueChange={(value) => setNewTeam({ ...newTeam, aiDifficulty: value as AIDifficulty })}
+                  >
+                    <SelectTrigger id="new-team-ai-difficulty" data-testid="select-new-team-ai-difficulty">
+                      <SelectValue placeholder="Select difficulty" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="easy">Easy</SelectItem>
+                      <SelectItem value="medium">Medium</SelectItem>
+                      <SelectItem value="hard">Hard</SelectItem>
+                      <SelectItem value="expert">Expert</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddTeamDialog(false)}>
@@ -808,6 +883,48 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                   AI Team (computer-controlled)
                 </Label>
               </div>
+              
+              {editingTeam.isAI && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-team-ai-personality">AI Personality</Label>
+                    <Select
+                      defaultValue={editingTeam.aiPersonality || 'balanced'}
+                    >
+                      <SelectTrigger id="edit-team-ai-personality" data-testid="select-edit-team-ai-personality">
+                        <SelectValue placeholder="Select personality" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="cost_minimizer">Cost Minimizer</SelectItem>
+                        <SelectItem value="revenue_maximizer">Revenue Maximizer</SelectItem>
+                        <SelectItem value="balanced">Balanced</SelectItem>
+                        <SelectItem value="risk_taker">Risk Taker</SelectItem>
+                        <SelectItem value="service_focused">Service Focused</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      {AI_PERSONALITY_DESCRIPTIONS[(editingTeam.aiPersonality as AIPersonality) || 'balanced']}
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-team-ai-difficulty">AI Difficulty</Label>
+                    <Select
+                      defaultValue={editingTeam.aiDifficulty || 'medium'}
+                    >
+                      <SelectTrigger id="edit-team-ai-difficulty" data-testid="select-edit-team-ai-difficulty">
+                        <SelectValue placeholder="Select difficulty" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="easy">Easy</SelectItem>
+                        <SelectItem value="medium">Medium</SelectItem>
+                        <SelectItem value="hard">Hard</SelectItem>
+                        <SelectItem value="expert">Expert</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditingTeam(null)}>
@@ -817,7 +934,16 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                 onClick={(e) => {
                   const nameInput = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-name') as HTMLInputElement);
                   const aiCheckbox = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-ai') as HTMLInputElement);
-                  handleUpdateTeam(editingTeam, nameInput.value, aiCheckbox.checked);
+                  const personalitySelect = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-ai-personality') as HTMLButtonElement);
+                  const difficultySelect = (e.currentTarget.parentElement?.parentElement?.querySelector('#edit-team-ai-difficulty') as HTMLButtonElement);
+                  
+                  handleUpdateTeam(
+                    editingTeam, 
+                    nameInput.value, 
+                    aiCheckbox.checked,
+                    personalitySelect?.getAttribute('data-value') as AIPersonality | undefined,
+                    difficultySelect?.getAttribute('data-value') as AIDifficulty | undefined
+                  );
                 }}
                 disabled={updateTeamMutation.isPending}
                 data-testid="button-confirm-edit-team"

@@ -116,6 +116,22 @@ export const insertGameTemplateSchema = createInsertSchema(gameTemplates).omit({
 export type InsertGameTemplate = z.infer<typeof insertGameTemplateSchema>;
 export type GameTemplate = typeof gameTemplates.$inferSelect;
 
+// AI personality and difficulty enums
+export const aiPersonalityEnum = z.enum(['cost_minimizer', 'revenue_maximizer', 'balanced', 'risk_taker', 'service_focused']);
+export const aiDifficultyEnum = z.enum(['easy', 'medium', 'hard', 'expert']);
+
+export type AIPersonality = z.infer<typeof aiPersonalityEnum>;
+export type AIDifficulty = z.infer<typeof aiDifficultyEnum>;
+
+// AI personality descriptions
+export const AI_PERSONALITY_DESCRIPTIONS: Record<AIPersonality, string> = {
+  cost_minimizer: "Focuses on minimizing inventory, storage, and transportation costs. May sacrifice service level for efficiency.",
+  revenue_maximizer: "Prioritizes revenue growth and market share. Willing to carry higher inventory to capture sales.",
+  balanced: "Maintains equilibrium across all metrics. Conservative but effective approach.",
+  risk_taker: "Makes bold decisions, experiments with pricing, and takes calculated risks for competitive advantage.",
+  service_focused: "Prioritizes customer service level and on-time delivery above all else. High inventory policy."
+};
+
 // Teams table
 export const teams = pgTable("teams", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -124,7 +140,7 @@ export const teams = pgTable("teams", {
   email: text("email"), // for human teams
   password: text("password"), // hashed password for team login (enables multiple players with same credentials)
   isAI: boolean("is_ai").notNull().default(false),
-  aiPersonality: text("ai_personality"), // aggressive, conservative, balanced, adaptive
+  aiPersonality: text("ai_personality"), // cost_minimizer, revenue_maximizer, balanced, risk_taker, service_focused
   aiDifficulty: text("ai_difficulty"), // easy, medium, hard, expert
   score: integer("score").notNull().default(0),
   cumulativeScore: real("cumulative_score").notNull().default(0),
@@ -145,6 +161,8 @@ export const insertTeamSchema = createInsertSchema(teams).omit({
   id: true,
 }).extend({
   email: z.string().email("Invalid team email").optional(),
+  aiPersonality: aiPersonalityEnum.optional(),
+  aiDifficulty: aiDifficultyEnum.optional(),
 });
 
 export type InsertTeam = z.infer<typeof insertTeamSchema>;
