@@ -32,6 +32,7 @@ export default function DecisionCenter() {
   const { gameId } = useParams<{ gameId: string }>();
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("forecast");
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: game, isLoading: gameLoading } = useQuery({
@@ -50,11 +51,25 @@ export default function DecisionCenter() {
     queryKey: ["/api/games", gameId, "participants"],
   });
 
+  const isAdmin = session?.user?.role === 'admin';
+
   const myParticipant = participants.find(
     (p: any) => p.userId === session?.user?.id
   );
 
-  const myTeam = teams.find((t: any) => t.id === myParticipant?.teamId);
+  const playerTeam = teams.find((t: any) => t.id === myParticipant?.teamId);
+  
+  // For admins, use selected team; for players, use their assigned team
+  const myTeam = isAdmin 
+    ? teams.find((t: any) => t.id === selectedTeamId)
+    : playerTeam;
+
+  // Auto-select first team for admins if none selected
+  useEffect(() => {
+    if (isAdmin && !selectedTeamId && teams.length > 0) {
+      setSelectedTeamId(teams[0].id);
+    }
+  }, [isAdmin, selectedTeamId, teams]);
 
   // Reference data queries
   const { data: products = [] } = useQuery<any[]>({
@@ -381,7 +396,8 @@ export default function DecisionCenter() {
     );
   }
 
-  if (!game || !session || !myTeam) {
+  // Allow access if: game exists, session exists, and (user is admin OR has a team)
+  if (!game || !session || (!isAdmin && !myTeam)) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Card className="w-full max-w-md">
@@ -400,6 +416,48 @@ export default function DecisionCenter() {
             </Button>
           </CardContent>
         </Card>
+      </div>
+    );
+  }
+  
+  // For team-dependent data, don't proceed if no team is selected
+  if (!myTeam) {
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="border-b bg-card">
+          <div className="container mx-auto px-4 py-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Button 
+                  variant="ghost" 
+                  size="icon"
+                  onClick={() => navigate(`/game/${gameId}`)}
+                  data-testid="button-back-game"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <div>
+                  <h1 className="font-bold text-lg">Decision Center</h1>
+                  <p className="text-xs text-muted-foreground">
+                    {game.name} - Round {game.currentRound} of {game.totalRounds}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+        <main className="container mx-auto px-4 py-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Select a Team</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground mb-4">
+                Please select a team to view their decisions.
+              </p>
+            </CardContent>
+          </Card>
+        </main>
       </div>
     );
   }
@@ -430,10 +488,31 @@ export default function DecisionCenter() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <div className="text-right text-sm">
-                <p className="font-medium">{myTeam.teamName}</p>
-                <p className="text-xs text-muted-foreground">Team Score: {myTeam.cumulativeScore?.toFixed(2) || '0.00'}</p>
-              </div>
+              {isAdmin ? (
+                <div className="flex items-center gap-3">
+                  <Select value={selectedTeamId || ''} onValueChange={setSelectedTeamId}>
+                    <SelectTrigger className="w-48" data-testid="select-admin-team">
+                      <SelectValue placeholder="Select team" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {teams.map((team: any) => (
+                        <SelectItem key={team.id} value={team.id}>
+                          {team.teamName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="text-right text-sm">
+                    <p className="font-medium">{myTeam.teamName}</p>
+                    <p className="text-xs text-muted-foreground">Score: {myTeam.cumulativeScore?.toFixed(2) || '0.00'}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-right text-sm">
+                  <p className="font-medium">{myTeam.teamName}</p>
+                  <p className="text-xs text-muted-foreground">Team Score: {myTeam.cumulativeScore?.toFixed(2) || '0.00'}</p>
+                </div>
+              )}
             </div>
           </div>
         </div>
