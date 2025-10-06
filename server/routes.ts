@@ -660,8 +660,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Game already started' });
       }
 
+      // Activate game and set to Round 1 Briefing
       const updated = await storage.updateGame(req.params.gameId, { 
-        status: 'in-progress' 
+        status: 'in-progress',
+        currentRound: 1,
+        roundStatus: 'briefing'
       });
 
       if (!updated) {
