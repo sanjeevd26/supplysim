@@ -351,7 +351,7 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
           {/* Starting Inventory */}
           <div>
             <h4 className="font-semibold mb-3">Starting Inventory</h4>
-            <div className="max-h-96 overflow-y-auto">
+            <div className="max-h-96 overflow-x-auto overflow-y-auto">
               {startingInventory.length > 0 && regions.length > 0 && products.length > 0 && locations.length > 0 ? (() => {
                 const inventoryMap = new Map<string, number>();
                 startingInventory.forEach(item => {
