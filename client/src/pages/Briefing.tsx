@@ -5,11 +5,24 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Download, ArrowLeft } from "lucide-react";
-import type { Game, Region, Location, Product, Category, ProductionLine, Route, SalesHistory, LocationInventory } from "@shared/schema";
+import type { Game, Region, Location, Product, Category, ProductionLine, Route, SalesHistory } from "@shared/schema";
 import { generateNamesForGame } from "@shared/nameGenerator";
 import { useMemo } from "react";
 import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
 import { useLocation, useParams } from "wouter";
+
+interface StartingInventoryItem {
+  locationId: string;
+  locationName: string;
+  locationType: string;
+  regionId: string;
+  regionName: string;
+  productId: string;
+  productName: string;
+  categoryId: string;
+  categoryName: string;
+  quantity: number;
+}
 
 export default function Briefing() {
   const [, setLocation] = useLocation();
@@ -68,8 +81,8 @@ export default function Briefing() {
     enabled: !!gameId,
   });
 
-  const { data: locationInventory } = useQuery<LocationInventory[]>({
-    queryKey: [`/api/games/${gameId}/location-inventory`],
+  const { data: startingInventory = [] } = useQuery<StartingInventoryItem[]>({
+    queryKey: [`/api/games/${gameId}/starting-inventory`],
     enabled: !!gameId,
   });
 
@@ -602,28 +615,16 @@ export default function Briefing() {
             <CardHeader>
               <CardTitle>Starting Inventory (Units)</CardTitle>
               <CardDescription>
-                Initial inventory at all locations (factories, hubs, depots) at the beginning of the game (Round 1, TDP 1).
+                Initial inventory at all locations (factories, hubs, depots) at the beginning of the game.
               </CardDescription>
             </CardHeader>
             <CardContent>
               {locations && products && regions ? (() => {
                 const aggregatedData = new Map<string, number>();
-                if (locationInventory && locationInventory.length > 0) {
-                  const startingInventory = locationInventory.filter(inv => inv.round === 1 && inv.tdp === 1);
-                  const teamIds = new Set(startingInventory.map(inv => inv.teamId));
-                  const teamCount = teamIds.size || 1;
-                  
+                if (startingInventory && startingInventory.length > 0) {
                   startingInventory.forEach(inv => {
-                    const location = locations.find(l => l.id === inv.locationId);
-                    if (location) {
-                      const key = `${location.regionId}-${inv.productId}-${inv.locationId}`;
-                      const current = aggregatedData.get(key) || 0;
-                      aggregatedData.set(key, current + inv.quantity);
-                    }
-                  });
-                  
-                  aggregatedData.forEach((value, key) => {
-                    aggregatedData.set(key, Math.round(value / teamCount));
+                    const key = `${inv.regionId}-${inv.productId}-${inv.locationId}`;
+                    aggregatedData.set(key, inv.quantity);
                   });
                 }
                 
