@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play, ClipboardCheck, Lock } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
@@ -17,6 +18,7 @@ export default function Game() {
   const gameId = params.gameId;
   const { toast } = useToast();
   const ws = useWebSocket();
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
 
   const { data: game, isLoading: gameLoading } = useQuery<Game>({
     queryKey: ['/api/games', gameId],
@@ -42,8 +44,18 @@ export default function Game() {
     enabled: !!gameId,
   });
 
+  const isAdmin = user?.role === 'admin';
   const myParticipant = participants.find(p => p.userId === user?.id);
-  const myTeam = teams.find(t => t.id === myParticipant?.teamId);
+  const myTeam = isAdmin 
+    ? teams.find(t => t.id === selectedTeamId) || teams[0]
+    : teams.find(t => t.id === myParticipant?.teamId);
+
+  // Auto-select first team for admins
+  useEffect(() => {
+    if (isAdmin && teams.length > 0 && !selectedTeamId) {
+      setSelectedTeamId(teams[0].id);
+    }
+  }, [isAdmin, teams, selectedTeamId]);
   
   const hasRound1Results = round1Results && round1Results.length > 0;
 
@@ -122,8 +134,6 @@ export default function Game() {
       </div>
     );
   }
-
-  const isAdmin = user?.role === 'admin';
 
   if (game.roundStatus === 'locked') {
     if (!isAdmin) {
@@ -273,7 +283,31 @@ export default function Game() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6">
+      <main className="container mx-auto px-4 py-6 space-y-6">
+        {isAdmin && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Team Selection</CardTitle>
+              <CardDescription>Select a team to view their dashboard</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-2">
+                {teams.map((team) => (
+                  <Button
+                    key={team.id}
+                    variant={selectedTeamId === team.id ? 'default' : 'outline'}
+                    onClick={() => setSelectedTeamId(team.id)}
+                    data-testid={`button-select-team-${team.id}`}
+                  >
+                    {team.teamName}
+                    {team.isAI && <Badge variant="secondary" className="ml-2">AI</Badge>}
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        
         {hasRound1Results ? (
           <DashboardTab game={game} myTeam={myTeam} />
         ) : (

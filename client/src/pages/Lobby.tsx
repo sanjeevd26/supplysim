@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import GameSetupForm from "@/components/GameSetupForm";
 import { useAuth } from "@/hooks/use-auth";
-import { UserCog, LogOut, Pencil, Trash2, Eye } from "lucide-react";
+import { UserCog, LogOut, Pencil, Trash2 } from "lucide-react";
 import type { Game } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -253,17 +253,6 @@ export default function Lobby() {
                           </span>
                           {isAdmin && (
                             <>
-                              {(game.status === 'active' || game.status === 'in-progress') && (
-                                <Button 
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => setLocation(`/game/${game.id}/observe`)}
-                                  data-testid={`button-observe-${game.id}`}
-                                >
-                                  <Eye className="h-4 w-4 mr-2" />
-                                  Observe
-                                </Button>
-                              )}
                               <Button 
                                 variant="outline"
                                 size="icon"
@@ -288,7 +277,7 @@ export default function Lobby() {
                             onClick={() => handleJoinGame(game.id)}
                             data-testid={`button-join-${game.id}`}
                           >
-                            Join
+                            {isAdmin ? 'Manage' : 'Join'}
                           </Button>
                         </div>
                       </div>
