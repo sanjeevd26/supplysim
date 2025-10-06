@@ -581,7 +581,7 @@ export const insertLocationSchema = createInsertSchema(locations).omit({
   id: true,
 }).extend({
   type: locationTypeEnum,
-  productsCategory: productsCategoryEnum.optional(),
+  productsCategory: productsCategoryEnum.nullish(),
 });
 
 export type InsertLocation = z.infer<typeof insertLocationSchema>;
