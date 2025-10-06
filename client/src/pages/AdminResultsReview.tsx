@@ -50,20 +50,34 @@ export default function AdminResultsReview() {
   });
 
   // Fetch detailed results for selected team
-  const { data: detailedResults } = useQuery<{
+  const { data: detailedResults, isLoading: detailedLoading, error: detailedError } = useQuery<{
     production: any[];
     distribution: any[];
     sales: any[];
   }>({
     queryKey: ["/api/teams", selectedTeam, "detailed-results", processedRound],
     queryFn: async () => {
+      console.log('[AdminResultsReview] Fetching detailed results:', { selectedTeam, processedRound });
       const res = await fetch(`/api/teams/${selectedTeam}/detailed-results?round=${processedRound}`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch detailed results");
-      return res.json();
+      const data = await res.json();
+      console.log('[AdminResultsReview] Detailed results:', data);
+      return data;
     },
     enabled: !!selectedTeam && !!processedRound && processedRound > 0,
+  });
+
+  // Debug logging
+  console.log('[AdminResultsReview] State:', {
+    selectedTeam,
+    processedRound,
+    teamsCount: teams.length,
+    queryEnabled: !!selectedTeam && !!processedRound && processedRound > 0,
+    detailedLoading,
+    detailedError,
+    hasData: !!detailedResults
   });
 
   const publishResultsMutation = useMutation({
