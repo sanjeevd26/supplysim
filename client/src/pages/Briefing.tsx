@@ -600,16 +600,18 @@ export default function Briefing() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Current Inventory (Units)</CardTitle>
+              <CardTitle>Starting Inventory (Units)</CardTitle>
               <CardDescription>
-                Total inventory at all locations (factories, hubs, depots), aggregated across all time periods.
+                Initial inventory at all locations (factories, hubs, depots) at the start of the game.
               </CardDescription>
             </CardHeader>
             <CardContent>
               {locations && products && regions ? (() => {
                 const aggregatedData = new Map<string, number>();
                 if (locationInventory && locationInventory.length > 0) {
-                  locationInventory.forEach(inv => {
+                  // Filter for initial inventory only (round 1, TDP 1)
+                  const initialInventory = locationInventory.filter(inv => inv.round === 1 && inv.tdp === 1);
+                  initialInventory.forEach(inv => {
                     const location = locations.find(l => l.id === inv.locationId);
                     if (location) {
                       const key = `${location.regionId}-${inv.productId}-${inv.locationId}`;
