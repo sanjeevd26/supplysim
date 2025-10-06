@@ -2036,6 +2036,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get detailed results for a team and round
+  app.get('/api/teams/:teamId/detailed-results', async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      // Get team to find game ID
+      const team = await storage.getTeam(req.params.teamId);
+      if (!team) {
+        return res.status(404).json({ message: 'Team not found' });
+      }
+
+      // Fetch all production results for all TDPs and filter by team
+      const productionResults = [];
+      for (let tdp = 1; tdp <= 3; tdp++) {
+        const tdpResults = await storage.getProductionResultsByGameRoundTDP(team.gameId, round, tdp);
+        productionResults.push(...tdpResults.filter(r => r.teamId === req.params.teamId));
+      }
+
+      const allDistributionResults = await storage.getDistributionResultsByGameAndRound(team.gameId, round);
+      const distributionResults = allDistributionResults.filter(r => r.teamId === req.params.teamId);
+
+      const allSalesResults = await storage.getSalesResultsByGameAndRound(team.gameId, round);
+      const salesResults = allSalesResults.filter(r => r.teamId === req.params.teamId);
+
+      res.json({
+        production: productionResults,
+        distribution: distributionResults,
+        sales: salesResults,
+      });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
 
   // Get team comparison data for a specific round
   app.get('/api/games/:gameId/comparison', requireAuth, async (req, res) => {
