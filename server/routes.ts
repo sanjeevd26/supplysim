@@ -112,7 +112,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           { email: validated.email, name: validated.username },
           {
             gameName: game!.name,
-            teamName: team.name,
+            teamName: team.teamName,
             username: validated.username,
             password: userData.password,
             gameUrl
@@ -1802,29 +1802,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Send decision phase emails to all players (async, don't block response)
-      const teams = await storage.getTeamsByGameId(req.params.gameId);
+      const teams = await storage.getTeamsByGame(req.params.gameId);
       const gameUrl = process.env.REPL_SLUG 
         ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
 
       for (const team of teams) {
         const participants = await storage.getParticipantsByTeam(team.id);
-        const playersWithEmail = participants.filter(p => p.user?.email);
         
-        if (playersWithEmail.length > 0) {
-          const recipients = playersWithEmail.map(p => ({
-            email: p.user!.email!,
-            name: p.user!.username
-          }));
-          
-          emailService.sendBulkEmails(recipients, 'decision', {
-            gameName: game.name,
-            teamName: team.name,
-            round: game.currentRound,
-            phase: 'decision',
-            gameUrl,
-            decisionDeadline: roundEndsAt
-          }).catch(err => console.error('[Email] Failed to send decision phase emails:', err));
+        for (const participant of participants) {
+          if (participant.userId) {
+            const user = await storage.getUser(participant.userId);
+            if (user?.email) {
+              emailService.sendDecisionPhaseEmail(
+                { email: user.email, name: user.username },
+                {
+                  gameName: game.name,
+                  teamName: team.teamName,
+                  round: game.currentRound,
+                  phase: 'decision',
+                  gameUrl,
+                  decisionDeadline: roundEndsAt
+                }
+              ).catch(err => console.error('[Email] Failed to send decision phase email:', err));
+            }
+          }
         }
       }
 
@@ -1980,28 +1982,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Send round locked emails to all players (async, don't block response)
-      const teams = await storage.getTeamsByGameId(req.params.gameId);
+      const teams = await storage.getTeamsByGame(req.params.gameId);
       const gameUrl = process.env.REPL_SLUG 
         ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
 
       for (const team of teams) {
         const participants = await storage.getParticipantsByTeam(team.id);
-        const playersWithEmail = participants.filter(p => p.user?.email);
         
-        if (playersWithEmail.length > 0) {
-          const recipients = playersWithEmail.map(p => ({
-            email: p.user!.email!,
-            name: p.user!.username
-          }));
-          
-          emailService.sendBulkEmails(recipients, 'locked', {
-            gameName: game.name,
-            teamName: team.name,
-            round: game.currentRound,
-            phase: 'locked',
-            gameUrl
-          }).catch(err => console.error('[Email] Failed to send locked emails:', err));
+        for (const participant of participants) {
+          if (participant.userId) {
+            const user = await storage.getUser(participant.userId);
+            if (user?.email) {
+              emailService.sendRoundLockedEmail(
+                { email: user.email, name: user.username },
+                {
+                  gameName: game.name,
+                  teamName: team.teamName,
+                  round: game.currentRound,
+                  phase: 'locked',
+                  gameUrl
+                }
+              ).catch(err => console.error('[Email] Failed to send locked email:', err));
+            }
+          }
         }
       }
 
@@ -2035,28 +2039,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Send results published emails to all players (async, don't block response)
-      const teams = await storage.getTeamsByGameId(req.params.gameId);
+      const teams = await storage.getTeamsByGame(req.params.gameId);
       const gameUrl = process.env.REPL_SLUG 
         ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
 
       for (const team of teams) {
         const participants = await storage.getParticipantsByTeam(team.id);
-        const playersWithEmail = participants.filter(p => p.user?.email);
         
-        if (playersWithEmail.length > 0) {
-          const recipients = playersWithEmail.map(p => ({
-            email: p.user!.email!,
-            name: p.user!.username
-          }));
-          
-          emailService.sendBulkEmails(recipients, 'results', {
-            gameName: game.name,
-            teamName: team.name,
-            round: game.currentRound,
-            phase: 'results',
-            gameUrl
-          }).catch(err => console.error('[Email] Failed to send results emails:', err));
+        for (const participant of participants) {
+          if (participant.userId) {
+            const user = await storage.getUser(participant.userId);
+            if (user?.email) {
+              emailService.sendResultsPublishedEmail(
+                { email: user.email, name: user.username },
+                {
+                  gameName: game.name,
+                  teamName: team.teamName,
+                  round: game.currentRound,
+                  phase: 'results',
+                  gameUrl
+                }
+              ).catch(err => console.error('[Email] Failed to send results email:', err));
+            }
+          }
         }
       }
 
@@ -2098,28 +2104,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Send briefing emails for next round (async, don't block response)
       if (!isGameCompleted) {
-        const teams = await storage.getTeamsByGameId(req.params.gameId);
+        const teams = await storage.getTeamsByGame(req.params.gameId);
         const gameUrl = process.env.REPL_SLUG 
           ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
           : `http://localhost:5000/game/${req.params.gameId}`;
 
         for (const team of teams) {
           const participants = await storage.getParticipantsByTeam(team.id);
-          const playersWithEmail = participants.filter(p => p.user?.email);
           
-          if (playersWithEmail.length > 0) {
-            const recipients = playersWithEmail.map(p => ({
-              email: p.user!.email!,
-              name: p.user!.username
-            }));
-            
-            emailService.sendBulkEmails(recipients, 'briefing', {
-              gameName: game.name,
-              teamName: team.name,
-              round: nextRound,
-              phase: 'briefing',
-              gameUrl
-            }).catch(err => console.error('[Email] Failed to send briefing emails:', err));
+          for (const participant of participants) {
+            if (participant.userId) {
+              const user = await storage.getUser(participant.userId);
+              if (user?.email) {
+                emailService.sendRoundBriefingEmail(
+                  { email: user.email, name: user.username },
+                  {
+                    gameName: game.name,
+                    teamName: team.teamName,
+                    round: nextRound,
+                    phase: 'briefing',
+                    gameUrl
+                  }
+                ).catch(err => console.error('[Email] Failed to send briefing email:', err));
+              }
+            }
           }
         }
       }
