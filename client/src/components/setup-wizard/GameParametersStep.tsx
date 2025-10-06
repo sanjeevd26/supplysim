@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Pencil, Save, X } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Game, Region, Product, Location, Category, LocationInventory } from "@shared/schema";
+import type { Game, Region, Product, Location, Category } from "@shared/schema";
 
 interface GameParametersStepProps {
   game: Game;
@@ -33,6 +33,12 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
     roundDurationMinutes: game.roundDurationMinutes,
   });
 
+  // Fetch starting inventory
+  const { data: startingInventory = [] } = useQuery<StartingInventoryItem[]>({
+    queryKey: ['/api/games', game.id, 'starting-inventory'],
+    queryFn: () => fetch(`/api/games/${game.id}/starting-inventory`).then(r => r.json()),
+  });
+
   // Fetch regions, products, categories, and locations for inventory display
   const { data: regions = [] } = useQuery<Region[]>({
     queryKey: ['/api/games', game.id, 'regions'],
@@ -53,40 +59,6 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
     queryKey: ['/api/games', game.id, 'locations'],
     queryFn: () => fetch(`/api/games/${game.id}/locations`).then(r => r.json()),
   });
-
-  // Fetch actual saved starting inventory from database
-  const { data: locationInventoryData = [] } = useQuery<LocationInventory[]>({
-    queryKey: [`/api/games/${game.id}/location-inventory`],
-  });
-  
-  // Filter for initial inventory only (round 1, TDP 1) and transform to display format with names
-  const startingInventory = useMemo(() => {
-    if (!locationInventoryData || locationInventoryData.length === 0 || 
-        !locations || locations.length === 0 ||
-        !products || products.length === 0 ||
-        !regions || regions.length === 0) {
-      return [];
-    }
-    
-    return locationInventoryData
-      .filter(inv => inv.round === 1 && inv.tdp === 1)
-      .map(inv => {
-        const location = locations.find(l => l.id === inv.locationId);
-        const product = products.find(p => p.id === inv.productId);
-        const region = regions.find(r => r.id === location?.regionId);
-        
-        return {
-          locationId: inv.locationId,
-          locationName: location?.name || '',
-          locationType: location?.type || '',
-          regionId: location?.regionId || '',
-          regionName: region?.name || '',
-          productId: inv.productId,
-          productName: product?.name || '',
-          quantity: inv.quantity
-        };
-      });
-  }, [locationInventoryData, locations, products, regions]);
 
   const updateMutation = useMutation({
     mutationFn: async (updates: Partial<Game>) => {
