@@ -215,7 +215,7 @@ function analyzeCompetitors(competitorResults: RoundResult[], currentRound: numb
   if (currentRoundResults.length === 0) {
     return {
       marketLeader: null,
-      avgCompetitorMetrics: { revenue: 0, serviceLevel: 94, margin: 30 },
+      avgCompetitorMetrics: { revenue: 0, serviceLevel: 0, margin: 0 },
       competitiveGaps: [],
     };
   }

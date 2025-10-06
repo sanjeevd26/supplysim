@@ -129,15 +129,15 @@ export const teams = pgTable("teams", {
   score: integer("score").notNull().default(0),
   cumulativeScore: real("cumulative_score").notNull().default(0),
   revenue: real("revenue").notNull().default(0),
-  serviceLevel: real("service_level").notNull().default(94),
+  serviceLevel: real("service_level").notNull().default(0),
   forecastAccuracy: real("forecast_accuracy").notNull().default(0),
   inventoryCost: real("inventory_cost").notNull().default(0),
-  grossMargin: real("gross_margin").notNull().default(30),
+  grossMargin: real("gross_margin").notNull().default(0),
   daysOnHand: real("days_on_hand").notNull().default(0),
   marketShare: real("market_share").notNull().default(0),
   capacityUtilization: real("capacity_utilization").notNull().default(0),
   costToServe: real("cost_to_serve").notNull().default(0),
-  priceRealization: real("price_realization").notNull().default(100),
+  priceRealization: real("price_realization").notNull().default(0),
   spotReliance: real("spot_reliance").notNull().default(0),
 });
 

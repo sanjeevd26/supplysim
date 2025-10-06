@@ -1175,7 +1175,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const totalDemand = teamSalesResults.reduce((sum, r) => sum + r.demandedUnits, 0);
     const fulfilledDemand = teamSalesResults.reduce((sum, r) => sum + r.fulfilledUnits, 0);
     const lostSales = teamSalesResults.reduce((sum, r) => sum + r.lostSales, 0);
-    const serviceLevel = totalDemand > 0 ? (fulfilledDemand / totalDemand) * 100 : 100;
+    const serviceLevel = totalDemand > 0 ? (fulfilledDemand / totalDemand) * 100 : 0;
     
     // Calculate production costs using actual product unit costs
     const productionCost = teamProductionResults.reduce((sum, r) => {
@@ -1374,7 +1374,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const marketTotalUnits = allSalesResults.reduce((sum, r) => sum + r.fulfilledUnits, 0);
     const marketAvgPrice = marketTotalUnits > 0 ? marketTotalRevenue / marketTotalUnits : 0;
     
-    const priceRealization = marketAvgPrice > 0 ? (teamAvgPrice / marketAvgPrice) * 100 : 100;
+    const priceRealization = marketAvgPrice > 0 ? (teamAvgPrice / marketAvgPrice) * 100 : 0;
     console.log(`[Round ${currentRound}] Team ${team.teamName} Price Realization: ${priceRealization.toFixed(1)}% ($${teamAvgPrice.toFixed(2)} vs market $${marketAvgPrice.toFixed(2)})`);
     
     // 4. Spot Capacity Reliance: Spot shipping costs / Total shipping costs × 100%
