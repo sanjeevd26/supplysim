@@ -366,8 +366,8 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
                       if (regionLocations.length === 0) return null;
                       
                       return (
-                        <div key={region.id} className="min-w-max">
-                          <Table>
+                        <div key={region.id}>
+                          <Table className="min-w-max">
                             <TableHeader>
                               <TableRow>
                                 <TableHead className="whitespace-nowrap">Region</TableHead>
