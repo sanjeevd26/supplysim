@@ -351,62 +351,64 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
           {/* Starting Inventory */}
           <div>
             <h4 className="font-semibold mb-3">Starting Inventory</h4>
-            <div className="max-h-96 overflow-x-auto overflow-y-auto">
-              {startingInventory.length > 0 && regions.length > 0 && products.length > 0 && locations.length > 0 ? (() => {
-                const inventoryMap = new Map<string, number>();
-                startingInventory.forEach(item => {
-                  const key = `${item.regionId}-${item.productId}-${item.locationId}`;
-                  inventoryMap.set(key, item.quantity);
-                });
-                
-                return (
-                  <div className="space-y-8">
-                    {regions.map(region => {
-                      const regionLocations = locations.filter(l => l.regionId === region.id);
-                      if (regionLocations.length === 0) return null;
-                      
-                      return (
-                        <div key={region.id}>
-                          <Table className="min-w-max">
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead className="whitespace-nowrap">Region</TableHead>
-                                <TableHead className="whitespace-nowrap">Product</TableHead>
-                                {regionLocations.map(location => (
-                                  <TableHead key={location.id} className="text-right whitespace-nowrap">
-                                    {location.name}
-                                  </TableHead>
-                                ))}
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {products.map((product) => (
-                                <TableRow key={product.id}>
-                                  <TableCell className="font-medium whitespace-nowrap">{region.name}</TableCell>
-                                  <TableCell className="whitespace-nowrap">{product.name}</TableCell>
-                                  {regionLocations.map(location => {
-                                    const key = `${region.id}-${product.id}-${location.id}`;
-                                    const quantity = inventoryMap.get(key) || 0;
-                                    return (
-                                      <TableCell key={location.id} className="text-right whitespace-nowrap">
-                                        {quantity.toLocaleString()}
-                                      </TableCell>
-                                    );
-                                  })}
+            <div className="border rounded-md">
+              <div className="max-h-96 overflow-auto">
+                {startingInventory.length > 0 && regions.length > 0 && products.length > 0 && locations.length > 0 ? (() => {
+                  const inventoryMap = new Map<string, number>();
+                  startingInventory.forEach(item => {
+                    const key = `${item.regionId}-${item.productId}-${item.locationId}`;
+                    inventoryMap.set(key, item.quantity);
+                  });
+                  
+                  return (
+                    <div className="space-y-8 p-4">
+                      {regions.map(region => {
+                        const regionLocations = locations.filter(l => l.regionId === region.id);
+                        if (regionLocations.length === 0) return null;
+                        
+                        return (
+                          <div key={region.id}>
+                            <Table className="min-w-max">
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead className="whitespace-nowrap">Region</TableHead>
+                                  <TableHead className="whitespace-nowrap">Product</TableHead>
+                                  {regionLocations.map(location => (
+                                    <TableHead key={location.id} className="text-right whitespace-nowrap">
+                                      {location.name}
+                                    </TableHead>
+                                  ))}
                                 </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      );
-                    })}
+                              </TableHeader>
+                              <TableBody>
+                                {products.map((product) => (
+                                  <TableRow key={product.id}>
+                                    <TableCell className="font-medium whitespace-nowrap">{region.name}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{product.name}</TableCell>
+                                    {regionLocations.map(location => {
+                                      const key = `${region.id}-${product.id}-${location.id}`;
+                                      const quantity = inventoryMap.get(key) || 0;
+                                      return (
+                                        <TableCell key={location.id} className="text-right whitespace-nowrap">
+                                          {quantity.toLocaleString()}
+                                        </TableCell>
+                                      );
+                                    })}
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })() : (
+                  <div className="text-center text-muted-foreground py-8">
+                    No starting inventory data available yet
                   </div>
-                );
-              })() : (
-                <div className="text-center text-muted-foreground py-8">
-                  No starting inventory data available yet
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </div>
