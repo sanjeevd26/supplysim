@@ -494,6 +494,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updateSchema = insertGameSchema.partial();
       const validated = updateSchema.parse(req.body);
       
+      // Email validation when finalizing game (production only)
+      if (validated.configurationStatus === 'finalized' && process.env.NODE_ENV === 'production') {
+        // Get all participants for this game
+        const participants = await storage.getParticipantsByGame(req.params.gameId);
+        const gameUserIds = participants.filter(p => p.userId).map(p => p.userId!);
+        
+        // Get all users (admins and game players)
+        const allUsers = await storage.getAllUsers();
+        const gameUsers = allUsers.filter(u => gameUserIds.includes(u.id));
+        const adminUsers = allUsers.filter(u => u.role === 'admin');
+        
+        // Check for missing emails
+        const playersWithoutEmail = gameUsers.filter(u => !u.email);
+        const adminsWithoutEmail = adminUsers.filter(u => !u.email);
+        
+        if (playersWithoutEmail.length > 0 || adminsWithoutEmail.length > 0) {
+          const missingEmails: string[] = [];
+          
+          if (playersWithoutEmail.length > 0) {
+            missingEmails.push(`Players: ${playersWithoutEmail.map(u => u.username).join(', ')}`);
+          }
+          
+          if (adminsWithoutEmail.length > 0) {
+            missingEmails.push(`Admins: ${adminsWithoutEmail.map(u => u.username).join(', ')}`);
+          }
+          
+          return res.status(400).json({ 
+            message: `Email addresses are required for all users in production. Missing emails for: ${missingEmails.join(' | ')}` 
+          });
+        }
+      }
+      
       const updated = await storage.updateGame(req.params.gameId, validated);
       
       if (!updated) {

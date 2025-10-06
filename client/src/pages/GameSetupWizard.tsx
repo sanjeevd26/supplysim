@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, Check, Plus } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationCenter } from "@/components/NotificationCenter";
-import type { Game, Region, Category, Product, Location, ProductionLine, Route, SalesHistory } from "@shared/schema";
+import type { Game, Region, Category, Product, Location, ProductionLine, Route, SalesHistory, Participant, User } from "@shared/schema";
 
 // Import step components
 import GameParametersStep from "@/components/setup-wizard/GameParametersStep";
@@ -93,6 +93,17 @@ export default function GameSetupWizard() {
     queryFn: () => fetch(`/api/games/${gameId}/sales-history`).then(r => r.json()),
   });
 
+  // Fetch participants for email validation
+  const { data: participants = [] } = useQuery<Participant[]>({
+    queryKey: ['/api/games', gameId, 'participants'],
+    queryFn: () => fetch(`/api/games/${gameId}/participants`).then(r => r.json()),
+  });
+
+  // Fetch all users for email validation
+  const { data: allUsers = [] } = useQuery<User[]>({
+    queryKey: ['/api/users'],
+  });
+
   const finalizeMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest('PATCH', `/api/games/${gameId}`, { configurationStatus: 'finalized' });
@@ -119,6 +130,45 @@ export default function GameSetupWizard() {
     if (currentStep < STEPS.length) {
       setCurrentStep(currentStep + 1);
     } else if (currentStep === STEPS.length) {
+      // Email validation - only enforced in production
+      const isProduction = import.meta.env.MODE === 'production';
+      
+      if (isProduction) {
+        // Get users for this game
+        const gameUserIds = new Set(participants.filter(p => p.userId).map(p => p.userId));
+        const gameUsers = allUsers.filter(u => gameUserIds.has(u.id));
+        
+        // Get admin users
+        const adminUsers = allUsers.filter(u => u.role === 'admin');
+        
+        // Check for missing emails in game users (players)
+        const playersWithoutEmail = gameUsers.filter(u => !u.email);
+        
+        // Check for missing emails in admins
+        const adminsWithoutEmail = adminUsers.filter(u => !u.email);
+        
+        // Show error if any users are missing emails
+        if (playersWithoutEmail.length > 0 || adminsWithoutEmail.length > 0) {
+          const missingEmails: string[] = [];
+          
+          if (playersWithoutEmail.length > 0) {
+            missingEmails.push(`Players: ${playersWithoutEmail.map(u => u.username).join(', ')}`);
+          }
+          
+          if (adminsWithoutEmail.length > 0) {
+            missingEmails.push(`Admins: ${adminsWithoutEmail.map(u => u.username).join(', ')}`);
+          }
+          
+          toast({
+            title: "Email Required",
+            description: `Email addresses are required for all users in production. Missing emails for: ${missingEmails.join(' | ')}`,
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+      
+      // Proceed with finalization
       finalizeMutation.mutate();
     }
   };
