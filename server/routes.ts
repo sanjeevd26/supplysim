@@ -1801,11 +1801,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         roundEndsAt: roundEndsAt.toISOString(),
       });
 
-      // Send decision phase emails to all players (async, don't block response)
+      // Send decision phase emails to all players and admins (async, don't block response)
       const teams = await storage.getTeamsByGame(req.params.gameId);
       const gameUrl = process.env.REPL_SLUG 
         ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
+
+      // Get all admin users
+      const allUsers = await storage.getAllUsers();
+      const admins = allUsers.filter(u => u.role === 'admin' && u.email);
 
       for (const team of teams) {
         const participants = await storage.getParticipantsByTeam(team.id);
@@ -1828,6 +1832,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         }
+      }
+
+      // Send to all admins
+      for (const admin of admins) {
+        emailService.sendDecisionPhaseEmail(
+          { email: admin.email!, name: admin.username },
+          {
+            gameName: game.name,
+            teamName: 'Admin',
+            round: game.currentRound,
+            phase: 'decision',
+            gameUrl,
+            decisionDeadline: roundEndsAt
+          }
+        ).catch(err => console.error('[Email] Failed to send decision phase email to admin:', err));
       }
 
       res.json(updated);
@@ -1981,11 +2000,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         round: game.currentRound,
       });
 
-      // Send round locked emails to all players (async, don't block response)
+      // Send round locked emails to all players and admins (async, don't block response)
       const teams = await storage.getTeamsByGame(req.params.gameId);
       const gameUrl = process.env.REPL_SLUG 
         ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
+
+      // Get all admin users
+      const allUsers = await storage.getAllUsers();
+      const admins = allUsers.filter(u => u.role === 'admin' && u.email);
 
       for (const team of teams) {
         const participants = await storage.getParticipantsByTeam(team.id);
@@ -2007,6 +2030,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         }
+      }
+
+      // Send to all admins
+      for (const admin of admins) {
+        emailService.sendRoundLockedEmail(
+          { email: admin.email!, name: admin.username },
+          {
+            gameName: game.name,
+            teamName: 'Admin',
+            round: game.currentRound,
+            phase: 'locked',
+            gameUrl
+          }
+        ).catch(err => console.error('[Email] Failed to send locked email to admin:', err));
       }
 
       res.json(updated);
@@ -2038,11 +2075,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         round: game.currentRound,
       });
 
-      // Send results published emails to all players (async, don't block response)
+      // Send results published emails to all players and admins (async, don't block response)
       const teams = await storage.getTeamsByGame(req.params.gameId);
       const gameUrl = process.env.REPL_SLUG 
         ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
         : `http://localhost:5000/game/${req.params.gameId}`;
+
+      // Get all admin users
+      const allUsers = await storage.getAllUsers();
+      const admins = allUsers.filter(u => u.role === 'admin' && u.email);
 
       for (const team of teams) {
         const participants = await storage.getParticipantsByTeam(team.id);
@@ -2064,6 +2105,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         }
+      }
+
+      // Send to all admins
+      for (const admin of admins) {
+        emailService.sendResultsPublishedEmail(
+          { email: admin.email!, name: admin.username },
+          {
+            gameName: game.name,
+            teamName: 'Admin',
+            round: game.currentRound,
+            phase: 'results',
+            gameUrl
+          }
+        ).catch(err => console.error('[Email] Failed to send results email to admin:', err));
       }
 
       res.json(updated);
@@ -2102,12 +2157,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         round: isGameCompleted ? game.currentRound : nextRound,
       });
 
-      // Send briefing emails for next round (async, don't block response)
+      // Send briefing emails for next round to all players and admins (async, don't block response)
       if (!isGameCompleted) {
         const teams = await storage.getTeamsByGame(req.params.gameId);
         const gameUrl = process.env.REPL_SLUG 
           ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
           : `http://localhost:5000/game/${req.params.gameId}`;
+
+        // Get all admin users
+        const allUsers = await storage.getAllUsers();
+        const admins = allUsers.filter(u => u.role === 'admin' && u.email);
 
         for (const team of teams) {
           const participants = await storage.getParticipantsByTeam(team.id);
@@ -2129,6 +2188,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
             }
           }
+        }
+
+        // Send to all admins
+        for (const admin of admins) {
+          emailService.sendRoundBriefingEmail(
+            { email: admin.email!, name: admin.username },
+            {
+              gameName: game.name,
+              teamName: 'Admin',
+              round: nextRound,
+              phase: 'briefing',
+              gameUrl
+            }
+          ).catch(err => console.error('[Email] Failed to send briefing email to admin:', err));
         }
       }
 
