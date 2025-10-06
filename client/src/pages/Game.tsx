@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Game, Team, User } from "@shared/schema";
 import { DashboardTab } from "@/components/game-tabs/DashboardTab";
 import { CountdownTimer } from "@/components/CountdownTimer";
-import logoImage from "@assets/stock_images/supply_chain_network_90458149.jpg";
+import logoImage from "@assets/stock_images/simple_supply_chain__a86edaa9.jpg";
 
 export default function Game() {
   const [, navigate] = useLocation();

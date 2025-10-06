@@ -11,7 +11,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationCenter } from "@/components/NotificationCenter";
 import { useState } from "react";
-import logoImage from "@assets/stock_images/supply_chain_network_90458149.jpg";
+import logoImage from "@assets/stock_images/simple_supply_chain__a86edaa9.jpg";
 
 export default function Lobby() {
   const [, setLocation] = useLocation();

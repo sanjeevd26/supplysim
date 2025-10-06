@@ -11,7 +11,7 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { Home, TrendingUp, Package, Truck, BarChart3, Settings } from "lucide-react";
-import logoImage from "@assets/stock_images/supply_chain_network_90458149.jpg";
+import logoImage from "@assets/stock_images/simple_supply_chain__a86edaa9.jpg";
 
 const menuItems = [
   { title: "Dashboard", url: "/game", icon: Home },
