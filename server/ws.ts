@@ -32,6 +32,8 @@ export type WSMessage =
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'round_started', gameId: string, round: number, roundEndsAt: string }
   | { type: 'round_locked', gameId: string, round: number }
+  | { type: 'timer_paused', gameId: string }
+  | { type: 'timer_resumed', gameId: string, roundEndsAt: string }
   | { type: 'results_published', gameId: string, round: number }
   | { type: 'next_round', gameId: string, round: number }
   | { type: 'game_completed', gameId: string, round: number }

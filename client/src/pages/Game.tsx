@@ -137,6 +137,27 @@ export default function Game() {
     },
   });
 
+  const startRoundMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/start-round`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({ 
+        title: "Round Started",
+        description: "The decision phase has begun. Players can now submit their decisions."
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to start round",
+        variant: "destructive",
+      });
+    },
+  });
+
   if (!gameId) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -149,6 +170,54 @@ export default function Game() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p className="text-muted-foreground">Loading...</p>
+      </div>
+    );
+  }
+
+  // Briefing Phase - Show briefing and "Start Round" button for admin
+  if (game.roundStatus === 'briefing') {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Card className="max-w-2xl">
+          <CardHeader>
+            <CardTitle>Round {game.currentRound} - Briefing Phase</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground">
+              {isAdmin 
+                ? "Players can review the game briefing. When ready, start the round to begin the decision phase."
+                : "Review the game briefing before the round starts. Your admin will begin the decision phase shortly."}
+            </p>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                onClick={() => navigate(`/game/${gameId}/briefing`)}
+                data-testid="button-view-briefing"
+              >
+                <FileText className="h-4 w-4 mr-2" />
+                View Briefing
+              </Button>
+              {isAdmin && (
+                <Button
+                  size="lg"
+                  onClick={() => startRoundMutation.mutate()}
+                  disabled={startRoundMutation.isPending}
+                  data-testid="button-start-round"
+                >
+                  <Play className="h-4 w-4 mr-2" />
+                  {startRoundMutation.isPending ? 'Starting...' : 'Start Round'}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => navigate(`/lobby`)}
+                data-testid="button-back-lobby-briefing"
+              >
+                Back to Lobby
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }

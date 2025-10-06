@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import GameSetupForm from "@/components/GameSetupForm";
 import { useAuth } from "@/hooks/use-auth";
-import { UserCog, LogOut, Pencil, Trash2 } from "lucide-react";
+import { UserCog, LogOut, Pencil, Trash2, Play } from "lucide-react";
 import type { Game } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -76,6 +76,31 @@ export default function Lobby() {
     },
   });
 
+  const startGameMutation = useMutation({
+    mutationFn: async (gameId: string) => {
+      const response = await apiRequest("POST", `/api/games/${gameId}/start`, {});
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to start game');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games'] });
+      toast({
+        title: "Game started",
+        description: "The game has been activated. Players can now access it and Round 1 briefing is available.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to start game",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleJoinGame = (gameId: string) => {
     setLocation(`/game/${gameId}`);
   };
@@ -95,6 +120,12 @@ export default function Lobby() {
     
     if (confirm(`Are you sure you want to delete ${selectedGames.size} game(s)? This action cannot be undone.`)) {
       bulkDeleteGamesMutation.mutate(Array.from(selectedGames));
+    }
+  };
+
+  const handleStartGame = async (gameId: string, gameName: string) => {
+    if (confirm(`Start "${gameName}"? This will activate the game and send notifications to all players.`)) {
+      startGameMutation.mutate(gameId);
     }
   };
 
@@ -253,6 +284,18 @@ export default function Lobby() {
                           </span>
                           {isAdmin && (
                             <>
+                              {game.status === 'waiting' && (
+                                <Button 
+                                  variant="default"
+                                  size="sm"
+                                  onClick={() => handleStartGame(game.id, game.name)}
+                                  disabled={startGameMutation.isPending}
+                                  data-testid={`button-start-${game.id}`}
+                                >
+                                  <Play className="h-4 w-4 mr-1" />
+                                  Start Game
+                                </Button>
+                              )}
                               <Button 
                                 variant="outline"
                                 size="icon"
