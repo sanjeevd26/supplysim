@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Game, Team, User } from "@shared/schema";
 import { DashboardTab } from "@/components/game-tabs/DashboardTab";
 import { CountdownTimer } from "@/components/CountdownTimer";
-import logoImage from "@assets/stock_images/simple_supply_chain__a86edaa9.jpg";
+import logoImage from "@assets/Screenshot 2025-10-05 014758-1_1759772923152.png";
 
 export default function Game() {
   const [, navigate] = useLocation();
@@ -290,10 +290,7 @@ export default function Game() {
               >
                 <ArrowLeft className="h-4 w-4" />
               </Button>
-              <div className="flex items-center gap-3">
-                <img src={logoImage} alt="SupplySim AI Logo" className="w-10 h-10 rounded-md object-cover" data-testid="img-logo-game" />
-                <h1 className="text-2xl font-bold">SupplySim AI</h1>
-              </div>
+              <img src={logoImage} alt="SupplySim AI Logo" className="h-8 object-contain" data-testid="img-logo-game" />
               
               {game.roundStatus === 'decision' && game.roundEndsAt && (
                 <div className="flex items-center gap-3">
