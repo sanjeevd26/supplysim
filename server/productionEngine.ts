@@ -72,7 +72,7 @@ export function allocateProduction(
   
   const allResults: ProductionResult[] = [];
   
-  // Group decisions by production line and TDP
+  // Group decisions by TEAM, production line and TDP (each team has independent access)
   const slotMap = new Map<string, LineProductionSlot>();
   
   for (const decision of productionDecisions) {
@@ -89,7 +89,7 @@ export function allocateProduction(
     const product = products.find(p => p.id === decision.productId);
     if (!product) continue;
     
-    const slotKey = `${decision.productionLineId}-${tdp}`;
+    const slotKey = `${decision.teamId}-${decision.productionLineId}-${tdp}`;
     
     if (!slotMap.has(slotKey)) {
       slotMap.set(slotKey, {
@@ -127,22 +127,25 @@ export function allocateProduction(
 }
 
 /**
- * Step 2.2: Priority-based allocation for a single line-TDP slot
+ * Step 2.2: Priority-based allocation for a single team's line-TDP slot
  * 
  * Uses PERCENTAGE-BASED allocation:
+ * - Each team has independent 100% access to all production lines
  * - Capacity is treated as 100%
  * - Each plan consumes (Plan Quantity / Line Capacity) * 100%
  * - Plans are fulfilled ONLY if they don't exceed remaining capacity
  * - Plans that would exceed 100% produce ZERO units
+ * - Priority determines order within a SINGLE team's plans (no inter-team competition)
  */
 function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
   // Sort plans by priority (lower number = higher priority)
+  // Note: All plans in this slot are from the same team
   slot.plans.sort((a, b) => {
     if (a.priority !== b.priority) {
       return a.priority - b.priority;
     }
-    // Tie-breaker: alphabetical by team name
-    return a.teamName.localeCompare(b.teamName);
+    // Tie-breaker: alphabetical by product name (same team, so team name doesn't matter)
+    return (a.productName || '').localeCompare(b.productName || '');
   });
   
   let remainingCapacityPercent = 100.0; // Start with 100% capacity
