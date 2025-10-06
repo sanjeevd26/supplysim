@@ -266,16 +266,24 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow>
-                  <TableCell>Developed</TableCell>
-                  <TableCell className="text-right">$1,000</TableCell>
-                  <TableCell className="text-right">$1,900</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Emerging</TableCell>
-                  <TableCell className="text-right">$800</TableCell>
-                  <TableCell className="text-right">$1,520</TableCell>
-                </TableRow>
+                {regions.map(region => (
+                  <TableRow key={region.id}>
+                    <TableCell>{region.name}</TableCell>
+                    <TableCell className="text-right">
+                      {region.marketType === 'developed' ? '$1,000' : '$800'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {region.marketType === 'developed' ? '$1,900' : '$1,520'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {regions.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center text-muted-foreground">
+                      No region data available
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </div>
