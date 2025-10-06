@@ -648,7 +648,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Start a game
+  // Start a game (activate)
   app.post('/api/games/:gameId/start', async (req, res) => {
     try {
       const game = await storage.getGame(req.params.gameId);
@@ -674,6 +674,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         gameId: req.params.gameId,
         game: updated,
       });
+
+      // Send game activation emails to all players and admins (async, don't block response)
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const gameUrl = process.env.REPL_SLUG 
+        ? `https://${process.env.REPL_SLUG}.replit.app/game/${req.params.gameId}`
+        : `http://localhost:5000/game/${req.params.gameId}`;
+
+      // Get all admin users
+      const allUsers = await storage.getAllUsers();
+      const admins = allUsers.filter(u => u.role === 'admin' && u.email);
+
+      for (const team of teams) {
+        const participants = await storage.getParticipantsByTeam(team.id);
+        
+        for (const participant of participants) {
+          if (participant.userId) {
+            const user = await storage.getUser(participant.userId);
+            if (user?.email) {
+              emailService.sendGameActivatedEmail(
+                { email: user.email, name: user.username },
+                {
+                  gameName: game.name,
+                  teamName: team.teamName,
+                  gameUrl,
+                  totalRounds: game.totalRounds
+                }
+              ).catch(err => console.error('[Email] Failed to send game activated email:', err));
+            }
+          }
+        }
+      }
+
+      // Send to all admins
+      for (const admin of admins) {
+        emailService.sendGameActivatedEmail(
+          { email: admin.email!, name: admin.username },
+          {
+            gameName: game.name,
+            teamName: 'Admin',
+            gameUrl,
+            totalRounds: game.totalRounds
+          }
+        ).catch(err => console.error('[Email] Failed to send game activated email to admin:', err));
+      }
 
       res.json(updated);
     } catch (error: unknown) {

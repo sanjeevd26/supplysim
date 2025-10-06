@@ -52,6 +52,13 @@ export interface GameSetupEmailData {
   gameUrl: string;
 }
 
+export interface GameActivatedEmailData {
+  gameName: string;
+  teamName: string;
+  gameUrl: string;
+  totalRounds: number;
+}
+
 export interface RoundPhaseEmailData {
   gameName: string;
   teamName: string;
@@ -93,6 +100,40 @@ export class EmailService {
       console.log(`[Email] Game setup email sent to ${to.email}`);
     } catch (error) {
       console.error('[Email] Failed to send game setup email:', error);
+      throw error;
+    }
+  }
+
+  async sendGameActivatedEmail(to: EmailRecipient, data: GameActivatedEmailData): Promise<void> {
+    try {
+      const {client, fromEmail} = await getUncachableSendGridClient();
+      
+      const msg = {
+        to: to.email,
+        from: fromEmail,
+        subject: `${data.gameName} is Now Active - SupplySim AI`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2>Game Ready to Begin!</h2>
+            <p><strong>${data.gameName}</strong> has been activated and is now ready to start.</p>
+            
+            <div style="background-color: #e7f3ff; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #0070f3;">
+              <p><strong>Team:</strong> ${data.teamName}</p>
+              <p><strong>Total Rounds:</strong> ${data.totalRounds}</p>
+              <p>The admin will start Round 1 shortly. Stay tuned for the briefing notification.</p>
+            </div>
+            
+            <p><a href="${data.gameUrl}" style="background-color: #0070f3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Game</a></p>
+            
+            <p style="color: #666; font-size: 14px; margin-top: 30px;">Get ready to compete in the supply chain simulation!</p>
+          </div>
+        `,
+      };
+      
+      await client.send(msg);
+      console.log(`[Email] Game activated email sent to ${to.email}`);
+    } catch (error) {
+      console.error('[Email] Failed to send game activated email:', error);
       throw error;
     }
   }
