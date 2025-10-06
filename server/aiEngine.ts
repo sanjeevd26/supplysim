@@ -33,6 +33,22 @@ interface ForecastDecision {
   tdp1: number;
   tdp2: number;
   tdp3: number;
+  tdp4: number;
+  tdp5: number;
+  tdp6: number;
+  tdp7: number;
+  tdp8: number;
+  tdp9: number;
+}
+
+interface ProductionDecision {
+  gameId: string;
+  teamId: string;
+  round: number;
+  productionLineId: string;
+  productId: string;
+  tdp: number; // 1, 2, or 3
+  quantity: number;
 }
 
 interface PricingDecision {
@@ -99,7 +115,7 @@ function analyzeSalesHistory(
   context: AIContext,
   depotId: string,
   productId: string
-): { avgTDP1: number; avgTDP2: number; avgTDP3: number; trend: number } {
+): { avgTDPs: number[]; trend: number } {
   // Filter sales history for this depot and product
   const relevantHistory = context.salesHistory.filter(
     h => h.depotId === depotId && h.productId === productId
@@ -107,7 +123,7 @@ function analyzeSalesHistory(
 
   if (relevantHistory.length === 0) {
     // No history available - use conservative estimate
-    return { avgTDP1: 500, avgTDP2: 500, avgTDP3: 500, trend: 1.0 };
+    return { avgTDPs: Array(9).fill(500), trend: 1.0 };
   }
 
   // Calculate average sales per TDP across all historical data
@@ -115,44 +131,43 @@ function analyzeSalesHistory(
   const avgSales = tdpSales.reduce((sum, val) => sum + val, 0) / tdpSales.length;
 
   // Detect trend (compare recent vs older data)
-  // Need at least 2 records to calculate a trend
   let trend = 1.0;
   if (relevantHistory.length >= 2) {
     const midPoint = Math.floor(relevantHistory.length / 2);
     const recentSales = relevantHistory.slice(midPoint);
     const olderSales = relevantHistory.slice(0, midPoint);
     
-    // Only calculate if both slices have data
     if (recentSales.length > 0 && olderSales.length > 0) {
       const recentAvg = recentSales.reduce((sum, h) => sum + h.units, 0) / recentSales.length;
       const olderAvg = olderSales.reduce((sum, h) => sum + h.units, 0) / olderSales.length;
       
-      // Guard against division by zero
       if (olderAvg > 0 && !isNaN(recentAvg) && !isNaN(olderAvg)) {
         trend = recentAvg / olderAvg;
       }
     }
   }
 
-  // Apply seasonal factor based on round number
-  const seasonalFactor = 1 + 0.15 * Math.sin((context.round / 12) * 2 * Math.PI);
-
-  // Calculate forecasts with growth trend and seasonality
-  const baseForecast = Math.round(avgSales * trend * seasonalFactor);
+  // Calculate 9-TDP rolling horizon forecast (3 months = 9 TDPs)
+  const avgTDPs: number[] = [];
+  for (let tdpOffset = 0; tdpOffset < 9; tdpOffset++) {
+    // Apply seasonal factor based on absolute TDP position
+    const absoluteTDP = (context.round - 1) * 3 + tdpOffset + 1;
+    const seasonalFactor = 1 + 0.15 * Math.sin((absoluteTDP / 36) * 2 * Math.PI);
+    
+    // Apply slight decay over the 9-TDP horizon (0% to 5% decay)
+    const decayFactor = 1 - (tdpOffset * 0.005);
+    
+    const forecast = Math.round(avgSales * trend * seasonalFactor * decayFactor);
+    const safeForecast = isNaN(forecast) || forecast < 0 ? 500 : forecast;
+    avgTDPs.push(safeForecast);
+  }
   
-  // Final safety check - ensure no NaN values
-  const safeForecast = isNaN(baseForecast) || baseForecast < 0 ? 500 : baseForecast;
-  
-  return {
-    avgTDP1: safeForecast,
-    avgTDP2: Math.round(safeForecast * 0.95), // Slight decay over TDPs
-    avgTDP3: Math.round(safeForecast * 0.90),
-    trend,
-  };
+  return { avgTDPs, trend };
 }
 
 /**
  * Generate demand forecasts for all depot-product combinations
+ * Generates 9-TDP rolling horizon forecast (3 months ahead)
  */
 function generateForecasts(context: AIContext): ForecastDecision[] {
   const forecasts: ForecastDecision[] = [];
@@ -176,9 +191,15 @@ function generateForecasts(context: AIContext): ForecastDecision[] {
         region: region.name,
         depot: depot.name,
         product: product.name,
-        tdp1: Math.round(analysis.avgTDP1 * variation),
-        tdp2: Math.round(analysis.avgTDP2 * variation),
-        tdp3: Math.round(analysis.avgTDP3 * variation),
+        tdp1: Math.round(analysis.avgTDPs[0] * variation),
+        tdp2: Math.round(analysis.avgTDPs[1] * variation),
+        tdp3: Math.round(analysis.avgTDPs[2] * variation),
+        tdp4: Math.round(analysis.avgTDPs[3] * variation),
+        tdp5: Math.round(analysis.avgTDPs[4] * variation),
+        tdp6: Math.round(analysis.avgTDPs[5] * variation),
+        tdp7: Math.round(analysis.avgTDPs[6] * variation),
+        tdp8: Math.round(analysis.avgTDPs[7] * variation),
+        tdp9: Math.round(analysis.avgTDPs[8] * variation),
       });
     }
   }
@@ -232,6 +253,112 @@ function generatePricing(context: AIContext): PricingDecision[] {
   }
 
   return pricing;
+}
+
+/**
+ * Generate production decisions for all factories and production lines
+ * 
+ * Strategy:
+ * - Aggregate demand forecasts for TDP 1-3 (current round)
+ * - Allocate production across factories with capacity tracking
+ * - Respect production line constraints (never exceed capacity)
+ * - Use priority-based allocation when capacity is limited
+ */
+async function generateProduction(context: AIContext, forecasts: ForecastDecision[]): Promise<ProductionDecision[]> {
+  const production: ProductionDecision[] = [];
+  
+  // Get all production lines
+  const productionLines = await storage.getProductionLinesByGame(context.gameId);
+  if (productionLines.length === 0) {
+    return production;
+  }
+
+  // Calculate total demand per product for TDP 1-3 (current round)
+  const productDemandByTDP = new Map<string, Map<number, number>>();
+  
+  for (const forecast of forecasts) {
+    const productName = forecast.product;
+    if (!productDemandByTDP.has(productName)) {
+      productDemandByTDP.set(productName, new Map());
+    }
+    
+    const tdpMap = productDemandByTDP.get(productName)!;
+    tdpMap.set(1, (tdpMap.get(1) || 0) + forecast.tdp1);
+    tdpMap.set(2, (tdpMap.get(2) || 0) + forecast.tdp2);
+    tdpMap.set(3, (tdpMap.get(3) || 0) + forecast.tdp3);
+  }
+
+  // Process each TDP separately to ensure capacity constraints
+  for (let tdp = 1; tdp <= 3; tdp++) {
+    // Track remaining capacity per production line for this TDP
+    const remainingCapacity = new Map<string, number>();
+    for (const line of productionLines) {
+      remainingCapacity.set(line.id, line.capacityPerTDP || 10000);
+    }
+
+    // Build demand list: product demands sorted by priority (highest first)
+    const demands: Array<{ productId: string; productName: string; demand: number }> = [];
+    for (const product of context.products) {
+      const tdpDemands = productDemandByTDP.get(product.name);
+      const demand = tdpDemands?.get(tdp) || 0;
+      if (demand > 0) {
+        demands.push({ productId: product.id, productName: product.name, demand });
+      }
+    }
+    
+    // Sort by demand descending (prioritize high-demand products)
+    demands.sort((a, b) => b.demand - a.demand);
+
+    // Allocate production for each product
+    for (const { productId, demand } of demands) {
+      // Find all production lines that can produce this product
+      const eligibleLines = productionLines.filter(l => l.productIds.includes(productId));
+      if (eligibleLines.length === 0) continue;
+
+      // Calculate total available capacity across all eligible lines
+      const totalAvailableCapacity = eligibleLines.reduce(
+        (sum, line) => sum + (remainingCapacity.get(line.id) || 0),
+        0
+      );
+
+      // If no capacity available, skip this product
+      if (totalAvailableCapacity === 0) continue;
+
+      // Calculate how much we want to produce (with 10% safety buffer)
+      const targetProduction = Math.round(demand * 1.1);
+
+      // Allocate production proportionally across eligible lines based on their remaining capacity
+      for (const line of eligibleLines) {
+        const lineCapacity = remainingCapacity.get(line.id) || 0;
+        if (lineCapacity === 0) continue;
+
+        // Calculate this line's share based on its proportion of total available capacity
+        const capacityShare = lineCapacity / totalAvailableCapacity;
+        let allocatedQuantity = Math.round(targetProduction * capacityShare);
+
+        // Cap at remaining capacity for this line
+        allocatedQuantity = Math.min(allocatedQuantity, lineCapacity);
+
+        if (allocatedQuantity > 0) {
+          production.push({
+            gameId: context.gameId,
+            teamId: context.teamId,
+            round: context.round,
+            productionLineId: line.id,
+            productId: productId,
+            tdp: tdp,
+            quantity: allocatedQuantity,
+            priority: tdp,
+          });
+
+          // Subtract from remaining capacity
+          remainingCapacity.set(line.id, lineCapacity - allocatedQuantity);
+        }
+      }
+    }
+  }
+
+  return production;
 }
 
 /**
@@ -351,16 +478,18 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
   // Generate all decisions using real game data
   const forecasts = generateForecasts(context);
   const pricing = generatePricing(context);
+  const production = await generateProduction(context, forecasts);
   const distributionDecisions = generateDistribution(context, forecasts);
 
   if (isDev) {
-    console.log(`[AI Engine] Generated: ${forecasts.length} forecasts, ${pricing.length} pricing decisions, ${distributionDecisions.length} distribution decisions`);
+    console.log(`[AI Engine] Generated: ${forecasts.length} forecasts, ${pricing.length} pricing decisions, ${production.length} production decisions, ${distributionDecisions.length} distribution decisions`);
   }
 
   // Save all decisions to database
   await Promise.all([
     ...forecasts.map(f => storage.upsertForecast(f)),
     ...pricing.map(p => storage.upsertPricing(p)),
+    ...production.map(p => storage.upsertProductionDecision(p)),
     ...distributionDecisions.map(d => storage.upsertDistribution(d)),
   ]);
 
@@ -399,6 +528,7 @@ export async function generateAIDecisionsWithGemini(
   // Generate algorithmic decisions first
   const forecasts = generateForecasts(context);
   const pricing = generatePricing(context);
+  const production = await generateProduction(context, forecasts);
   const distributionDecisions = generateDistribution(context, forecasts);
 
   // Try to enhance with Gemini AI
@@ -416,7 +546,7 @@ export async function generateAIDecisionsWithGemini(
 
     if (isDev) {
       console.log(`[AI Engine + Gemini] AI Reasoning: ${enhanced.reasoning}`);
-      console.log(`[AI Engine + Gemini] Enhanced: ${enhanced.forecasts.length} forecasts, ${enhanced.pricing.length} pricing decisions, ${enhanced.distribution.length} distribution decisions`);
+      console.log(`[AI Engine + Gemini] Enhanced: ${enhanced.forecasts.length} forecasts, ${enhanced.pricing.length} pricing decisions, ${production.length} production decisions, ${enhanced.distribution.length} distribution decisions`);
     }
 
     // Save enhanced decisions to database
@@ -433,6 +563,7 @@ export async function generateAIDecisionsWithGemini(
         round,
         ...p
       })),
+      ...production.map(p => storage.upsertProductionDecision(p)),
       ...enhanced.distribution.map(d => storage.upsertDistribution({
         gameId,
         teamId,
@@ -461,6 +592,7 @@ export async function generateAIDecisionsWithGemini(
     await Promise.all([
       ...forecasts.map(f => storage.upsertForecast(f)),
       ...pricing.map(p => storage.upsertPricing(p)),
+      ...production.map(p => storage.upsertProductionDecision(p)),
       ...distributionDecisions.map(d => storage.upsertDistribution(d)),
     ]);
 
