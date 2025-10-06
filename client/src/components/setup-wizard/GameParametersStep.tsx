@@ -366,14 +366,14 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
                       if (regionLocations.length === 0) return null;
                       
                       return (
-                        <div key={region.id}>
+                        <div key={region.id} className="min-w-max">
                           <Table>
                             <TableHeader>
                               <TableRow>
-                                <TableHead>Region</TableHead>
-                                <TableHead>Product</TableHead>
+                                <TableHead className="whitespace-nowrap">Region</TableHead>
+                                <TableHead className="whitespace-nowrap">Product</TableHead>
                                 {regionLocations.map(location => (
-                                  <TableHead key={location.id} className="text-right">
+                                  <TableHead key={location.id} className="text-right whitespace-nowrap">
                                     {location.name}
                                   </TableHead>
                                 ))}
@@ -382,13 +382,13 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
                             <TableBody>
                               {products.map((product) => (
                                 <TableRow key={product.id}>
-                                  <TableCell className="font-medium">{region.name}</TableCell>
-                                  <TableCell>{product.name}</TableCell>
+                                  <TableCell className="font-medium whitespace-nowrap">{region.name}</TableCell>
+                                  <TableCell className="whitespace-nowrap">{product.name}</TableCell>
                                   {regionLocations.map(location => {
                                     const key = `${region.id}-${product.id}-${location.id}`;
                                     const quantity = inventoryMap.get(key) || 0;
                                     return (
-                                      <TableCell key={location.id} className="text-right">
+                                      <TableCell key={location.id} className="text-right whitespace-nowrap">
                                         {quantity.toLocaleString()}
                                       </TableCell>
                                     );
