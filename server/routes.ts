@@ -38,6 +38,7 @@ import { randomBytes } from 'crypto';
 import { calculateStartingInventory } from "./startingInventoryCalculator";
 import { emailService } from "./emailService";
 import { buildCompanyReport } from "./companyReportBuilder";
+import { buildCompetitorReport } from "./competitorReportBuilder";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
@@ -2434,6 +2435,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
         teams: teamResultsWithNames,
         rankings,
       });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Get competitor report for a specific round
+  app.get('/api/games/:gameId/competitor-report', requireAuth, async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      // Get round results for all teams
+      const roundResults = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      
+      // Build team names map
+      const teamNames: Record<string, string> = {};
+      teams.forEach(team => {
+        teamNames[team.id] = team.teamName;
+      });
+
+      // Fetch all sales results for the round
+      const salesResults = await storage.getSalesResultsByGameAndRound(req.params.gameId, round);
+
+      // Fetch all pricing for the round
+      const allPricing = [];
+      for (const team of teams) {
+        const teamPricing = await storage.getPricingByTeamAndRound(team.id, round);
+        allPricing.push(...teamPricing);
+      }
+
+      // Fetch game data
+      const [regions, categories, products, locations] = await Promise.all([
+        storage.getRegionsByGame(req.params.gameId),
+        storage.getCategoriesByGame(req.params.gameId),
+        storage.getProductsByGame(req.params.gameId),
+        storage.getLocationsByGame(req.params.gameId)
+      ]);
+
+      // Build competitor report
+      const report = buildCompetitorReport({
+        round,
+        roundResults,
+        teamNames,
+        salesResults,
+        pricing: allPricing,
+        regions,
+        categories,
+        products,
+        locations
+      });
+
+      res.json(report);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       res.status(400).json({ message: errorMessage });

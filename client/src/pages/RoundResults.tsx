@@ -3,9 +3,10 @@ import { useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, BarChart3, Building2, Download, TrendingUp } from "lucide-react";
+import { ArrowLeft, BarChart3, Building2, Download, TrendingUp, Users } from "lucide-react";
 import { MarketView } from "@/components/MarketView";
 import { CompanyView } from "@/components/CompanyView";
+import { CompetitorReport } from "@/components/CompetitorReport";
 import { NotificationCenter } from "@/components/NotificationCenter";
 import { useToast } from "@/hooks/use-toast";
 import type { Game, Team, User } from "@shared/schema";
@@ -214,7 +215,7 @@ export default function RoundResults() {
 
       <main className="container mx-auto px-4 py-6 max-w-7xl">
         <Tabs defaultValue="market" className="w-full">
-          <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsList className="grid w-full max-w-2xl grid-cols-3">
             <TabsTrigger value="market" className="flex items-center gap-2" data-testid="tab-market-view">
               <BarChart3 className="h-4 w-4" />
               Market View
@@ -222,6 +223,10 @@ export default function RoundResults() {
             <TabsTrigger value="company" className="flex items-center gap-2" data-testid="tab-company-view">
               <Building2 className="h-4 w-4" />
               My Company
+            </TabsTrigger>
+            <TabsTrigger value="competitor" className="flex items-center gap-2" data-testid="tab-competitor-view">
+              <Users className="h-4 w-4" />
+              Competitor Analysis
             </TabsTrigger>
           </TabsList>
 
@@ -245,6 +250,13 @@ export default function RoundResults() {
                 <p className="text-muted-foreground">No team data available</p>
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="competitor" className="mt-6">
+            <CompetitorReport 
+              gameId={gameId}
+              round={round}
+            />
           </TabsContent>
         </Tabs>
       </main>
