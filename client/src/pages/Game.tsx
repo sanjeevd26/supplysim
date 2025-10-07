@@ -276,6 +276,79 @@ export default function Game() {
     }
   }
 
+  // Show admin review state - admin reviews results before publishing
+  if (game.roundStatus === 'admin_review') {
+    if (isAdmin) {
+      return (
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <Card className="max-w-2xl">
+            <CardHeader>
+              <CardTitle>Round {game.currentRound} - Admin Review</CardTitle>
+              <Badge variant="secondary" className="w-fit">Results Ready for Review</Badge>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-muted-foreground">
+                Round {game.currentRound} results have been processed and are ready for your review. 
+                Review the results carefully before publishing them to players.
+              </p>
+              <div className="p-4 border rounded-lg bg-muted/50">
+                <h3 className="font-medium mb-2">Review Process:</h3>
+                <ol className="space-y-1 text-sm text-muted-foreground">
+                  <li>1. Review detailed results for accuracy</li>
+                  <li>2. Check team rankings and scores</li>
+                  <li>3. Verify all metrics are calculated correctly</li>
+                  <li>4. Publish results when satisfied</li>
+                </ol>
+              </div>
+              <div className="flex items-center gap-3">
+                <Button
+                  size="lg"
+                  onClick={() => navigate(`/game/${gameId}/results-review`)}
+                  data-testid="button-review-results"
+                >
+                  <ClipboardCheck className="h-4 w-4 mr-2" />
+                  Review & Publish Results
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => navigate(`/lobby`)}
+                  data-testid="button-back-lobby"
+                >
+                  Back to Lobby
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    } else {
+      // Player view during admin review phase
+      return (
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <Card className="max-w-md">
+            <CardHeader>
+              <CardTitle>Results Under Review</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">
+                Round {game.currentRound} has been processed and is currently under admin review.
+                Results will be available once the admin publishes them.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => navigate(`/lobby`)}
+                data-testid="button-back-lobby"
+              >
+                Back to Lobby
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">

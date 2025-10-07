@@ -2269,7 +2269,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Publish results - opens analytics/results view for players (LEGACY - kept for backward compatibility)
+  // Publish results - opens analytics/results view for players  
   app.post('/api/games/:gameId/publish-results', requireAdmin, async (req, res) => {
     try {
       const game = await storage.getGame(req.params.gameId);
@@ -2277,11 +2277,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Game not found' });
       }
 
-      if (game.roundStatus !== 'locked') {
-        return res.status(400).json({ message: 'Results can only be published from locked status' });
+      if (game.roundStatus !== 'admin_review') {
+        return res.status(400).json({ message: 'Results can only be published from admin review status' });
       }
 
-      // Also publish the round results in the new system
+      // Mark round results as published in the new system
       await storage.upsertRoundPublication({
         gameId: req.params.gameId,
         round: game.currentRound,
@@ -2289,9 +2289,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         publishedBy: req.user!.id
       });
 
-      const updated = await storage.updateGame(req.params.gameId, {
-        roundStatus: 'results',
-      });
+      // Check if this is the last round
+      const isLastRound = game.currentRound >= game.totalRounds;
+      
+      let updated;
+      if (isLastRound) {
+        // If last round, move to results and mark game as completed
+        updated = await storage.updateGame(req.params.gameId, {
+          roundStatus: 'results',
+          status: 'completed',
+        });
+      } else {
+        // If not last round, move to results and then advance to next round briefing
+        updated = await storage.updateGame(req.params.gameId, {
+          roundStatus: 'results',
+          currentRound: game.currentRound + 1,
+        });
+      }
 
       broadcastToGame(req.params.gameId, {
         type: 'results_published',
@@ -2364,11 +2378,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: 'Can only move to next round from results status' });
       }
 
-      const nextRound = game.currentRound + 1;
-      const isGameCompleted = nextRound > game.totalRounds;
+      // Note: currentRound is already incremented when publishing results
+      const isGameCompleted = game.currentRound > game.totalRounds;
 
       const updated = await storage.updateGame(req.params.gameId, {
-        currentRound: isGameCompleted ? game.currentRound : nextRound,
         status: isGameCompleted ? 'completed' : 'in-progress',
         roundStatus: isGameCompleted ? 'results' : 'briefing',
         roundStartedAt: null,

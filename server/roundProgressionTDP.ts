@@ -1635,27 +1635,24 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     round: currentRound,
   });
 
-  // Check if game is complete
-  if (currentRound >= game.totalRounds) {
-    const updatedGame = await storage.updateGame(gameId, { status: 'completed' });
-    if (updatedGame) {
-      broadcastToGame(gameId, {
-        type: 'game_updated',
-        gameId,
-        game: updatedGame,
-      });
-    }
-  } else {
-    // Advance to next round
-    const nextRound = currentRound + 1;
-    const updatedGame = await storage.updateGame(gameId, { currentRound: nextRound });
-    if (updatedGame) {
-      broadcastToGame(gameId, {
-        type: 'game_updated',
-        gameId,
-        game: updatedGame,
-      });
-    }
+  // After processing, set status to admin_review for admin to review before publishing
+  const updatedGame = await storage.updateGame(gameId, { 
+    roundStatus: 'admin_review',
+    // Don't increment round yet - that happens after publishing
+  });
+  
+  if (updatedGame) {
+    broadcastToGame(gameId, {
+      type: 'game_updated',
+      gameId,
+      game: updatedGame,
+    });
+    
+    broadcastToGame(gameId, {
+      type: 'results_ready_for_review',
+      gameId,
+      round: currentRound,
+    });
   }
 
   console.log(`\n======= ROUND ${currentRound} COMPLETE (1 MONTH = 3 TDPs PROCESSED) =======\n`);

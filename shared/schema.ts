@@ -54,7 +54,7 @@ export const games = pgTable("games", {
 
 export const gameStatusEnum = z.enum(['waiting', 'in-progress', 'completed']);
 export const configurationStatusEnum = z.enum(['draft', 'configured', 'finalized']);
-export const roundStatusEnum = z.enum(['briefing', 'decision', 'locked', 'results']);
+export const roundStatusEnum = z.enum(['briefing', 'decision', 'locked', 'admin_review', 'results']);
 
 export const insertGameSchema = createInsertSchema(games).omit({
   id: true,

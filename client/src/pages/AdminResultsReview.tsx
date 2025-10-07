@@ -87,6 +87,7 @@ export default function AdminResultsReview() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}/results?round=1`] });
       toast({
         title: "Results Published",
         description: "Round results are now visible to all players.",
