@@ -106,6 +106,7 @@ export interface IStorage {
 
   createProduct(product: InsertProduct): Promise<Product>;
   getProductsByGame(gameId: string): Promise<Product[]>;
+  getProduct(id: string): Promise<Product | undefined>;
   updateProduct(id: string, updates: Partial<Product>): Promise<Product | undefined>;
 
   createLocation(location: InsertLocation): Promise<Location>;
@@ -114,6 +115,7 @@ export interface IStorage {
 
   createProductionLine(line: InsertProductionLine): Promise<ProductionLine>;
   getProductionLinesByGame(gameId: string): Promise<ProductionLine[]>;
+  getProductionLine(id: string): Promise<ProductionLine | undefined>;
   updateProductionLine(id: string, updates: Partial<ProductionLine>): Promise<ProductionLine | undefined>;
 
   createRoute(route: InsertRoute): Promise<Route>;
@@ -843,6 +845,10 @@ export class MemStorage implements IStorage {
     return Array.from(this.products.values()).filter(p => p.gameId === gameId);
   }
 
+  async getProduct(id: string): Promise<Product | undefined> {
+    return this.products.get(id);
+  }
+
   async updateProduct(id: string, updates: Partial<Product>): Promise<Product | undefined> {
     const product = this.products.get(id);
     if (!product) return undefined;
@@ -882,6 +888,10 @@ export class MemStorage implements IStorage {
 
   async getProductionLinesByGame(gameId: string): Promise<ProductionLine[]> {
     return Array.from(this.productionLines.values()).filter(pl => pl.gameId === gameId);
+  }
+
+  async getProductionLine(id: string): Promise<ProductionLine | undefined> {
+    return this.productionLines.get(id);
   }
 
   async updateProductionLine(id: string, updates: Partial<ProductionLine>): Promise<ProductionLine | undefined> {

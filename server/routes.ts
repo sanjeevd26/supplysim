@@ -1374,6 +1374,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         priority: req.body.priority,
       });
 
+      // Validate that the production line exists and can produce the selected product
+      const productionLine = await storage.getProductionLine(validated.productionLineId);
+      if (!productionLine) {
+        return res.status(400).json({ message: 'Production line not found' });
+      }
+      if (productionLine.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Production line does not belong to this game' });
+      }
+      if (!productionLine.productIds || !productionLine.productIds.includes(validated.productId)) {
+        return res.status(400).json({ message: 'Selected production line cannot produce this product' });
+      }
+
+      // Validate that the product exists and belongs to the game
+      const product = await storage.getProduct(validated.productId);
+      if (!product) {
+        return res.status(400).json({ message: 'Product not found' });
+      }
+      if (product.gameId !== req.params.gameId) {
+        return res.status(400).json({ message: 'Product does not belong to this game' });
+      }
+
       const production = await storage.upsertProductionDecision(validated);
 
       // Broadcast decision submitted
