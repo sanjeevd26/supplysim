@@ -9,12 +9,10 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
 import type { Game, Team, User } from "@shared/schema";
-import { DashboardTab } from "@/components/game-tabs/DashboardTab";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import RoundPublicationManager from "@/components/RoundPublicationManager";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AnalyticsTab } from "@/components/game-tabs/AnalyticsTab";
-import { ComparisonTab } from "@/components/game-tabs/ComparisonTab";
+import { UnifiedAnalytics } from "@/components/game-tabs/UnifiedAnalytics";
 import { RoundResultsTab } from "@/components/game-tabs/RoundResultsTab";
 
 export default function Game() {
@@ -539,21 +537,13 @@ export default function Game() {
         )}
         
         {hasRound1Results ? (
-          <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="overview" data-testid="tab-dashboard-overview">Overview</TabsTrigger>
-              <TabsTrigger value="analytics" data-testid="tab-dashboard-analytics">Analytics</TabsTrigger>
-              <TabsTrigger value="comparison" data-testid="tab-dashboard-comparison">Comparison</TabsTrigger>
+          <Tabs defaultValue="analytics" className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="analytics" data-testid="tab-analytics">Analytics</TabsTrigger>
               <TabsTrigger value="results" data-testid="tab-dashboard-results">Round 1 Results</TabsTrigger>
             </TabsList>
-            <TabsContent value="overview" className="mt-6">
-              <DashboardTab game={game} myTeam={myTeam} />
-            </TabsContent>
             <TabsContent value="analytics" className="mt-6">
-              <AnalyticsTab gameId={gameId!} teamId={myTeam?.id} />
-            </TabsContent>
-            <TabsContent value="comparison" className="mt-6">
-              <ComparisonTab gameId={gameId!} />
+              <UnifiedAnalytics gameId={gameId!} myTeam={myTeam} game={game} />
             </TabsContent>
             <TabsContent value="results" className="mt-6">
               <RoundResultsTab gameId={gameId!} round={1} />
@@ -562,7 +552,7 @@ export default function Game() {
         ) : (
           <Card>
             <CardContent className="py-8 text-center">
-              <p className="text-muted-foreground">Dashboard will be available after Round 1 results are published.</p>
+              <p className="text-muted-foreground">Analytics will be available after Round 1 results are published.</p>
             </CardContent>
           </Card>
         )}
