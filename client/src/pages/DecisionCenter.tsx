@@ -171,6 +171,7 @@ export default function DecisionCenter() {
 
   const saveDistributionMutation = useMutation({
     mutationFn: async (data: any) => {
+      console.log('Distribution mutation called with:', data);
       const res = await apiRequest("POST", `/api/games/${gameId}/distribution`, {
         ...data,
         tdp: parseInt(data.tdp),
@@ -181,9 +182,11 @@ export default function DecisionCenter() {
       return res.json();
     },
     onSuccess: () => {
+      console.log('Distribution save success');
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "distribution"] });
     },
     onError: (error: any) => {
+      console.error('Distribution save error:', error);
       toast({ 
         title: "Error saving distribution", 
         description: error.message || "Failed to save distribution decision", 
@@ -1166,7 +1169,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     const truck30Count = row.truckType === '30P' ? 1 : 0;
     const truck60Count = row.truckType === '60P' ? 1 : 0;
     
-    onSave({
+    const saveData = {
       teamId,
       gameId,
       round: currentRound,
@@ -1181,7 +1184,10 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       truck30Count,
       truck60Count,
       regionId: row.regionId,
-    });
+    };
+    
+    console.log('Distribution saveRow called with:', saveData);
+    onSave(saveData);
   };
 
   const removeRow = (index: number) => {
