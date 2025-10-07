@@ -272,7 +272,18 @@ export default function DecisionCenter() {
     return combinations;
   };
 
+  // Local state for Forecast input values
+  const [forecastInputValues, setForecastInputValues] = useState<any>({});
+  
   const getForecastValue = (region: string, depot: string, product: string, tdp: number) => {
+    const key = `${region}-${depot}-${product}-${tdp}`;
+    
+    // First check local state
+    if (forecastInputValues[key] !== undefined) {
+      return forecastInputValues[key];
+    }
+    
+    // Then check saved values
     const forecast = forecasts.find(
       (f: any) => 
         f.teamId === myTeam.id &&
@@ -283,6 +294,11 @@ export default function DecisionCenter() {
     );
     if (!forecast) return "";
     return forecast[`tdp${tdp}`] || "";
+  };
+  
+  const updateForecastInput = (region: string, depot: string, product: string, tdp: number, value: string) => {
+    const key = `${region}-${depot}-${product}-${tdp}`;
+    setForecastInputValues((prev: any) => ({ ...prev, [key]: value }));
   };
 
   const saveForecast = (region: string, depot: string, product: string, tdp: number, value: string) => {
@@ -407,7 +423,18 @@ export default function DecisionCenter() {
     return combinations;
   };
 
+  // Local state for Marketing input values
+  const [marketingInputValues, setMarketingInputValues] = useState<any>({});
+  
   const getMarketingValue = (region: string, product: string, field: string) => {
+    const key = `${region}-${product}-${field}`;
+    
+    // First check local state
+    if (marketingInputValues[key] !== undefined) {
+      return marketingInputValues[key];
+    }
+    
+    // Then check saved values
     const marketing = marketingDecisions.find(
       (m: any) => 
         m.teamId === myTeam.id &&
@@ -416,6 +443,11 @@ export default function DecisionCenter() {
         m.product === product
     );
     return marketing?.[field] || "";
+  };
+  
+  const updateMarketingInput = (region: string, product: string, field: string, value: string) => {
+    const key = `${region}-${product}-${field}`;
+    setMarketingInputValues((prev: any) => ({ ...prev, [key]: value }));
   };
 
   const saveMarketing = (region: string, product: string, field: string, value: string) => {
@@ -664,6 +696,7 @@ export default function DecisionCenter() {
                         <TableHead className="w-24 text-center">Month 3 TDP 1</TableHead>
                         <TableHead className="w-24 text-center">Month 3 TDP 2</TableHead>
                         <TableHead className="w-24 text-center">Month 3 TDP 3</TableHead>
+                        <TableHead className="w-20 text-center">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -680,13 +713,33 @@ export default function DecisionCenter() {
                                 min="0"
                                 className="h-8 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                 value={getForecastValue(combo.region, combo.depot, combo.product, tdp)}
-                                onChange={(e) => saveForecast(combo.region, combo.depot, combo.product, tdp, e.target.value)}
+                                onChange={(e) => updateForecastInput(combo.region, combo.depot, combo.product, tdp, e.target.value)}
                                 onPaste={(e) => handleForecastPaste(e, combo, tdp, idx)}
                                 disabled={isSubmitted}
                                 data-testid={`input-forecast-${combo.region}-${combo.depot}-${combo.product}-${tdp}`}
                               />
                             </TableCell>
                           ))}
+                          <TableCell className="p-1">
+                            <Button
+                              size="icon"
+                              variant="default"
+                              onClick={() => {
+                                // Save all TDP values for this row
+                                [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach((tdp) => {
+                                  const value = getForecastValue(combo.region, combo.depot, combo.product, tdp);
+                                  if (value) {
+                                    saveForecast(combo.region, combo.depot, combo.product, tdp, value);
+                                  }
+                                });
+                              }}
+                              disabled={isSubmitted}
+                              data-testid={`button-save-forecast-${idx}`}
+                              className="h-8 w-8"
+                            >
+                              <Save className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -727,6 +780,7 @@ export default function DecisionCenter() {
                         <TableHead className="w-48">Product</TableHead>
                         <TableHead className="w-40">Price ($)</TableHead>
                         <TableHead className="w-40">Promotion Budget ($)</TableHead>
+                        <TableHead className="w-20 text-center">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -744,7 +798,7 @@ export default function DecisionCenter() {
                               className="h-9"
                               placeholder="0.00"
                               value={getMarketingValue(combo.region, combo.product, "price")}
-                              onChange={(e) => saveMarketing(combo.region, combo.product, "price", e.target.value)}
+                              onChange={(e) => updateMarketingInput(combo.region, combo.product, "price", e.target.value)}
                               disabled={isSubmitted}
                               data-testid={`input-price-${combo.region}-${combo.product}`}
                             />
@@ -757,10 +811,32 @@ export default function DecisionCenter() {
                               className="h-9"
                               placeholder="0.00"
                               value={getMarketingValue(combo.region, combo.product, "promotionBudget")}
-                              onChange={(e) => saveMarketing(combo.region, combo.product, "promotionBudget", e.target.value)}
+                              onChange={(e) => updateMarketingInput(combo.region, combo.product, "promotionBudget", e.target.value)}
                               disabled={isSubmitted}
                               data-testid={`input-promotion-${combo.region}-${combo.product}`}
                             />
+                          </TableCell>
+                          <TableCell className="p-1">
+                            <Button
+                              size="icon"
+                              variant="default"
+                              onClick={() => {
+                                // Save both price and promotion budget for this row
+                                const price = getMarketingValue(combo.region, combo.product, "price");
+                                const promotionBudget = getMarketingValue(combo.region, combo.product, "promotionBudget");
+                                if (price) {
+                                  saveMarketing(combo.region, combo.product, "price", price);
+                                }
+                                if (promotionBudget) {
+                                  saveMarketing(combo.region, combo.product, "promotionBudget", promotionBudget);
+                                }
+                              }}
+                              disabled={isSubmitted}
+                              data-testid={`button-save-marketing-${idx}`}
+                              className="h-8 w-8"
+                            >
+                              <Save className="h-4 w-4" />
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
