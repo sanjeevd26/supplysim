@@ -251,139 +251,128 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
             </Card>
           ) : (
             <>
-              {/* Team Performance - KPI Cards */}
-              <div className="space-y-8">
-                {sortedResults.map((result: any, index: number) => (
-                  <div key={result.id} className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <Badge variant={index === 0 ? "default" : index < 3 ? "secondary" : "outline"} className="text-base px-3 py-1">
-                        #{index + 1}
-                      </Badge>
-                      <h3 className="text-xl font-semibold" data-testid={`text-team-name-${result.teamId}`}>
-                        {getTeamName(result.teamId)}
-                      </h3>
-                    </div>
-                    
-                    {/* Highlighted Team Ranking Score */}
-                    <Card className="bg-primary/5 border-primary/20">
-                      <CardContent className="py-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div>
-                              <p className="text-sm text-muted-foreground">Team Ranking Score</p>
-                              <p className="text-3xl font-bold text-primary" data-testid={`text-score-${result.teamId}`}>
-                                {result.score.toLocaleString()}
-                              </p>
-                            </div>
-                            <HelpTooltip 
-                              content="Overall performance score based on balanced assessment of revenue, service level, and cost efficiency. Higher score indicates better overall performance."
-                              testId={`help-score-${result.teamId}`}
-                            />
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                    
-                    {/* First row of 5 KPIs */}
-                    <div className="grid grid-cols-5 gap-4">
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
-                          <HelpTooltip content="Total sales revenue generated. Driven by market demand, pricing strategy, and service level performance." testId={`help-revenue-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-revenue-${result.teamId}`}>${(result.revenue / 1000000).toFixed(2)}M</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Service Level</CardTitle>
-                          <HelpTooltip content="Percentage of customer demand fulfilled on time. Aim for 95%+ service level to maintain customer satisfaction and market share." testId={`help-service-level-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-service-level-${result.teamId}`}>{result.serviceLevel.toFixed(1)}%</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Forecast Accuracy</CardTitle>
-                          <HelpTooltip content="How accurately your forecasts predict actual demand. Higher accuracy (85-95%) leads to better inventory planning and reduced costs." testId={`help-forecast-accuracy-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-forecast-accuracy-${result.teamId}`}>{result.forecastAccuracy.toFixed(1)}%</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
-                          <HelpTooltip content="Profit margin after subtracting cost of goods sold. Higher margins indicate efficient pricing and cost management. Target 20-40%." testId={`help-gross-margin-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-gross-margin-${result.teamId}`}>{result.grossMargin.toFixed(1)}%</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Days on Hand</CardTitle>
-                          <HelpTooltip content="Average days of inventory on hand. Target 15-30 days. Too low risks stockouts, too high increases holding costs." testId={`help-days-on-hand-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-days-on-hand-${result.teamId}`}>{result.daysOnHand.toFixed(1)}</p>
-                        </CardContent>
-                      </Card>
-                    </div>
-                    
-                    {/* Second row of 5 KPIs */}
-                    <div className="grid grid-cols-5 gap-4">
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Market Share</CardTitle>
-                          <HelpTooltip content="Your percentage of total market sales. Higher market share indicates competitive strength and brand preference." testId={`help-market-share-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-market-share-${result.teamId}`}>{result.marketShare.toFixed(1)}%</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Capacity Utilization</CardTitle>
-                          <HelpTooltip content="Percentage of production capacity being used. Target 80-90%. Under-utilization wastes resources, over-utilization (>95%) risks quality issues." testId={`help-capacity-utilization-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-capacity-utilization-${result.teamId}`}>{result.capacityUtilization.toFixed(1)}%</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Cost-to-Serve</CardTitle>
-                          <HelpTooltip content="Average cost to deliver products to customers. Lower costs indicate efficient distribution and logistics management." testId={`help-cost-to-serve-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-cost-to-serve-${result.teamId}`}>${result.costToServe.toFixed(2)}</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Price Realization</CardTitle>
-                          <HelpTooltip content="Percentage of list price actually received. Higher realization indicates effective pricing power and minimal discounting." testId={`help-price-realization-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-price-realization-${result.teamId}`}>{result.priceRealization.toFixed(1)}%</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                          <CardTitle className="text-sm font-medium text-muted-foreground">Spot Reliance</CardTitle>
-                          <HelpTooltip content="Percentage of demand met through spot purchases. Lower is better. High spot reliance indicates poor planning and increases costs." testId={`help-spot-reliance-${result.teamId}`} />
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-2xl font-bold" data-testid={`text-spot-reliance-${result.teamId}`}>{result.spotReliance.toFixed(1)}%</p>
-                        </CardContent>
-                      </Card>
-                    </div>
+              {/* Performance Comparison Table */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    {viewType === "consolidated" 
+                      ? `Consolidated Performance till Round ${selectedRound}` 
+                      : `Round ${selectedRound} Performance Comparison`}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="font-semibold">Metric</TableHead>
+                          {sortedResults.map((result: any, index: number) => (
+                            <TableHead key={result.id} className="text-center" data-testid={`header-team-${result.teamId}`}>
+                              <div className="flex flex-col items-center gap-1">
+                                <Badge variant={index === 0 ? "default" : index < 3 ? "secondary" : "outline"} className="mb-1">
+                                  #{index + 1}
+                                </Badge>
+                                <span className="font-semibold">{getTeamName(result.teamId)}</span>
+                                <span className="text-xs text-muted-foreground">{result.isAI ? 'AI' : 'Human'}</span>
+                              </div>
+                            </TableHead>
+                          ))}
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="font-medium">Revenue</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`revenue-${result.id}`} className="text-center" data-testid={`cell-revenue-${result.teamId}`}>
+                              ${(result.revenue / 1000000).toFixed(2)}M
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Composite Score</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`score-${result.id}`} className="text-center" data-testid={`cell-score-${result.teamId}`}>
+                              {result.score.toFixed(2)}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Service Level</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`service-${result.id}`} className="text-center" data-testid={`cell-service-level-${result.teamId}`}>
+                              {result.serviceLevel.toFixed(1)}%
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Forecast Accuracy</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`forecast-${result.id}`} className="text-center" data-testid={`cell-forecast-accuracy-${result.teamId}`}>
+                              {result.forecastAccuracy.toFixed(1)}%
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Gross Margin</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`margin-${result.id}`} className="text-center" data-testid={`cell-gross-margin-${result.teamId}`}>
+                              {result.grossMargin.toFixed(1)}%
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Market Share</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`market-${result.id}`} className="text-center" data-testid={`cell-market-share-${result.teamId}`}>
+                              {result.marketShare.toFixed(1)}%
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Days on Hand</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`doh-${result.id}`} className="text-center" data-testid={`cell-days-on-hand-${result.teamId}`}>
+                              {result.daysOnHand.toFixed(1)}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Capacity Utilization</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`capacity-${result.id}`} className="text-center" data-testid={`cell-capacity-utilization-${result.teamId}`}>
+                              {result.capacityUtilization.toFixed(1)}%
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Cost to Serve</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`cost-${result.id}`} className="text-center" data-testid={`cell-cost-to-serve-${result.teamId}`}>
+                              ${result.costToServe.toFixed(2)}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Price Realization</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`price-${result.id}`} className="text-center" data-testid={`cell-price-realization-${result.teamId}`}>
+                              {result.priceRealization.toFixed(1)}%
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">Spot Reliance</TableCell>
+                          {sortedResults.map((result: any) => (
+                            <TableCell key={`spot-${result.id}`} className="text-center" data-testid={`cell-spot-reliance-${result.teamId}`}>
+                              {result.spotReliance.toFixed(1)}%
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      </TableBody>
+                    </Table>
                   </div>
-                ))}
-              </div>
+                </CardContent>
+              </Card>
 
               {/* Cost and Operational Analysis */}
               <div className="grid grid-cols-2 gap-6">
