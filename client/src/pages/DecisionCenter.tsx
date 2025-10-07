@@ -143,6 +143,13 @@ export default function DecisionCenter() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "forecasts"] });
     },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error saving forecast", 
+        description: error.message || "Failed to save forecast decision", 
+        variant: "destructive" 
+      });
+    },
   });
 
   const saveMarketingMutation = useMutation({
@@ -152,6 +159,13 @@ export default function DecisionCenter() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "marketing"] });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error saving marketing", 
+        description: error.message || "Failed to save marketing decision", 
+        variant: "destructive" 
+      });
     },
   });
 
@@ -169,6 +183,13 @@ export default function DecisionCenter() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "distribution"] });
     },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error saving distribution", 
+        description: error.message || "Failed to save distribution decision", 
+        variant: "destructive" 
+      });
+    },
   });
 
   const saveTruckMutation = useMutation({
@@ -182,6 +203,13 @@ export default function DecisionCenter() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "trucks"] });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Error saving trucking", 
+        description: error.message || "Failed to save trucking decision", 
+        variant: "destructive" 
+      });
     },
   });
 
