@@ -3314,7 +3314,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const inventoryByLocationProduct = new Map<string, number>();
       
       for (const record of inventoryRecords) {
-        const key = `${record.locationId}-${record.productId}`;
+        const key = `${record.locationId}|||${record.productId}`;
         // Since all teams have same starting inventory, just take the first team's values
         if (teams.length > 0 && record.teamId === teams[0].id) {
           inventoryByLocationProduct.set(key, record.quantity);
@@ -3324,7 +3324,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Convert to array format with enriched data
       const startingInventory = [];
       for (const [key, quantity] of Array.from(inventoryByLocationProduct.entries())) {
-        const [locationId, productId] = key.split('-');
+        const [locationId, productId] = key.split('|||');
         const location = locationMap.get(locationId);
         const product = productMap.get(productId);
         
@@ -3346,7 +3346,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       }
-      
       res.json(startingInventory);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
