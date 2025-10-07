@@ -104,13 +104,7 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
         </div>
       </div>
 
-      <Tabs defaultValue="company" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="company" data-testid="tab-company-report">Company Report</TabsTrigger>
-          <TabsTrigger value="competitor" data-testid="tab-competitor-report">Competitor Report</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="company" className="mt-6 space-y-6">
+      <div className="space-y-6">
           {/* Team Filter for Admins */}
           {isAdmin && (
             <Card>
@@ -257,9 +251,6 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
               </div>
             </div>
           )}
-        </TabsContent>
-
-        <TabsContent value="competitor" className="mt-6 space-y-6">
           {resultsLoading ? (
             <Card>
               <CardContent className="py-8 text-center">
