@@ -12,6 +12,10 @@ import type { Game, Team, User } from "@shared/schema";
 import { DashboardTab } from "@/components/game-tabs/DashboardTab";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import RoundPublicationManager from "@/components/RoundPublicationManager";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AnalyticsTab } from "@/components/game-tabs/AnalyticsTab";
+import { ComparisonTab } from "@/components/game-tabs/ComparisonTab";
+import { RoundResultsTab } from "@/components/game-tabs/RoundResultsTab";
 
 export default function Game() {
   const [, navigate] = useLocation();
@@ -535,7 +539,26 @@ export default function Game() {
         )}
         
         {hasRound1Results ? (
-          <DashboardTab game={game} myTeam={myTeam} />
+          <Tabs defaultValue="overview" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="overview" data-testid="tab-dashboard-overview">Overview</TabsTrigger>
+              <TabsTrigger value="analytics" data-testid="tab-dashboard-analytics">Analytics</TabsTrigger>
+              <TabsTrigger value="comparison" data-testid="tab-dashboard-comparison">Comparison</TabsTrigger>
+              <TabsTrigger value="results" data-testid="tab-dashboard-results">Round 1 Results</TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview" className="mt-6">
+              <DashboardTab game={game} myTeam={myTeam} />
+            </TabsContent>
+            <TabsContent value="analytics" className="mt-6">
+              <AnalyticsTab gameId={gameId!} teamId={myTeam?.id} />
+            </TabsContent>
+            <TabsContent value="comparison" className="mt-6">
+              <ComparisonTab gameId={gameId!} />
+            </TabsContent>
+            <TabsContent value="results" className="mt-6">
+              <RoundResultsTab gameId={gameId!} round={1} />
+            </TabsContent>
+          </Tabs>
         ) : (
           <Card>
             <CardContent className="py-8 text-center">
