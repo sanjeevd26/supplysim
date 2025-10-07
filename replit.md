@@ -8,6 +8,8 @@ The core design principle dictates that teams do not compete for production or d
 
 ## Recent Changes (October 7, 2025)
 
+- **Analytics Interface Redesign**: Consolidated all reporting into a single Analytics tab with Company Report and Competitor Report sub-tabs. Removed separate Dashboard/Analytics/Comparison tabs. Competitor Report now displays teams using the same KPI card layout as Company Report for easy visual comparison.
+- **Unified Navigation Styling**: Standardized Analytics, Decision Centre, Briefing, and Lock Round buttons with consistent ghost variant styling.
 - **Fixed Delete Functionality**: Implemented proper delete operations for Decision Centre tables (Distribution, Trucking, Production). Added backend DELETE endpoints and updated frontend to call these endpoints when rows are removed, ensuring data integrity between UI and database.
 - **Removed Auto-save**: All Decision Centre tables now require explicit save actions via Save buttons, preventing race conditions and data corruption.
 
