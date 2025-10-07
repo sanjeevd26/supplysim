@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ValidationRules, formatNumberInput, formatDisplayNumber, formatCurrency } from "@/lib/validation";
 import {
   DndContext,
   closestCenter,
@@ -246,8 +247,21 @@ export default function DecisionCenter() {
   };
 
   const saveForecast = (region: string, depot: string, product: string, tdp: number, value: string) => {
-    const numValue = value === "" ? 0 : parseInt(value);
-    if (isNaN(numValue) || numValue < 0) return;
+    // Format input to remove non-numeric characters
+    const formattedValue = formatNumberInput(value, false);
+    
+    // Validate the input
+    const validation = ValidationRules.validateForecast(formattedValue);
+    if (!validation.valid) {
+      toast({
+        title: "Validation Error",
+        description: validation.error || "Invalid forecast value",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const numValue = parseInt(formattedValue);
 
     saveForecastMutation.mutate({
       teamId: myTeam.id,
@@ -366,8 +380,28 @@ export default function DecisionCenter() {
   };
 
   const saveMarketing = (region: string, product: string, field: string, value: string) => {
-    const numValue = value === "" ? 0 : parseFloat(value);
-    if (isNaN(numValue) || numValue < 0) return;
+    // Format and validate based on field type
+    let formattedValue: string;
+    let validation: { valid: boolean; error?: string };
+    
+    if (field === 'price') {
+      formattedValue = formatNumberInput(value, true); // Allow decimals for price
+      validation = ValidationRules.validatePrice(formattedValue);
+    } else {
+      formattedValue = formatNumberInput(value, false); // No decimals for promotion budget
+      validation = ValidationRules.validatePromotionBudget(formattedValue);
+    }
+    
+    if (!validation.valid) {
+      toast({
+        title: "Validation Error",
+        description: validation.error || `Invalid ${field} value`,
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const numValue = field === 'price' ? parseFloat(formattedValue) : parseInt(formattedValue);
 
     const existing = marketingDecisions.find(
       (m: any) => 
