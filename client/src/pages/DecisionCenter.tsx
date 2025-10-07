@@ -369,13 +369,22 @@ export default function DecisionCenter() {
     const numValue = value === "" ? 0 : parseFloat(value);
     if (isNaN(numValue) || numValue < 0) return;
 
+    const existing = marketingDecisions.find(
+      (m: any) => 
+        m.teamId === myTeam.id &&
+        m.round === game.currentRound &&
+        m.region === region &&
+        m.product === product
+    );
+
     saveMarketingMutation.mutate({
       teamId: myTeam.id,
       gameId,
       round: game.currentRound,
       region,
       product,
-      [field]: numValue,
+      price: field === 'price' ? numValue : (existing?.price || 0),
+      promotionBudget: field === 'promotionBudget' ? numValue : (existing?.promotionBudget || 0),
     });
   };
 
