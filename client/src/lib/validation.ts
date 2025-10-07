@@ -212,6 +212,11 @@ export const ValidationRules = {
 };
 
 /**
+ * Export formatNumberInput as a standalone function for easier imports
+ */
+export const formatNumberInput = ValidationRules.formatNumberInput;
+
+/**
  * Display formatted number with appropriate separators
  */
 export const formatDisplayNumber = (value: number | string | null | undefined): string => {
