@@ -424,15 +424,13 @@ export default function Game() {
                           Pause
                         </Button>
                       )}
-                      <Button 
-                        size="sm" 
+                      <TabButton
+                        active={false}
                         onClick={() => lockRoundMutation.mutate()}
-                        disabled={lockRoundMutation.isPending}
-                        data-testid="button-lock-round"
-                      >
-                        <Lock className="h-4 w-4 mr-1" />
-                        Lock Round
-                      </Button>
+                        icon={<Lock className="h-4 w-4" />}
+                        label="Lock Round"
+                        testId="button-lock-round"
+                      />
                     </>
                   )}
                 </div>
@@ -442,7 +440,7 @@ export default function Game() {
             <div className="flex items-center gap-2">
               {hasRound1Results && (
                 <TabButton
-                  active={true}
+                  active={false}
                   onClick={() => navigate(`/game/${gameId}`)}
                   icon={<LayoutDashboard className="h-4 w-4" />}
                   label="Analytics"
