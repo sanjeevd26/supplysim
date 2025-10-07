@@ -1590,11 +1590,7 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
     }
     
     setRows(newRows);
-    
-    // Only save if all required fields are present and there are trucks to save
-    if (newRows[index].sourceId && newRows[index].destinationId && (newRows[index].trucks30P > 0 || newRows[index].trucks60P > 0)) {
-      saveRow(newRows[index]);
-    }
+    // Remove auto-save - user will explicitly save with button
   };
 
   const removeRow = (index: number) => {
@@ -1664,7 +1660,7 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
               <TableHead className="w-28">TDP</TableHead>
               <TableHead className="w-32">30P Trucks</TableHead>
               <TableHead className="w-32">60P Trucks</TableHead>
-              <TableHead className="w-16"></TableHead>
+              <TableHead className="w-28 text-center">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -1758,16 +1754,28 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
                   />
                 </TableCell>
                 <TableCell className="p-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => removeRow(index)}
-                    disabled={isSubmitted}
-                    data-testid={`button-delete-trucking-${index}`}
-                    className="h-8 w-8"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="icon"
+                      variant="default"
+                      onClick={() => saveRow(row)}
+                      disabled={isSubmitted || !row.sourceId || !row.destinationId || (row.trucks30P === 0 && row.trucks60P === 0)}
+                      data-testid={`button-save-trucking-${index}`}
+                      className="h-8 w-8"
+                    >
+                      <Save className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => removeRow(index)}
+                      disabled={isSubmitted}
+                      data-testid={`button-delete-trucking-${index}`}
+                      className="h-8 w-8"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
