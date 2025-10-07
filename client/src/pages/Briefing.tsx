@@ -490,6 +490,7 @@ export default function Briefing() {
                   <li>Teams can decide on Product price to get advantage over competitors, however beware of incurring losses.</li>
                   <li>Teams can also spend money on Promotions to increase demand for their products over the competition. Higher 'Promotional Intensity' (Promotion Spend vs. Previous Revenue) can help steal market share.</li>
                   <li>Product Price and Promotions must be provided at Product – Region level and has to be at monthly level.</li>
+                  <li><span className="text-yellow-600 dark:text-yellow-400 font-semibold">Price Change Cap:</span> During results processing, price changes are automatically capped at ±15% from the previous round's price. While you can submit any price, extreme changes will be moderated to maintain market stability. For example, if your Round 1 price was $100, a Round 2 submission of $130 would be capped at $115 (15% increase) when calculating results.</li>
                 </ul>
               </div>
 
