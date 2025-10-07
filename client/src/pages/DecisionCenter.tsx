@@ -1097,7 +1097,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       }
       setLastRound(currentRound);
     }
-  }, [currentRound, teamId, decisions]); // Include decisions to load initial data
+  }, [currentRound, teamId]); // Only reinitialize on round change
 
   const addRow = () => {
     setRows([...rows, {
@@ -1876,7 +1876,7 @@ function ProductionTable({
       }
       setLastRound(currentRound);
     }
-  }, [currentRound, teamId, decisions]); // Include decisions to load initial data
+  }, [currentRound, teamId]); // Only reinitialize on round change
 
   const addRow = () => {
     setRows([...rows, {
