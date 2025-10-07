@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Game, Team, User } from "@shared/schema";
 import { DashboardTab } from "@/components/game-tabs/DashboardTab";
 import { CountdownTimer } from "@/components/CountdownTimer";
+import RoundPublicationManager from "@/components/RoundPublicationManager";
 
 export default function Game() {
   const [, navigate] = useLocation();
@@ -380,27 +381,36 @@ export default function Game() {
 
       <main className="container mx-auto px-4 py-6 space-y-6">
         {isAdmin && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Team Selection</CardTitle>
-              <CardDescription>Select a team to view their dashboard</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {teams.map((team) => (
-                  <Button
-                    key={team.id}
-                    variant={selectedTeamId === team.id ? 'default' : 'outline'}
-                    onClick={() => setSelectedTeamId(team.id)}
-                    data-testid={`button-select-team-${team.id}`}
-                  >
-                    {team.teamName}
-                    {team.isAI && <Badge variant="secondary" className="ml-2">AI</Badge>}
-                  </Button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+          <>
+            <div className="grid md:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Team Selection</CardTitle>
+                  <CardDescription>Select a team to view their dashboard</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-wrap gap-2">
+                    {teams.map((team) => (
+                      <Button
+                        key={team.id}
+                        variant={selectedTeamId === team.id ? 'default' : 'outline'}
+                        onClick={() => setSelectedTeamId(team.id)}
+                        data-testid={`button-select-team-${team.id}`}
+                      >
+                        {team.teamName}
+                        {team.isAI && <Badge variant="secondary" className="ml-2">AI</Badge>}
+                      </Button>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <RoundPublicationManager 
+                gameId={gameId!} 
+                currentRound={game.currentRound}
+              />
+            </div>
+          </>
         )}
         
         {hasRound1Results ? (

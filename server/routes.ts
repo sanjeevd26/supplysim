@@ -2214,7 +2214,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Publish results - opens analytics/results view for players
+  // Publish round results for player access
+  app.post('/api/games/:gameId/rounds/:round/publish', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const round = parseInt(req.params.round);
+      const { publish } = req.body; // true to publish, false to unpublish
+
+      // Check if round results exist
+      const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
+      if (results.length === 0) {
+        return res.status(404).json({ message: 'No results found for this round' });
+      }
+
+      // Update publication status
+      await storage.upsertRoundPublication({
+        gameId: req.params.gameId,
+        round,
+        isPublished: publish !== false,
+        publishedBy: req.user!.id
+      });
+
+      broadcastToGame(req.params.gameId, {
+        type: 'results_publication_updated',
+        gameId: req.params.gameId,
+        round,
+        published: publish !== false,
+      });
+
+      res.json({ 
+        success: true, 
+        message: publish !== false ? 'Results published' : 'Results unpublished',
+        round,
+        published: publish !== false
+      });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Get publication status for rounds
+  app.get('/api/games/:gameId/publication-status', requireAuth, async (req, res) => {
+    try {
+      const publishedRounds = await storage.getPublishedRoundsByGame(req.params.gameId);
+      res.json({ publishedRounds });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Publish results - opens analytics/results view for players (LEGACY - kept for backward compatibility)
   app.post('/api/games/:gameId/publish-results', requireAdmin, async (req, res) => {
     try {
       const game = await storage.getGame(req.params.gameId);
@@ -2225,6 +2280,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (game.roundStatus !== 'locked') {
         return res.status(400).json({ message: 'Results can only be published from locked status' });
       }
+
+      // Also publish the round results in the new system
+      await storage.upsertRoundPublication({
+        gameId: req.params.gameId,
+        round: game.currentRound,
+        isPublished: true,
+        publishedBy: req.user!.id
+      });
 
       const updated = await storage.updateGame(req.params.gameId, {
         roundStatus: 'results',
@@ -2374,11 +2437,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get round results for a team and round
-  app.get('/api/teams/:teamId/results', async (req, res) => {
+  app.get('/api/teams/:teamId/results', requireAuth, async (req, res) => {
     try {
       const round = req.query.round ? parseInt(req.query.round as string) : undefined;
       if (!round) {
         return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      // Get team to check game ID
+      const team = await storage.getTeam(req.params.teamId);
+      if (!team) {
+        return res.status(404).json({ message: 'Team not found' });
+      }
+
+      // Check if user is admin or if results are published
+      const isAdmin = req.user!.role === 'admin';
+      const isPublished = await storage.getRoundPublicationStatus(team.gameId, round);
+      
+      if (!isAdmin && !isPublished) {
+        return res.status(403).json({ message: 'Results for this round have not been published yet' });
       }
 
       const result = await storage.getRoundResultsByTeamAndRound(req.params.teamId, round);
@@ -2390,11 +2467,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all round results for a game and round
-  app.get('/api/games/:gameId/results', async (req, res) => {
+  app.get('/api/games/:gameId/results', requireAuth, async (req, res) => {
     try {
       const round = req.query.round ? parseInt(req.query.round as string) : undefined;
       if (!round) {
         return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      // Check if user is admin or if results are published
+      const isAdmin = req.user!.role === 'admin';
+      const isPublished = await storage.getRoundPublicationStatus(req.params.gameId, round);
+      
+      if (!isAdmin && !isPublished) {
+        return res.status(403).json({ message: 'Results for this round have not been published yet' });
       }
 
       const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
@@ -2406,7 +2491,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get detailed results for a team and round
-  app.get('/api/teams/:teamId/detailed-results', async (req, res) => {
+  app.get('/api/teams/:teamId/detailed-results', requireAuth, async (req, res) => {
     try {
       const round = req.query.round ? parseInt(req.query.round as string) : undefined;
       if (!round) {
@@ -2417,6 +2502,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const team = await storage.getTeam(req.params.teamId);
       if (!team) {
         return res.status(404).json({ message: 'Team not found' });
+      }
+
+      // Check if user is admin or if results are published
+      const isAdmin = req.user!.role === 'admin';
+      const isPublished = await storage.getRoundPublicationStatus(team.gameId, round);
+      
+      if (!isAdmin && !isPublished) {
+        return res.status(403).json({ message: 'Results for this round have not been published yet' });
       }
 
       // Fetch all production results for all TDPs and filter by team
@@ -2477,6 +2570,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const game = await storage.getGame(req.params.gameId);
       if (!game) {
         return res.status(404).json({ message: 'Game not found' });
+      }
+
+      // Check if user is admin or if results are published
+      const isAdmin = req.user!.role === 'admin';
+      const isPublished = await storage.getRoundPublicationStatus(req.params.gameId, round);
+      
+      if (!isAdmin && !isPublished) {
+        return res.status(403).json({ message: 'Results for this round have not been published yet' });
       }
 
       const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
@@ -2588,9 +2689,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get all round results up to the current round or specified round
       const maxRound = round || game.currentRound;
       
+      // Check if user is admin
+      const isAdmin = req.user!.role === 'admin';
+      
+      // Get published rounds for non-admin users
+      const publishedRounds = isAdmin ? null : await storage.getPublishedRoundsByGame(gameId);
+      
       // Fetch all round results for this game
       const allResults: any[] = [];
       for (let r = 1; r <= maxRound; r++) {
+        // Skip unpublished rounds for non-admins
+        if (!isAdmin && publishedRounds && !publishedRounds.includes(r)) {
+          continue;
+        }
         const roundResults = await storage.getRoundResultsByGameAndRound(gameId, r);
         allResults.push(...roundResults);
       }

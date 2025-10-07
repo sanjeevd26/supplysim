@@ -180,6 +180,11 @@ export interface IStorage {
   getRoundSubmissionByTeamAndRound(teamId: string, round: number): Promise<RoundSubmission | undefined>;
   getRoundSubmissionsByGameAndRound(gameId: string, round: number): Promise<RoundSubmission[]>;
 
+  // Round Publications
+  upsertRoundPublication(publication: any): Promise<any>;
+  getRoundPublicationStatus(gameId: string, round: number): Promise<boolean>;
+  getPublishedRoundsByGame(gameId: string): Promise<number[]>;
+
   // Location Diagram State (upsert by game + location)
   upsertLocationDiagramState(state: InsertLocationDiagramState): Promise<LocationDiagramState>;
   getLocationDiagramStatesByGame(gameId: string): Promise<LocationDiagramState[]>;
@@ -205,6 +210,7 @@ export class MemStorage implements IStorage {
   private salesHistory: Map<string, SalesHistory>;
   private truckBookings: Map<string, TruckBooking>;
   private roundSubmissions: Map<string, RoundSubmission>;
+  private roundPublications: Map<string, any>;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -228,6 +234,7 @@ export class MemStorage implements IStorage {
     this.salesHistory = new Map();
     this.truckBookings = new Map();
     this.roundSubmissions = new Map();
+    this.roundPublications = new Map();
   }
 
   // Users
@@ -1692,6 +1699,41 @@ export class MemStorage implements IStorage {
     return Array.from(this.roundSubmissions.values()).filter(
       s => s.gameId === gameId && s.round === round
     );
+  }
+
+  // Round Publications
+  async upsertRoundPublication(publication: any): Promise<any> {
+    const key = `${publication.gameId}-${publication.round}`;
+    const existing = this.roundPublications.get(key);
+    
+    const updated = {
+      id: existing?.id || randomUUID(),
+      gameId: publication.gameId,
+      round: publication.round,
+      isPublished: publication.isPublished,
+      publishedAt: publication.isPublished ? new Date() : existing?.publishedAt || null,
+      publishedBy: publication.publishedBy || existing?.publishedBy || null,
+      createdAt: existing?.createdAt || new Date(),
+    };
+    
+    this.roundPublications.set(key, updated);
+    return updated;
+  }
+
+  async getRoundPublicationStatus(gameId: string, round: number): Promise<boolean> {
+    const key = `${gameId}-${round}`;
+    const publication = this.roundPublications.get(key);
+    return publication?.isPublished || false;
+  }
+
+  async getPublishedRoundsByGame(gameId: string): Promise<number[]> {
+    const publishedRounds: number[] = [];
+    for (const [key, publication] of this.roundPublications.entries()) {
+      if (publication.gameId === gameId && publication.isPublished) {
+        publishedRounds.push(publication.round);
+      }
+    }
+    return publishedRounds.sort((a, b) => a - b);
   }
 }
 

@@ -1698,4 +1698,38 @@ export class DbStorage implements IStorage {
       .from(locationDiagramState)
       .where(eq(locationDiagramState.gameId, gameId));
   }
+
+  // Round Publications
+  async upsertRoundPublication(publication: any): Promise<any> {
+    const result = await db.raw(`
+      INSERT INTO round_publications (game_id, round, is_published, published_by)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (game_id, round) 
+      DO UPDATE SET 
+        is_published = EXCLUDED.is_published,
+        published_at = CASE WHEN EXCLUDED.is_published THEN NOW() ELSE round_publications.published_at END,
+        published_by = EXCLUDED.published_by
+      RETURNING *
+    `, [publication.gameId, publication.round, publication.isPublished, publication.publishedBy]);
+    return result.rows[0];
+  }
+
+  async getRoundPublicationStatus(gameId: string, round: number): Promise<boolean> {
+    const result = await db.raw(`
+      SELECT is_published 
+      FROM round_publications 
+      WHERE game_id = $1 AND round = $2
+    `, [gameId, round]);
+    return result.rows[0]?.is_published || false;
+  }
+
+  async getPublishedRoundsByGame(gameId: string): Promise<number[]> {
+    const result = await db.raw(`
+      SELECT round 
+      FROM round_publications 
+      WHERE game_id = $1 AND is_published = true
+      ORDER BY round
+    `, [gameId]);
+    return result.rows.map((row: any) => row.round);
+  }
 }

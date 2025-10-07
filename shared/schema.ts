@@ -748,3 +748,23 @@ export const insertRoundSubmissionSchema = createInsertSchema(roundSubmissions).
 
 export type InsertRoundSubmission = z.infer<typeof insertRoundSubmissionSchema>;
 export type RoundSubmission = typeof roundSubmissions.$inferSelect;
+
+// Round publication status table - tracks if round results are published for player access
+export const roundPublications = pgTable("round_publications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  round: integer("round").notNull(),
+  isPublished: boolean("is_published").notNull().default(false),
+  publishedAt: timestamp("published_at"),
+  publishedBy: varchar("published_by").references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertRoundPublicationSchema = createInsertSchema(roundPublications).omit({
+  id: true,
+  createdAt: true,
+  publishedAt: true,
+});
+
+export type InsertRoundPublication = z.infer<typeof insertRoundPublicationSchema>;
+export type RoundPublication = typeof roundPublications.$inferSelect;
