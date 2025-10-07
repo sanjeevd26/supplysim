@@ -87,6 +87,7 @@ export interface IStorage {
   upsertDistribution(distribution: InsertDistribution): Promise<Distribution>;
   getDistributionByTeamAndRound(teamId: string, round: number): Promise<Distribution[]>;
   getDistributionByGameAndRound(gameId: string, round: number): Promise<Distribution[]>;
+  deleteDistribution(id: string): Promise<boolean>;
 
   // Round Results
   createRoundResult(result: InsertRoundResult): Promise<RoundResult>;
@@ -129,6 +130,7 @@ export interface IStorage {
   upsertProductionDecision(decision: InsertProductionDecision): Promise<ProductionDecision>;
   getProductionDecisionsByTeamAndRound(teamId: string, round: number): Promise<ProductionDecision[]>;
   getProductionDecisionsByGameAndRound(gameId: string, round: number): Promise<ProductionDecision[]>;
+  deleteProductionDecision(id: string): Promise<boolean>;
 
   // Factory Inventory
   createFactoryInventory(inventory: InsertFactoryInventory): Promise<FactoryInventory>;
@@ -171,6 +173,7 @@ export interface IStorage {
   upsertTruckBooking(booking: InsertTruckBooking): Promise<TruckBooking>;
   getTruckBookingsByTeamAndRound(teamId: string, round: number): Promise<TruckBooking[]>;
   getTruckBookingsByGameAndRound(gameId: string, round: number): Promise<TruckBooking[]>;
+  deleteTruckBooking(id: string): Promise<boolean>;
 
   // Round Submissions
   upsertRoundSubmission(submission: InsertRoundSubmission): Promise<RoundSubmission>;

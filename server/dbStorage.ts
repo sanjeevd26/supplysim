@@ -336,6 +336,11 @@ export class DbStorage implements IStorage {
     );
   }
 
+  async deleteDistribution(id: string): Promise<boolean> {
+    const result = await db.delete(distribution).where(eq(distribution.id, id)).returning();
+    return result.length > 0;
+  }
+
   async createRoundResult(result: InsertRoundResult): Promise<RoundResult> {
     const inserted = await db.insert(roundResults).values(result).returning();
     return inserted[0];
@@ -571,6 +576,11 @@ export class DbStorage implements IStorage {
         eq(productionDecisions.round, round)
       ),
     });
+  }
+
+  async deleteProductionDecision(id: string): Promise<boolean> {
+    const result = await db.delete(productionDecisions).where(eq(productionDecisions.id, id)).returning();
+    return result.length > 0;
   }
 
   // Factory Inventory
@@ -1601,6 +1611,11 @@ export class DbStorage implements IStorage {
       .select()
       .from(truckBookings)
       .where(and(eq(truckBookings.gameId, gameId), eq(truckBookings.round, round)));
+  }
+
+  async deleteTruckBooking(id: string): Promise<boolean> {
+    const result = await db.delete(truckBookings).where(eq(truckBookings.id, id)).returning();
+    return result.length > 0;
   }
 
   // Round Submissions
