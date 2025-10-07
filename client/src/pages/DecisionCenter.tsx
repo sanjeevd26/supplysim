@@ -1043,7 +1043,25 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
 
   const updateRow = (index: number, field: string, value: any) => {
     const newRows = [...rows];
-    newRows[index] = { ...newRows[index], [field]: value };
+    let processedValue = value;
+    
+    // Validate numeric fields
+    if (field === 'quantity') {
+      const formattedValue = formatNumberInput(value.toString(), false);
+      const validation = ValidationRules.validateQuantity(formattedValue);
+      if (!validation.valid) {
+        return; // Don't update if validation fails
+      }
+      processedValue = parseInt(formattedValue);
+    } else if (field === 'tdp') {
+      const validation = ValidationRules.validateTDP(value);
+      if (!validation.valid) {
+        return; // Don't update if validation fails
+      }
+      processedValue = parseInt(value);
+    }
+    
+    newRows[index] = { ...newRows[index], [field]: processedValue };
     
     // Reset dependent fields when parent changes
     if (field === 'regionId') {
@@ -1398,7 +1416,25 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
 
   const updateRow = (index: number, field: string, value: any) => {
     const newRows = [...rows];
-    newRows[index] = { ...newRows[index], [field]: value };
+    let processedValue = value;
+    
+    // Validate numeric fields
+    if (field === 'trucks30P' || field === 'trucks60P') {
+      const formattedValue = formatNumberInput(value.toString(), false);
+      const validation = ValidationRules.validateTruckCount(formattedValue);
+      if (!validation.valid) {
+        return; // Don't update if validation fails
+      }
+      processedValue = parseInt(formattedValue);
+    } else if (field === 'tdp') {
+      const validation = ValidationRules.validateTDP(value);
+      if (!validation.valid) {
+        return; // Don't update if validation fails
+      }
+      processedValue = parseInt(value);
+    }
+    
+    newRows[index] = { ...newRows[index], [field]: processedValue };
     
     // Reset dependent fields when parent changes
     if (field === 'regionId') {
@@ -1662,7 +1698,25 @@ function ProductionTable({
 
   const updateRow = (index: number, field: string, value: any) => {
     const newRows = [...rows];
-    newRows[index] = { ...newRows[index], [field]: value };
+    let processedValue = value;
+    
+    // Validate numeric fields
+    if (field === 'quantity') {
+      const formattedValue = formatNumberInput(value.toString(), false);
+      const validation = ValidationRules.validateQuantity(formattedValue);
+      if (!validation.valid) {
+        return; // Don't update if validation fails
+      }
+      processedValue = parseInt(formattedValue);
+    } else if (field === 'tdp') {
+      const validation = ValidationRules.validateTDP(value);
+      if (!validation.valid) {
+        return; // Don't update if validation fails
+      }
+      processedValue = parseInt(value);
+    }
+    
+    newRows[index] = { ...newRows[index], [field]: processedValue };
     
     if (field === 'regionId') {
       newRows[index].factoryId = '';
