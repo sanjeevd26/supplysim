@@ -90,7 +90,64 @@ export async function advanceRound(gameId: string): Promise<void> {
   const previousPriceMap = new Map<string, number>(); // key: teamId-region-product -> price
   const previousRevenueMap = new Map<string, number>(); // key: teamId-region-product -> revenue
   
-  if (currentRound > 1) {
+  // Map depot IDs to regions
+  const depotToRegion = new Map<string, string>();
+  for (const location of locations) {
+    if (location.type === 'depot') {
+      depotToRegion.set(location.id, location.regionId);
+    }
+  }
+  
+  if (currentRound === 1) {
+    // For Round 1, use historical sales data for revenue calculation
+    // Get the most recent month's sales history (last month before game starts)
+    // Since teams share historical data, we use it as a baseline for all teams
+    
+    // Aggregate historical revenue by region-product
+    const historicalRevenueByRegionProduct = new Map<string, number>(); // key: region-product
+    
+    for (const sale of salesHistory) {
+      const regionId = depotToRegion.get(sale.depotId);
+      if (regionId) {
+        const key = `${regionId}-${sale.productId}`;
+        const currentRevenue = historicalRevenueByRegionProduct.get(key) || 0;
+        historicalRevenueByRegionProduct.set(key, currentRevenue + sale.revenue);
+      }
+    }
+    
+    // Apply this baseline revenue to each team for Round 1 promotion cap
+    // Divide equally among teams to create a fair starting point
+    const teamCount = teams.length || 1;
+    for (const team of teams) {
+      for (const [regionProductKey, totalRevenue] of Array.from(historicalRevenueByRegionProduct.entries())) {
+        const [regionId, productId] = regionProductKey.split('-');
+        const teamKey = `${team.id}-${regionId}-${productId}`;
+        // Each team gets an equal share of historical revenue as baseline
+        previousRevenueMap.set(teamKey, totalRevenue / teamCount);
+      }
+    }
+    
+    // Also get historical prices for price capping
+    const historicalPriceByRegionProduct = new Map<string, number>(); // key: region-product
+    for (const sale of salesHistory) {
+      const regionId = depotToRegion.get(sale.depotId);
+      if (regionId && sale.units > 0) {
+        const key = `${regionId}-${sale.productId}`;
+        // Calculate price from revenue/units
+        const price = sale.revenue / sale.units;
+        historicalPriceByRegionProduct.set(key, price);
+      }
+    }
+    
+    // Apply historical prices to each team
+    for (const team of teams) {
+      for (const [regionProductKey, price] of Array.from(historicalPriceByRegionProduct.entries())) {
+        const [regionId, productId] = regionProductKey.split('-');
+        const teamKey = `${team.id}-${regionId}-${productId}`;
+        previousPriceMap.set(teamKey, price);
+      }
+    }
+  } else if (currentRound > 1) {
     // Get previous round's pricing
     for (const team of teams) {
       const previousPricing = await storage.getPricingByTeamAndRound(team.id, currentRound - 1);
@@ -102,14 +159,6 @@ export async function advanceRound(gameId: string): Promise<void> {
     
     // Get previous round's sales results to calculate revenue at product-region level
     const previousSalesResults = await storage.getSalesResultsByGameAndRound(gameId, currentRound - 1);
-    
-    // Map depot IDs to regions
-    const depotToRegion = new Map<string, string>();
-    for (const location of locations) {
-      if (location.type === 'depot') {
-        depotToRegion.set(location.id, location.regionId);
-      }
-    }
     
     // Aggregate revenue by team-region-product
     for (const sale of previousSalesResults) {
