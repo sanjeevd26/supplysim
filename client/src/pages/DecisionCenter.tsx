@@ -1262,7 +1262,21 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     onSave(saveData);
   };
 
-  const removeRow = (index: number) => {
+  const removeRow = async (index: number) => {
+    const row = rows[index];
+    
+    // If the row has a database ID, delete it from the backend
+    if (row.id && !row.id.toString().startsWith('existing-') && !row.id.toString().startsWith('new-')) {
+      try {
+        await apiRequest(`/api/distribution/${row.id}`, 'DELETE');
+        // Invalidate the query to refresh the data
+        queryClient.invalidateQueries({ queryKey: ['/api/teams', teamId, 'distribution'] });
+      } catch (error) {
+        console.error('Failed to delete distribution decision:', error);
+        return; // Don't remove from UI if backend deletion failed
+      }
+    }
+    
     const newRows = rows.filter((_: any, i: number) => i !== index);
     // Update priorities
     const updatedRows = newRows.map((row: any, idx: number) => ({
@@ -1669,7 +1683,29 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
     // Remove auto-save - user will explicitly save with button
   };
 
-  const removeRow = (index: number) => {
+  const removeRow = async (index: number) => {
+    const row = rows[index];
+    
+    // If the row has a database ID (from bookings), delete from backend
+    const bookingId = bookings.find((b: any) => 
+      b.fromLocationId === row.sourceId && 
+      b.toLocationId === row.destinationId && 
+      b.tdp === row.tdp && 
+      b.teamId === teamId && 
+      b.round === currentRound
+    )?.id;
+    
+    if (bookingId) {
+      try {
+        await apiRequest(`/api/truck-bookings/${bookingId}`, 'DELETE');
+        // Invalidate the query to refresh the data
+        queryClient.invalidateQueries({ queryKey: ['/api/teams', teamId, 'truck-bookings'] });
+      } catch (error) {
+        console.error('Failed to delete truck booking:', error);
+        return; // Don't remove from UI if backend deletion failed
+      }
+    }
+    
     const newRows = rows.filter((_: any, i: number) => i !== index);
     setRows(newRows);
   };
@@ -2033,7 +2069,29 @@ function ProductionTable({
     // Remove auto-save - user will explicitly save with button
   };
 
-  const removeRow = (index: number) => {
+  const removeRow = async (index: number) => {
+    const row = rows[index];
+    
+    // If the row has a database ID, delete from backend
+    const productionId = decisions.find((d: any) => 
+      d.productionLineId === row.productionLineId && 
+      d.productId === row.productId && 
+      d.tdp === row.tdp && 
+      d.teamId === teamId && 
+      d.round === currentRound
+    )?.id;
+    
+    if (productionId) {
+      try {
+        await apiRequest(`/api/production/${productionId}`, 'DELETE');
+        // Invalidate the query to refresh the data
+        queryClient.invalidateQueries({ queryKey: ['/api/teams', teamId, 'production'] });
+      } catch (error) {
+        console.error('Failed to delete production decision:', error);
+        return; // Don't remove from UI if backend deletion failed
+      }
+    }
+    
     const newRows = rows.filter((_: any, i: number) => i !== index);
     // Update priorities
     const updatedRows = newRows.map((row: any, idx: number) => ({
