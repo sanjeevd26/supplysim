@@ -299,8 +299,10 @@ export class DbStorage implements IStorage {
       and(
         eq(distribution.teamId, distributionData.teamId),
         eq(distribution.round, distributionData.round),
+        eq(distribution.tdp, distributionData.tdp),
         eq(distribution.fromLocation, distributionData.fromLocation),
-        eq(distribution.toLocation, distributionData.toLocation)
+        eq(distribution.toLocation, distributionData.toLocation),
+        eq(distribution.productId, distributionData.productId)
       )
     );
 
