@@ -171,7 +171,6 @@ export default function DecisionCenter() {
 
   const saveDistributionMutation = useMutation({
     mutationFn: async (data: any) => {
-      console.log('Distribution mutation called with:', data);
       const res = await apiRequest("POST", `/api/games/${gameId}/distribution`, {
         ...data,
         tdp: parseInt(data.tdp),
@@ -182,11 +181,13 @@ export default function DecisionCenter() {
       return res.json();
     },
     onSuccess: () => {
-      console.log('Distribution save success');
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "distribution"] });
+      toast({ 
+        title: "Distribution saved", 
+        description: "Your distribution decision has been saved successfully.", 
+      });
     },
     onError: (error: any) => {
-      console.error('Distribution save error:', error);
       toast({ 
         title: "Error saving distribution", 
         description: error.message || "Failed to save distribution decision", 
@@ -1153,11 +1154,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     }
     
     setRows(newRows);
-    
-    // Only save if all required fields are present
-    if (newRows[index].sourceId && newRows[index].destinationId && newRows[index].productId) {
-      saveRow(newRows[index]);
-    }
+    // Remove auto-save - user will explicitly save with button
   };
 
   const saveRow = (row: any) => {
@@ -1186,7 +1183,6 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
       regionId: row.regionId,
     };
     
-    console.log('Distribution saveRow called with:', saveData);
     onSave(saveData);
   };
 
@@ -1213,7 +1209,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     }));
 
     setRows(reordered);
-    reordered.forEach((row: any) => saveRow(row));
+    // Remove auto-save after reordering - user will save with button
   };
 
   const getSourceOptions = (regionId: string) => {
@@ -1276,7 +1272,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                   <TableHead className="w-40">Product</TableHead>
                   <TableHead className="w-32">Type of Truck</TableHead>
                   <TableHead className="w-28">Quantity</TableHead>
-                  <TableHead className="w-16"></TableHead>
+                  <TableHead className="w-28 text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1288,6 +1284,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                     index={index}
                     isSubmitted={isSubmitted}
                     updateRow={updateRow}
+                    saveRow={saveRow}
                     removeRow={removeRow}
                     regions={regions}
                     getSourceOptions={getSourceOptions}
@@ -1314,7 +1311,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
   );
 }
 
-function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, removeRow, regions, getSourceOptions, getDestinationOptions, getProductOptions }: any) {
+function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, saveRow, removeRow, regions, getSourceOptions, getDestinationOptions, getProductOptions }: any) {
   const {
     attributes,
     listeners,
@@ -1458,16 +1455,28 @@ function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, remov
         />
       </TableCell>
       <TableCell className="p-1">
-        <Button
-          size="icon"
-          variant="ghost"
-          onClick={() => removeRow(index)}
-          disabled={isSubmitted}
-          data-testid={`button-delete-distribution-${index}`}
-          className="h-8 w-8"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            size="icon"
+            variant="default"
+            onClick={() => saveRow(row)}
+            disabled={isSubmitted || !row.sourceId || !row.destinationId || !row.productId}
+            data-testid={`button-save-distribution-${index}`}
+            className="h-8 w-8"
+          >
+            <Save className="h-4 w-4" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => removeRow(index)}
+            disabled={isSubmitted}
+            data-testid={`button-delete-distribution-${index}`}
+            className="h-8 w-8"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       </TableCell>
     </TableRow>
   );
@@ -1982,7 +1991,7 @@ function ProductionTable({
     }));
 
     setRows(reordered);
-    reordered.forEach((row: any) => saveRow(row));
+    // Remove auto-save after reordering - user will save with button
   };
 
   const getFactoryOptions = (regionId: string) => {
