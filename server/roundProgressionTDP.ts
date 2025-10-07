@@ -545,9 +545,24 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   
   // Load pricing decisions for competitive allocation
   const allPricingDecisions = [];
+  const previousPricingDecisions = [];
+  
   for (const team of teams) {
     const pricing = await storage.getPricingByTeamAndRound(team.id, currentRound);
     allPricingDecisions.push(...pricing);
+    
+    // Load previous round pricing for price capping (if not round 1)
+    if (currentRound > 1) {
+      const previousPricing = await storage.getPricingByTeamAndRound(team.id, currentRound - 1);
+      previousPricingDecisions.push(...previousPricing);
+    }
+  }
+  
+  // Create a map for easy lookup of previous prices
+  const previousPriceMap = new Map<string, number>(); // key: teamId-region-product
+  for (const prevPrice of previousPricingDecisions) {
+    const key = `${prevPrice.teamId}-${prevPrice.region}-${prevPrice.product}`;
+    previousPriceMap.set(key, prevPrice.price);
   }
   
   // Generate TDP ratios that sum to 100%
@@ -680,12 +695,34 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
           );
           
           // If no pricing found, use default price and equal share
-          const price = pricing ? pricing.price : 100;
+          let price = pricing ? pricing.price : 100;
+          
+          // Apply 15% price cap if we have previous round pricing
+          if (pricing && currentRound > 1) {
+            // Find the matching region from the pricing decision
+            const regionName = regions.find(r => r.id === marketDemand.regionId)?.name || '';
+            const prevPriceKey = `${team.id}-${regionName}-${marketDemand.product}`;
+            const previousPrice = previousPriceMap.get(prevPriceKey);
+            
+            if (previousPrice) {
+              // Cap price change to ±15%
+              const maxPrice = previousPrice * 1.15;
+              const minPrice = previousPrice * 0.85;
+              
+              if (price > maxPrice) {
+                console.log(`[Price Cap] Team ${team.teamName}, Product ${marketDemand.product}: Capping price from $${price.toFixed(2)} to $${maxPrice.toFixed(2)} (15% increase cap)`);
+                price = maxPrice;
+              } else if (price < minPrice) {
+                console.log(`[Price Cap] Team ${team.teamName}, Product ${marketDemand.product}: Capping price from $${price.toFixed(2)} to $${minPrice.toFixed(2)} (15% decrease cap)`);
+                price = minPrice;
+              }
+            }
+          }
           
           // Price adjustment: lower price = higher share
           // Clamp multiplier between 0.1 and 1.9 to avoid negative or excessive shares
           const rawMultiplier = pricing 
-            ? 1.0 - ((pricing.price - 100) / 100) * 0.2
+            ? 1.0 - ((price - 100) / 100) * 0.2
             : 1.0;
           const priceMultiplier = Math.max(0.1, Math.min(1.9, rawMultiplier));
           const share = priceMultiplier;

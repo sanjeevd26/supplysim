@@ -173,7 +173,8 @@ export function allocateCompetitiveDemand(
   teamDecisions: TeamDecisions[],
   marketDemands: MarketDemand[],
   salesHistory: SalesHistory[],
-  round: number
+  round: number,
+  previousRoundPricing?: Map<string, number> // key: teamId-region-product -> price
 ): TeamAllocation[] {
   const allocations: TeamAllocation[] = [];
 
@@ -203,7 +204,28 @@ export function allocateCompetitiveDemand(
       );
       
       if (pricing) {
-        const price = pricing.price;
+        let price = pricing.price;
+        
+        // Apply 15% price cap if we have previous round pricing
+        if (previousRoundPricing && round > 1) {
+          const prevPriceKey = `${decision.teamId}-${market.region}-${market.product}`;
+          const previousPrice = previousRoundPricing.get(prevPriceKey);
+          
+          if (previousPrice) {
+            // Cap price change to ±15%
+            const maxPrice = previousPrice * 1.15;
+            const minPrice = previousPrice * 0.85;
+            
+            if (price > maxPrice) {
+              console.log(`[Competitive Demand] Team ${decision.team.teamName}, Product ${market.product}: Capping price from $${price.toFixed(2)} to $${maxPrice.toFixed(2)} (15% increase cap)`);
+              price = maxPrice;
+            } else if (price < minPrice) {
+              console.log(`[Competitive Demand] Team ${decision.team.teamName}, Product ${market.product}: Capping price from $${price.toFixed(2)} to $${minPrice.toFixed(2)} (15% decrease cap)`);
+              price = minPrice;
+            }
+          }
+        }
+        
         const promotionSpend = pricing.promotionBudget || 0;
         const promotionIntensity = calculatePromotionIntensity(
           promotionSpend,
