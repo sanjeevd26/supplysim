@@ -6,6 +6,11 @@ SupplySim AI is a real-time multiplayer business simulation game focused on supp
 
 The core design principle dictates that teams do not compete for production or distribution facilities; each team has independent, full access to 100% of all facilities. The only competition occurs in the market demand phase, where teams vie for customer sales based on pricing and promotion decisions.
 
+## Recent Changes (October 7, 2025)
+
+- **Fixed Delete Functionality**: Implemented proper delete operations for Decision Centre tables (Distribution, Trucking, Production). Added backend DELETE endpoints and updated frontend to call these endpoints when rows are removed, ensuring data integrity between UI and database.
+- **Removed Auto-save**: All Decision Centre tables now require explicit save actions via Save buttons, preventing race conditions and data corruption.
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
