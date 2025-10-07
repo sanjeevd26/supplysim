@@ -1911,13 +1911,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Alias for advance-round (frontend uses this endpoint)
   app.post('/api/games/:gameId/process-round', requireAdmin, async (req, res) => {
+    // Increase timeout to 5 minutes for round processing
+    req.setTimeout(300000); // 5 minutes
+    res.setTimeout(300000); // 5 minutes
+    
     try {
+      console.log(`Starting round processing for game ${req.params.gameId}...`);
       await advanceRoundTDPbyTDP(req.params.gameId);
       
       const game = await storage.getGame(req.params.gameId);
+      console.log(`Round processing completed for game ${req.params.gameId}`);
       res.json(game);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error(`Round processing failed for game ${req.params.gameId}:`, errorMessage);
       res.status(400).json({ message: errorMessage });
     }
   });
