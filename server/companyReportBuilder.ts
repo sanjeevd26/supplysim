@@ -167,9 +167,12 @@ function calculateRegionKPIs(
   });
 
   Object.values(regionData).forEach((data: any) => {
-    if (data.totalForecast > 0) {
-      const accuracy = 100 - Math.abs(data.totalActual - data.totalForecast) / data.totalForecast * 100;
+    if (data.totalActual > 0) {
+      const accuracy = 100 - Math.abs(data.totalActual - data.totalForecast) / data.totalActual * 100;
       data.forecastAccuracy = Math.max(0, Math.min(100, accuracy));
+    } else if (data.totalForecast === 0 && data.totalActual === 0) {
+      // Perfect accuracy when both are zero
+      data.forecastAccuracy = 100;
     }
   });
 
