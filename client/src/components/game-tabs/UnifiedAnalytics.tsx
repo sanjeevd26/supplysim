@@ -1,12 +1,8 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { HelpTooltip } from "@/components/HelpTooltip";
-import { 
-  BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, 
-  Tooltip, Legend, ResponsiveContainer, RadarChart, PolarGrid, 
-  PolarAngleAxis, PolarRadiusAxis, Radar 
-} from "recharts";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -16,51 +12,97 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
-import type { Game, Team } from "@shared/schema";
+import type { Game, Team, User } from "@shared/schema";
 
 interface UnifiedAnalyticsProps {
   gameId: string;
   myTeam: Team | undefined;
   game: Game;
+  user: User;
 }
 
-export function UnifiedAnalytics({ gameId, myTeam, game }: UnifiedAnalyticsProps) {
-  const { data: analytics, isLoading: analyticsLoading } = useQuery({
-    queryKey: ['/api/games', gameId, 'analytics'],
+export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalyticsProps) {
+  const [selectedRound, setSelectedRound] = useState<string>("1");
+  const [viewType, setViewType] = useState<string>("round");
+  const [selectedTeamId, setSelectedTeamId] = useState<string>(myTeam?.id || "");
+
+  const { data: teams = [] } = useQuery<Team[]>({
+    queryKey: ['/api/games', gameId, 'teams'],
     enabled: !!gameId,
   });
 
-  const { data: comparison, isLoading: comparisonLoading } = useQuery({
-    queryKey: ['/api/games', gameId, 'comparison', game.currentRound],
+  const { data: results = [], isLoading: resultsLoading } = useQuery({
+    queryKey: ['/api/games', gameId, 'results', selectedRound, viewType],
     queryFn: async () => {
-      const res = await fetch(`/api/games/${gameId}/comparison?round=${game.currentRound}`, {
-        credentials: "include",
-      });
+      const url = viewType === "consolidated" 
+        ? `/api/games/${gameId}/results?round=${selectedRound}&consolidated=true`
+        : `/api/games/${gameId}/results?round=${selectedRound}`;
+      const res = await fetch(url, { credentials: 'include' });
       if (!res.ok) {
-        throw new Error(`${res.status}: ${res.statusText}`);
+        if (res.status === 403) return [];
+        throw new Error('Failed to fetch results');
       }
       return res.json();
     },
-    enabled: !!gameId && game.currentRound > 0,
+    enabled: !!gameId && parseInt(selectedRound) > 0,
   });
 
-  if (analyticsLoading || comparisonLoading) {
-    return (
-      <Card>
-        <CardContent className="py-8 text-center">
-          <p className="text-muted-foreground">Loading analytics...</p>
-        </CardContent>
-      </Card>
-    );
-  }
+  const roundOptions = Array.from({ length: game.currentRound }, (_, i) => i + 1);
+  const isAdmin = user.role?.toLowerCase() === 'admin';
+  const displayTeamId = isAdmin ? selectedTeamId : myTeam?.id;
+  const displayTeam = teams.find(t => t.id === displayTeamId);
 
-  const teamData = (analytics as any)?.teams?.find((t: any) => t.teamId === myTeam?.id);
-  const trendData = teamData?.trends || [];
-  const performanceData = teamData?.performance || {};
+  const getTeamName = (teamId: string) => {
+    const team = teams.find(t => t.id === teamId);
+    return team?.teamName || 'Unknown Team';
+  };
+
+  const sortedResults = [...results].sort((a: any, b: any) => b.score - a.score);
+  
+  // Get KPIs from results data for the selected team
+  const teamResult = results.find((r: any) => r.teamId === displayTeamId);
+  const teamKPIs = teamResult || {
+    score: 0,
+    revenue: 0,
+    serviceLevel: 0,
+    forecastAccuracy: 0,
+    grossMargin: 0,
+    daysOnHand: 0,
+  };
 
   return (
     <div className="space-y-6">
+      {/* Round Filter */}
+      <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
+          <label className="text-sm font-medium">Round:</label>
+          <Select value={selectedRound} onValueChange={setSelectedRound}>
+            <SelectTrigger className="w-32" data-testid="select-round">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {roundOptions.map(round => (
+                <SelectItem key={round} value={String(round)} data-testid={`option-round-${round}`}>
+                  Round {round}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="text-sm font-medium">View:</label>
+          <Select value={viewType} onValueChange={setViewType}>
+            <SelectTrigger className="w-48" data-testid="select-view-type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="round" data-testid="option-view-round">Single Round</SelectItem>
+              <SelectItem value="consolidated" data-testid="option-view-consolidated">Consolidated till Round</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
       <Tabs defaultValue="company" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="company" data-testid="tab-company-report">Company Report</TabsTrigger>
@@ -68,312 +110,302 @@ export function UnifiedAnalytics({ gameId, myTeam, game }: UnifiedAnalyticsProps
         </TabsList>
 
         <TabsContent value="company" className="mt-6 space-y-6">
-          {/* Company KPI Overview */}
-          {myTeam && (
-            <>
+          {/* Team Filter for Admins */}
+          {isAdmin && (
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle>Team Selection</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Select value={selectedTeamId} onValueChange={setSelectedTeamId}>
+                  <SelectTrigger className="w-64" data-testid="select-team">
+                    <SelectValue placeholder="Select a team" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {teams.map(team => (
+                      <SelectItem key={team.id} value={team.id} data-testid={`option-team-${team.id}`}>
+                        {team.teamName} {team.isAI ? '(AI)' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Company KPIs */}
+          {displayTeam && (
+            <div className="space-y-6">
               <Card className="bg-primary/5 border-primary/20">
                 <CardContent className="py-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div>
-                        <p className="text-sm text-muted-foreground">Team Ranking Score (Z-Score Composite)</p>
-                        <p className="text-4xl font-bold text-primary" data-testid="text-cumulative-score">
-                          {(myTeam.cumulativeScore || 0).toFixed(2)}
-                        </p>
-                      </div>
-                      <HelpTooltip 
-                        content="Your composite ranking score is a weighted Z-score across key KPIs. Higher scores indicate better overall performance."
-                        testId="help-ranking-score"
-                      />
-                    </div>
-                    <div className="text-right text-sm text-muted-foreground">
-                      <p>Efficiency-Focused: Gross Margin (30%), Service Level (20%),</p>
-                      <p>Forecast Accuracy (15%), Revenue (15%), DOH (10%), Market Share (10%)</p>
-                    </div>
+                  <div className="text-center">
+                    <p className="text-sm text-muted-foreground mb-2">
+                      {displayTeam?.teamName || 'Select a team'} - {viewType === "consolidated" ? `Consolidated Performance till Round ${selectedRound}` : `Round ${selectedRound} Performance`}
+                    </p>
+                    <p className="text-4xl font-bold text-primary" data-testid="text-team-score">
+                      Score: {(teamKPIs.score || 0).toFixed(2)}
+                    </p>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Key Performance Indicators */}
               <div className="grid grid-cols-5 gap-4">
                 <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                  <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
-                    <HelpTooltip content="Total sales revenue generated from sold products." testId="help-revenue" />
                   </CardHeader>
                   <CardContent>
                     <p className="text-2xl font-bold" data-testid="text-kpi-revenue">
-                      ${((myTeam.revenue || 0) / 1000000).toFixed(1)}M
+                      ${((teamKPIs.revenue || 0) / 1000000).toFixed(1)}M
                     </p>
                   </CardContent>
                 </Card>
                 <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                  <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Service Level</CardTitle>
-                    <HelpTooltip content="Percentage of customer demand fulfilled on time. Aim for 95%+ service level." testId="help-service-level" />
                   </CardHeader>
                   <CardContent>
                     <p className="text-2xl font-bold" data-testid="text-kpi-service-level">
-                      {(myTeam.serviceLevel || 0).toFixed(1)}%
+                      {(teamKPIs.serviceLevel || 0).toFixed(1)}%
                     </p>
                   </CardContent>
                 </Card>
                 <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                  <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Forecast Accuracy</CardTitle>
-                    <HelpTooltip content="How accurately your forecasts predict actual demand. Higher accuracy leads to better planning." testId="help-forecast-accuracy" />
                   </CardHeader>
                   <CardContent>
                     <p className="text-2xl font-bold" data-testid="text-kpi-forecast-accuracy">
-                      {(myTeam.forecastAccuracy || 0).toFixed(1)}%
+                      {(teamKPIs.forecastAccuracy || 0).toFixed(1)}%
                     </p>
                   </CardContent>
                 </Card>
                 <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                  <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
-                    <HelpTooltip content="Profit margin after subtracting cost of goods sold. Target 20-40%." testId="help-gross-margin" />
                   </CardHeader>
                   <CardContent>
                     <p className="text-2xl font-bold" data-testid="text-kpi-gross-margin">
-                      {(myTeam.grossMargin || 0).toFixed(1)}%
+                      {(teamKPIs.grossMargin || 0).toFixed(1)}%
                     </p>
                   </CardContent>
                 </Card>
                 <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                  <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Days on Hand</CardTitle>
-                    <HelpTooltip content="Average inventory days on hand. Lower is better (target 30-60 days)." testId="help-doh" />
                   </CardHeader>
                   <CardContent>
                     <p className="text-2xl font-bold" data-testid="text-kpi-doh">
-                      {(myTeam.daysOnHand || 0).toFixed(0)}
+                      {(teamKPIs.daysOnHand || 0).toFixed(0)}
                     </p>
                   </CardContent>
                 </Card>
               </div>
-
-              {/* Performance Trends */}
-              <div className="grid grid-cols-2 gap-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Revenue & Margin Trends</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <LineChart data={trendData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="round" />
-                        <YAxis yAxisId="left" />
-                        <YAxis yAxisId="right" orientation="right" />
-                        <Tooltip />
-                        <Legend />
-                        <Line yAxisId="left" type="monotone" dataKey="revenue" stroke="#8b5cf6" name="Revenue ($M)" strokeWidth={2} />
-                        <Line yAxisId="right" type="monotone" dataKey="grossMargin" stroke="#10b981" name="Gross Margin %" strokeWidth={2} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Service Level & Forecast Accuracy</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <LineChart data={trendData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="round" />
-                        <YAxis />
-                        <Tooltip formatter={(value: number) => `${value.toFixed(1)}%`} />
-                        <Legend />
-                        <Line type="monotone" dataKey="serviceLevel" stroke="#3b82f6" name="Service Level %" strokeWidth={2} />
-                        <Line type="monotone" dataKey="forecastAccuracy" stroke="#f59e0b" name="Forecast Accuracy %" strokeWidth={2} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Inventory Metrics</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={trendData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="round" />
-                        <YAxis />
-                        <Tooltip />
-                        <Legend />
-                        <Bar dataKey="daysOnHand" fill="#8b5cf6" name="Days on Hand" />
-                        <Bar dataKey="inventoryCost" fill="#ec4899" name="Inventory Cost ($K)" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Market Performance</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <LineChart data={trendData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="round" />
-                        <YAxis />
-                        <Tooltip formatter={(value: number) => `${value.toFixed(1)}%`} />
-                        <Legend />
-                        <Line type="monotone" dataKey="marketShare" stroke="#10b981" name="Market Share %" strokeWidth={2} />
-                        <Line type="monotone" dataKey="capacityUtilization" stroke="#f59e0b" name="Capacity Utilization %" strokeWidth={2} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Performance Radar */}
-              {performanceData && Object.keys(performanceData).length > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Performance Overview</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={400}>
-                      <RadarChart data={[performanceData]}>
-                        <PolarGrid />
-                        <PolarAngleAxis dataKey="metric" />
-                        <PolarRadiusAxis angle={90} domain={[0, 100]} />
-                        <Radar name="Performance" dataKey="value" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.6} />
-                        <Tooltip />
-                      </RadarChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-              )}
-            </>
+            </div>
           )}
         </TabsContent>
 
         <TabsContent value="competitor" className="mt-6 space-y-6">
-          {(comparison as any)?.teams && (
+          {resultsLoading ? (
+            <Card>
+              <CardContent className="py-8 text-center">
+                <p className="text-muted-foreground">Loading results...</p>
+              </CardContent>
+            </Card>
+          ) : !results || results.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center">
+                <p className="text-muted-foreground">No results available for this selection yet.</p>
+              </CardContent>
+            </Card>
+          ) : (
             <>
-              {/* Competitor Rankings Table */}
+              {/* Team Performance Table */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Team Rankings & Performance</CardTitle>
+                  <CardTitle>
+                    {viewType === "consolidated" 
+                      ? `Consolidated Performance till Round ${selectedRound}` 
+                      : `Round ${selectedRound} Results - Team Performance`}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-16">Rank</TableHead>
-                        <TableHead>Team</TableHead>
-                        <TableHead className="text-right">Score</TableHead>
-                        <TableHead className="text-right">Revenue</TableHead>
-                        <TableHead className="text-right">Gross Margin</TableHead>
-                        <TableHead className="text-right">Service Level</TableHead>
-                        <TableHead className="text-right">Forecast Accuracy</TableHead>
-                        <TableHead className="text-right">Market Share</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {[...(comparison as any).teams]
-                        .sort((a: any, b: any) => b.ranking - a.ranking)
-                        .map((team: any, index: number) => (
-                          <TableRow key={team.teamId} className={team.teamId === myTeam?.id ? 'bg-primary/10' : ''}>
-                            <TableCell className="font-medium">{index + 1}</TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-2">
-                                {team.teamName}
-                                {team.isAI && <Badge variant="secondary">AI</Badge>}
-                                {team.teamId === myTeam?.id && <Badge variant="default">You</Badge>}
-                              </div>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-16">Rank</TableHead>
+                          <TableHead>Team</TableHead>
+                          <TableHead className="text-right">Score</TableHead>
+                          <TableHead className="text-right">Revenue</TableHead>
+                          <TableHead className="text-right">COGS</TableHead>
+                          <TableHead className="text-right">Gross Profit</TableHead>
+                          <TableHead className="text-right">Gross Margin</TableHead>
+                          <TableHead className="text-right">Service Level</TableHead>
+                          <TableHead className="text-right">Forecast Acc.</TableHead>
+                          <TableHead className="text-right">DOH</TableHead>
+                          <TableHead className="text-right">Market Share</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {sortedResults.map((result: any, index: number) => (
+                          <TableRow key={result.id} data-testid={`row-result-${result.teamId}`}>
+                            <TableCell className="font-medium">
+                              <Badge variant={index === 0 ? "default" : index < 3 ? "secondary" : "outline"}>
+                                #{index + 1}
+                              </Badge>
                             </TableCell>
-                            <TableCell className="text-right font-medium">{team.ranking.toFixed(2)}</TableCell>
-                            <TableCell className="text-right">${(team.revenue / 1000000).toFixed(2)}M</TableCell>
-                            <TableCell className="text-right">{team.grossMargin.toFixed(1)}%</TableCell>
-                            <TableCell className="text-right">{team.serviceLevel.toFixed(1)}%</TableCell>
-                            <TableCell className="text-right">{team.forecastAccuracy.toFixed(1)}%</TableCell>
-                            <TableCell className="text-right">{team.marketShare.toFixed(1)}%</TableCell>
+                            <TableCell>{getTeamName(result.teamId)}</TableCell>
+                            <TableCell className="text-right font-semibold">
+                              {result.score.toLocaleString()}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              ${(result.revenue / 1000000).toFixed(2)}M
+                            </TableCell>
+                            <TableCell className="text-right">
+                              ${(result.cogs / 1000000).toFixed(2)}M
+                            </TableCell>
+                            <TableCell className="text-right">
+                              ${(result.grossProfit / 1000000).toFixed(2)}M
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {result.grossMargin.toFixed(1)}%
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {result.serviceLevel.toFixed(1)}%
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {result.forecastAccuracy.toFixed(1)}%
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {result.daysOnHand.toFixed(1)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {result.marketShare.toFixed(1)}%
+                            </TableCell>
                           </TableRow>
                         ))}
-                    </TableBody>
-                  </Table>
+                      </TableBody>
+                    </Table>
+                  </div>
                 </CardContent>
               </Card>
 
-              {/* Competitive Metrics Charts */}
+              {/* Cost and Operational Analysis */}
               <div className="grid grid-cols-2 gap-6">
                 <Card>
                   <CardHeader>
-                    <CardTitle>Revenue Comparison</CardTitle>
+                    <CardTitle>Cost Analysis</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={[...(comparison as any).teams].sort((a: any, b: any) => b.revenue - a.revenue)}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="teamName" angle={-45} textAnchor="end" height={80} />
-                        <YAxis />
-                        <Tooltip formatter={(value: number) => `$${(value / 1000000).toFixed(2)}M`} />
-                        <Bar dataKey="revenue" fill="#8b5cf6" />
-                      </BarChart>
-                    </ResponsiveContainer>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Team</TableHead>
+                          <TableHead className="text-right">Inventory Cost</TableHead>
+                          <TableHead className="text-right">Distribution Cost</TableHead>
+                          <TableHead className="text-right">Cost to Serve</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {sortedResults.slice(0, 5).map((result: any) => (
+                          <TableRow key={`cost-${result.id}`}>
+                            <TableCell>{getTeamName(result.teamId)}</TableCell>
+                            <TableCell className="text-right">
+                              ${(result.inventoryCost / 1000).toFixed(0)}K
+                            </TableCell>
+                            <TableCell className="text-right">
+                              ${(result.distributionCost / 1000).toFixed(0)}K
+                            </TableCell>
+                            <TableCell className="text-right">
+                              ${result.costToServe.toFixed(2)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
                   </CardContent>
                 </Card>
 
                 <Card>
                   <CardHeader>
-                    <CardTitle>Gross Margin Comparison</CardTitle>
+                    <CardTitle>Operational Metrics</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={[...(comparison as any).teams].sort((a: any, b: any) => b.grossMargin - a.grossMargin)}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="teamName" angle={-45} textAnchor="end" height={80} />
-                        <YAxis />
-                        <Tooltip formatter={(value: number) => `${value.toFixed(1)}%`} />
-                        <Bar dataKey="grossMargin" fill="#10b981" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Service Level Comparison</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={[...(comparison as any).teams].sort((a: any, b: any) => b.serviceLevel - a.serviceLevel)}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="teamName" angle={-45} textAnchor="end" height={80} />
-                        <YAxis domain={[0, 100]} />
-                        <Tooltip formatter={(value: number) => `${value.toFixed(1)}%`} />
-                        <Bar dataKey="serviceLevel" fill="#3b82f6" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Market Share Distribution</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={[...(comparison as any).teams].sort((a: any, b: any) => b.marketShare - a.marketShare)}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="teamName" angle={-45} textAnchor="end" height={80} />
-                        <YAxis />
-                        <Tooltip formatter={(value: number) => `${value.toFixed(1)}%`} />
-                        <Bar dataKey="marketShare" fill="#f59e0b" />
-                      </BarChart>
-                    </ResponsiveContainer>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Team</TableHead>
+                          <TableHead className="text-right">Capacity Util.</TableHead>
+                          <TableHead className="text-right">Price Real.</TableHead>
+                          <TableHead className="text-right">Spot Reliance</TableHead>
+                          <TableHead className="text-right">Z-Score</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {sortedResults.slice(0, 5).map((result: any) => (
+                          <TableRow key={`ops-${result.id}`}>
+                            <TableCell>{getTeamName(result.teamId)}</TableCell>
+                            <TableCell className="text-right">
+                              {result.capacityUtilization.toFixed(1)}%
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {result.priceRealization.toFixed(1)}%
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {result.spotReliance.toFixed(1)}%
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Badge variant={result.zScore > 0 ? "default" : "secondary"}>
+                                {result.zScore.toFixed(2)}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
                   </CardContent>
                 </Card>
               </div>
+
+              {/* Round Summary */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    {viewType === "consolidated" 
+                      ? `Summary - Consolidated till Round ${selectedRound}` 
+                      : `Round ${selectedRound} Summary`}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-4 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Total Market Revenue</p>
+                      <p className="text-2xl font-bold">
+                        ${(sortedResults.reduce((sum: number, r: any) => sum + r.revenue, 0) / 1000000).toFixed(1)}M
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Average Gross Margin</p>
+                      <p className="text-2xl font-bold">
+                        {(sortedResults.reduce((sum: number, r: any) => sum + r.grossMargin, 0) / sortedResults.length).toFixed(1)}%
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Best Service Level</p>
+                      <p className="text-2xl font-bold">
+                        {Math.max(...sortedResults.map((r: any) => r.serviceLevel)).toFixed(1)}%
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Top Score</p>
+                      <p className="text-2xl font-bold">
+                        {sortedResults[0]?.score.toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             </>
           )}
         </TabsContent>

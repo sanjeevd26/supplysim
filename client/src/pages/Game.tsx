@@ -11,9 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Game, Team, User } from "@shared/schema";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import RoundPublicationManager from "@/components/RoundPublicationManager";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UnifiedAnalytics } from "@/components/game-tabs/UnifiedAnalytics";
-import { RoundResultsTab } from "@/components/game-tabs/RoundResultsTab";
 
 export default function Game() {
   const [, navigate] = useLocation();
@@ -536,19 +534,8 @@ export default function Game() {
           </>
         )}
         
-        {hasRound1Results ? (
-          <Tabs defaultValue="analytics" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="analytics" data-testid="tab-analytics">Analytics</TabsTrigger>
-              <TabsTrigger value="results" data-testid="tab-dashboard-results">Round 1 Results</TabsTrigger>
-            </TabsList>
-            <TabsContent value="analytics" className="mt-6">
-              <UnifiedAnalytics gameId={gameId!} myTeam={myTeam} game={game} />
-            </TabsContent>
-            <TabsContent value="results" className="mt-6">
-              <RoundResultsTab gameId={gameId!} round={1} />
-            </TabsContent>
-          </Tabs>
+        {hasRound1Results && user ? (
+          <UnifiedAnalytics gameId={gameId!} myTeam={myTeam} game={game} user={user} />
         ) : (
           <Card>
             <CardContent className="py-8 text-center">
