@@ -1345,6 +1345,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete distribution decision
+  app.delete('/api/distribution/:id', async (req, res) => {
+    try {
+      const success = await storage.deleteDistribution(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Distribution decision not found' });
+      }
+      res.json({ success: true });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Submit production decision (upsert)
   app.post('/api/games/:gameId/production', async (req, res) => {
     try {
@@ -1431,6 +1445,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete production decision
+  app.delete('/api/production/:id', async (req, res) => {
+    try {
+      const success = await storage.deleteProductionDecision(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Production decision not found' });
+      }
+      res.json({ success: true });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Submit truck booking decision (upsert)
   app.post('/api/games/:gameId/truck-bookings', async (req, res) => {
     try {
@@ -1487,6 +1515,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const bookings = await storage.getTruckBookingsByTeamAndRound(req.params.teamId, round);
       res.json(bookings);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Delete truck booking
+  app.delete('/api/truck-bookings/:id', async (req, res) => {
+    try {
+      const success = await storage.deleteTruckBooking(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: 'Truck booking not found' });
+      }
+      res.json({ success: true });
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       res.status(400).json({ message: errorMessage });
