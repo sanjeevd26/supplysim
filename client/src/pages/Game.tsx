@@ -355,7 +355,7 @@ export default function Game() {
               {/* Show results preview */}
               <DashboardTab 
                 game={game}
-                myTeam={undefined} // Admin view, no specific team
+                myTeam={myTeam} // Show first team's data for admin
               />
               
               <div className="flex items-center gap-3">
