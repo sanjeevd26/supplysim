@@ -236,15 +236,15 @@ export const insertForecastSchema = createInsertSchema(forecasts).omit({
   id: true,
   createdAt: true,
 }).extend({
-  tdp1: z.number().min(0, "Forecast cannot be negative").optional(),
-  tdp2: z.number().min(0, "Forecast cannot be negative").optional(),
-  tdp3: z.number().min(0, "Forecast cannot be negative").optional(),
-  tdp4: z.number().min(0, "Forecast cannot be negative").optional(),
-  tdp5: z.number().min(0, "Forecast cannot be negative").optional(),
-  tdp6: z.number().min(0, "Forecast cannot be negative").optional(),
-  tdp7: z.number().min(0, "Forecast cannot be negative").optional(),
-  tdp8: z.number().min(0, "Forecast cannot be negative").optional(),
-  tdp9: z.number().min(0, "Forecast cannot be negative").optional(),
+  tdp1: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
+  tdp2: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
+  tdp3: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
+  tdp4: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
+  tdp5: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
+  tdp6: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
+  tdp7: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
+  tdp8: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
+  tdp9: z.number().int("Forecast must be a whole number").min(0, "Forecast cannot be negative").max(1000000, "Forecast exceeds maximum limit"),
 });
 
 export type InsertForecast = z.infer<typeof insertForecastSchema>;
@@ -267,8 +267,14 @@ export const insertPricingSchema = createInsertSchema(pricing).omit({
   id: true,
   createdAt: true,
 }).extend({
-  price: z.number().positive("Price must be positive"),
-  promotionBudget: z.number().min(0, "Promotion budget cannot be negative").optional(),
+  price: z.number()
+    .positive("Price must be positive")
+    .max(10000, "Price exceeds maximum limit")
+    .refine(val => Number(val.toFixed(2)) === val, "Price can have maximum 2 decimal places"),
+  promotionBudget: z.number()
+    .int("Promotion budget must be a whole number")
+    .min(0, "Promotion budget cannot be negative")
+    .max(10000000, "Promotion budget exceeds maximum limit"),
 });
 
 export type InsertPricing = z.infer<typeof insertPricingSchema>;
@@ -298,11 +304,11 @@ export const insertDistributionSchema = createInsertSchema(distribution).omit({
   id: true,
   createdAt: true,
 }).extend({
-  priority: z.number().min(1, "Priority must be at least 1").optional(),
-  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
-  quantityRequested: z.number().min(0, "Quantity cannot be negative"),
-  truck30Count: z.number().min(0, "Truck count cannot be negative").optional(),
-  truck60Count: z.number().min(0, "Truck count cannot be negative").optional(),
+  priority: z.number().int("Priority must be a whole number").min(1, "Priority must be at least 1").max(100, "Priority exceeds maximum limit"),
+  tdp: z.number().int("TDP must be a whole number").min(1).max(3, "TDP must be 1, 2, or 3"),
+  quantityRequested: z.number().int("Quantity must be a whole number").min(0, "Quantity cannot be negative").max(1000000, "Quantity exceeds maximum limit"),
+  truck30Count: z.number().int("Truck count must be a whole number").min(0, "Truck count cannot be negative").max(100, "Truck count exceeds maximum limit"),
+  truck60Count: z.number().int("Truck count must be a whole number").min(0, "Truck count cannot be negative").max(100, "Truck count exceeds maximum limit"),
 });
 
 export type InsertDistribution = z.infer<typeof insertDistributionSchema>;
@@ -326,9 +332,9 @@ export const insertProductionDecisionSchema = createInsertSchema(productionDecis
   id: true,
   createdAt: true,
 }).extend({
-  quantity: z.number().min(0, "Quantity cannot be negative"),
-  priority: z.number().min(1, "Priority must be at least 1"),
-  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+  quantity: z.number().int("Quantity must be a whole number").min(0, "Quantity cannot be negative").max(1000000, "Quantity exceeds maximum limit"),
+  priority: z.number().int("Priority must be a whole number").min(1, "Priority must be at least 1").max(100, "Priority exceeds maximum limit"),
+  tdp: z.number().int("TDP must be a whole number").min(1).max(3, "TDP must be 1, 2, or 3"),
 });
 
 export type InsertProductionDecision = z.infer<typeof insertProductionDecisionSchema>;
@@ -715,9 +721,9 @@ export const insertTruckBookingSchema = createInsertSchema(truckBookings).omit({
   id: true,
   createdAt: true,
 }).extend({
-  tdp: z.number().min(1).max(3, "TDP must be 1, 2, or 3"),
+  tdp: z.number().int("TDP must be a whole number").min(1).max(3, "TDP must be 1, 2, or 3"),
   truckType: truckTypeEnum,
-  numberOfTrucks: z.number().min(0, "Number of trucks cannot be negative"),
+  numberOfTrucks: z.number().int("Number of trucks must be a whole number").min(0, "Number of trucks cannot be negative").max(100, "Number of trucks exceeds maximum limit"),
 });
 
 export type InsertTruckBooking = z.infer<typeof insertTruckBookingSchema>;
