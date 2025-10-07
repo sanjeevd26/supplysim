@@ -174,7 +174,8 @@ export function allocateCompetitiveDemand(
   marketDemands: MarketDemand[],
   salesHistory: SalesHistory[],
   round: number,
-  previousRoundPricing?: Map<string, number> // key: teamId-region-product -> price
+  previousRoundPricing?: Map<string, number>, // key: teamId-region-product -> price
+  previousRoundRevenue?: Map<string, number> // key: teamId-region-product -> revenue
 ): TeamAllocation[] {
   const allocations: TeamAllocation[] = [];
 
@@ -226,7 +227,29 @@ export function allocateCompetitiveDemand(
           }
         }
         
-        const promotionSpend = pricing.promotionBudget || 0;
+        let promotionSpend = pricing.promotionBudget || 0;
+        
+        // Apply 10% promotion spend cap at product-region level if we have previous revenue
+        if (previousRoundRevenue && round > 1) {
+          const prevRevenueKey = `${decision.teamId}-${market.region}-${market.product}`;
+          const previousRevenue = previousRoundRevenue.get(prevRevenueKey) || 0;
+          
+          if (previousRevenue > 0) {
+            // Cap promotion spend at 10% of previous round's revenue for this product-region
+            const maxPromotionSpend = previousRevenue * 0.10;
+            
+            if (promotionSpend > maxPromotionSpend) {
+              console.log(`[Competitive Demand] Team ${decision.team.teamName}, Product ${market.product}, Region ${market.region}: Capping promotion spend from $${promotionSpend.toFixed(2)} to $${maxPromotionSpend.toFixed(2)} (10% of previous revenue $${previousRevenue.toFixed(2)})`);
+              promotionSpend = maxPromotionSpend;
+            }
+          } else if (promotionSpend > 0) {
+            // No previous revenue: allow minimal promotion for new market entry
+            const minimalSpend = 100; // Allow $100 for market entry
+            console.log(`[Competitive Demand] Team ${decision.team.teamName}, Product ${market.product}, Region ${market.region}: No previous revenue, limiting promotion to $${minimalSpend} for market entry`);
+            promotionSpend = Math.min(promotionSpend, minimalSpend);
+          }
+        }
+        
         const promotionIntensity = calculatePromotionIntensity(
           promotionSpend,
           decision.previousRevenue

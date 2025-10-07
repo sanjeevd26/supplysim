@@ -86,12 +86,50 @@ export async function advanceRound(gameId: string): Promise<void> {
     locations
   );
 
+  // Build maps for previous round pricing and revenue (for capping)
+  const previousPriceMap = new Map<string, number>(); // key: teamId-region-product -> price
+  const previousRevenueMap = new Map<string, number>(); // key: teamId-region-product -> revenue
+  
+  if (currentRound > 1) {
+    // Get previous round's pricing
+    for (const team of teams) {
+      const previousPricing = await storage.getPricingByTeamAndRound(team.id, currentRound - 1);
+      for (const prevPrice of previousPricing) {
+        const key = `${prevPrice.teamId}-${prevPrice.region}-${prevPrice.product}`;
+        previousPriceMap.set(key, prevPrice.price);
+      }
+    }
+    
+    // Get previous round's sales results to calculate revenue at product-region level
+    const previousSalesResults = await storage.getSalesResultsByGameAndRound(gameId, currentRound - 1);
+    
+    // Map depot IDs to regions
+    const depotToRegion = new Map<string, string>();
+    for (const location of locations) {
+      if (location.type === 'depot') {
+        depotToRegion.set(location.id, location.regionId);
+      }
+    }
+    
+    // Aggregate revenue by team-region-product
+    for (const sale of previousSalesResults) {
+      const regionId = depotToRegion.get(sale.depotId);
+      if (regionId) {
+        const key = `${sale.teamId}-${regionId}-${sale.productId}`;
+        const currentRevenue = previousRevenueMap.get(key) || 0;
+        previousRevenueMap.set(key, currentRevenue + sale.revenue);
+      }
+    }
+  }
+
   // Step 5: Allocate demand competitively among teams (Phase 3)
   const teamAllocations = allocateCompetitiveDemand(
     teamDecisions,
     marketDemands,
     salesHistory,
-    currentRound
+    currentRound,
+    previousPriceMap.size > 0 ? previousPriceMap : undefined,
+    previousRevenueMap.size > 0 ? previousRevenueMap : undefined
   );
 
   // Step 6: Process results for each team using their allocated demand
