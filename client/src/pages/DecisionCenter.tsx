@@ -1954,11 +1954,7 @@ function ProductionTable({
     }
     
     setRows(newRows);
-    
-    // Only save if all required fields are present and we're updating quantity or other final fields
-    if (newRows[index].factoryId && newRows[index].productId && newRows[index].productionLineId) {
-      saveRow(newRows[index]);
-    }
+    // Remove auto-save - user will explicitly save with button
   };
 
   const removeRow = (index: number) => {
@@ -2066,7 +2062,7 @@ function ProductionTable({
                   <TableHead className="w-40">Product</TableHead>
                   <TableHead className="w-40">Production Line</TableHead>
                   <TableHead className="w-32">Quantity</TableHead>
-                  <TableHead className="w-16"></TableHead>
+                  <TableHead className="w-28 text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -2079,6 +2075,7 @@ function ProductionTable({
                     isSubmitted={isSubmitted}
                     updateRow={updateRow}
                     removeRow={removeRow}
+                    saveRow={saveRow}
                     regions={regions}
                     getFactoryOptions={getFactoryOptions}
                     getCategoryOptions={getCategoryOptions}
@@ -2105,7 +2102,7 @@ function ProductionTable({
   );
 }
 
-function SortableRow({ id, row, index, isSubmitted, updateRow, removeRow, regions, getFactoryOptions, getCategoryOptions, getProductOptions, getProductionLineOptions }: any) {
+function SortableRow({ id, row, index, isSubmitted, updateRow, removeRow, saveRow, regions, getFactoryOptions, getCategoryOptions, getProductOptions, getProductionLineOptions }: any) {
   const {
     attributes,
     listeners,
@@ -2250,16 +2247,28 @@ function SortableRow({ id, row, index, isSubmitted, updateRow, removeRow, region
         />
       </TableCell>
       <TableCell className="p-1">
-        <Button
-          size="icon"
-          variant="ghost"
-          onClick={() => removeRow(index)}
-          disabled={isSubmitted}
-          data-testid={`button-delete-production-${index}`}
-          className="h-8 w-8"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            size="icon"
+            variant="default"
+            onClick={() => saveRow(row)}
+            disabled={isSubmitted || !row.factoryId || !row.productId || !row.productionLineId}
+            data-testid={`button-save-production-${index}`}
+            className="h-8 w-8"
+          >
+            <Save className="h-4 w-4" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => removeRow(index)}
+            disabled={isSubmitted}
+            data-testid={`button-delete-production-${index}`}
+            className="h-8 w-8"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       </TableCell>
     </TableRow>
   );
