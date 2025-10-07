@@ -140,6 +140,45 @@ export class DbStorage implements IStorage {
     return result.length > 0;
   }
 
+  async deleteAllGameResults(gameId: string): Promise<void> {
+    // Delete all results and reset team scores
+    await db.delete(roundResults).where(eq(roundResults.gameId, gameId));
+    await db.delete(roundPublications).where(eq(roundPublications.gameId, gameId));
+    await db.delete(salesResults).where(eq(salesResults.gameId, gameId));
+    await db.delete(productionResults).where(eq(productionResults.gameId, gameId));
+    await db.delete(distributionResults).where(eq(distributionResults.gameId, gameId));
+    await db.delete(salesHistory).where(eq(salesHistory.gameId, gameId));
+    await db.delete(factoryInventory).where(eq(factoryInventory.gameId, gameId));
+    await db.delete(locationInventory).where(eq(locationInventory.gameId, gameId));
+    await db.delete(productionDecisions).where(eq(productionDecisions.gameId, gameId));
+    await db.delete(distribution).where(eq(distribution.gameId, gameId));
+    await db.delete(pricing).where(eq(pricing.gameId, gameId));
+    await db.delete(forecasts).where(eq(forecasts.gameId, gameId));
+    await db.delete(truckBookings).where(eq(truckBookings.gameId, gameId));
+    
+    // Delete round submissions for this game's teams
+    const gameTeams = await this.getTeamsByGame(gameId);
+    for (const team of gameTeams) {
+      await db.delete(roundSubmissions).where(eq(roundSubmissions.teamId, team.id));
+      // Reset team scores
+      await this.updateTeam(team.id, {
+        score: 0,
+        revenue: 0,
+        serviceLevel: 0,
+        inventoryCost: 0,
+        grossMargin: 0,
+        forecastAccuracy: 0,
+        daysOnHand: 0,
+        marketShare: 0,
+        capacityUtilization: 0,
+        costToServe: 0,
+        priceRealization: 0,
+        spotReliance: 0,
+        cumulativeScore: 0
+      });
+    }
+  }
+
   async createGameTemplate(template: InsertGameTemplate): Promise<GameTemplate> {
     const result = await db.insert(gameTemplates).values(template).returning();
     return result[0];

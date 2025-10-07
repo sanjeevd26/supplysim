@@ -732,6 +732,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Reset game to Round 1 and clear all results (Admin only)
+  app.post('/api/games/:gameId/reset', requireAdmin, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      // Delete all results using storage methods
+      await storage.deleteAllGameResults(req.params.gameId);
+
+      // Reset game to Round 1 Briefing
+      const updated = await storage.updateGame(req.params.gameId, { 
+        currentRound: 1,
+        roundStatus: 'briefing',
+        roundStartedAt: null,
+        roundEndsAt: null
+      });
+
+      if (!updated) {
+        return res.status(500).json({ message: 'Failed to reset game' });
+      }
+
+      // Broadcast game update to all participants
+      broadcastToGame(req.params.gameId, {
+        type: 'game_updated',
+        gameId: req.params.gameId,
+        game: updated,
+      });
+
+      res.json({ message: 'Game reset successfully', game: updated });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Game Template APIs (Admin only)
   
   // Create a game template
