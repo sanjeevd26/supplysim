@@ -4,7 +4,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play, ClipboardCheck, Lock, Unlock, ArrowLeft } from "lucide-react";
+import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play, ClipboardCheck, Lock, ArrowLeft } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -306,30 +306,6 @@ export default function Game() {
   // Show admin review state - admin reviews results before publishing
   if (game.roundStatus === 'admin_review') {
     if (isAdmin) {
-      // Mutation to publish results
-      const publishResultsMutation = useMutation({
-        mutationFn: async () => {
-          const res = await apiRequest("POST", `/api/games/${gameId}/publish-results`, {});
-          return res.json();
-        },
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ["/api/games", gameId] });
-          queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "results"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "publication-status"] });
-          toast({
-            title: "Results Published",
-            description: `Round ${game.currentRound} results are now visible to all players.`,
-          });
-        },
-        onError: (error: Error) => {
-          toast({
-            title: "Error",
-            description: error.message || "Failed to publish results",
-            variant: "destructive",
-          });
-        },
-      });
-
       return (
         <div className="min-h-screen bg-background flex items-center justify-center">
           <Card className="max-w-2xl">
@@ -351,22 +327,14 @@ export default function Game() {
                   <li>4. Publish results when satisfied</li>
                 </ol>
               </div>
-              
-              {/* Show results preview */}
-              <DashboardTab 
-                game={game}
-                myTeam={myTeam} // Show first team's data for admin
-              />
-              
               <div className="flex items-center gap-3">
                 <Button
                   size="lg"
-                  onClick={() => publishResultsMutation.mutate()}
-                  disabled={publishResultsMutation.isPending}
-                  data-testid="button-publish-results"
+                  onClick={() => navigate(`/game/${gameId}/results-review`)}
+                  data-testid="button-review-results"
                 >
-                  <Unlock className="h-4 w-4 mr-2" />
-                  {publishResultsMutation.isPending ? "Publishing..." : "Publish Results to Players"}
+                  <ClipboardCheck className="h-4 w-4 mr-2" />
+                  Review & Publish Results
                 </Button>
                 <Button
                   variant="outline"

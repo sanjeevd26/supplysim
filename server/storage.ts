@@ -51,7 +51,6 @@ export interface IStorage {
   getAllGames(): Promise<Game[]>;
   updateGame(id: string, updates: Partial<Game>): Promise<Game | undefined>;
   deleteGame(id: string): Promise<boolean>;
-  deleteAllGameResults(gameId: string): Promise<void>;
 
   // Game Templates
   createGameTemplate(template: InsertGameTemplate): Promise<GameTemplate>;
@@ -371,30 +370,6 @@ export class MemStorage implements IStorage {
       Array.from(this.salesHistory.values()).filter(sh => sh.gameId === id).forEach(sh => this.salesHistory.delete(sh.id));
     }
     return deleted;
-  }
-
-  async deleteAllGameResults(gameId: string): Promise<void> {
-    // Delete all results and reset team scores for in-memory storage
-    const gameTeams = await this.getTeamsByGame(gameId);
-    for (const team of gameTeams) {
-      // Reset team scores
-      await this.updateTeam(team.id, {
-        score: 0,
-        revenue: 0,
-        serviceLevel: 0,
-        inventoryCost: 0,
-        grossMargin: 0,
-        forecastAccuracy: 0,
-        daysOnHand: 0,
-        marketShare: 0,
-        capacityUtilization: 0,
-        costToServe: 0,
-        priceRealization: 0,
-        spotReliance: 0,
-        cumulativeScore: 0
-      });
-    }
-    // Note: MemStorage doesn't persist results data, so no additional cleanup needed
   }
 
   // Game Templates
