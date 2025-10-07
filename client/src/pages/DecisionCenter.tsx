@@ -985,8 +985,40 @@ function ValidationItem({ title, description, isComplete, count, total, onClick 
 
 // Distribution Table Component
 function DistributionTable({ routes, products, decisions, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions, productionLines }: any) {
-  const [rows, setRows] = useState<any[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [rows, setRows] = useState<any[]>(() => {
+    // Initialize from existing decisions on component mount
+    const existingRows = decisions
+      .filter((d: any) => d.teamId === teamId && d.round === currentRound)
+      .sort((a: any, b: any) => (a.priority || 0) - (b.priority || 0))
+      .map((d: any, idx: number) => ({
+        id: d.id || `existing-${idx}`,
+        regionId: d.regionId || '',
+        sourceId: d.fromLocationId || '',
+        destinationId: d.toLocationId || '',
+        tdp: d.tdp || 1,
+        productId: d.productId || products[0]?.id || '',
+        truckType: d.truck30Count > 0 ? '30P' : '60P',
+        quantity: d.quantityRequested || 0,
+        priority: idx + 1,
+      }));
+    
+    if (existingRows.length > 0) {
+      return existingRows;
+    } else {
+      return [{
+        id: `new-${Date.now()}-${Math.random()}`,
+        regionId: regions[0]?.id || '',
+        sourceId: '',
+        destinationId: '',
+        tdp: 1,
+        productId: products[0]?.id || '',
+        truckType: '30P',
+        quantity: 0,
+        priority: 1,
+      }];
+    }
+  });
+  
   const [lastRound, setLastRound] = useState(currentRound);
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -995,10 +1027,9 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     })
   );
 
-  // Initialize rows only when component mounts or round changes
+  // Re-initialize only when round changes
   useEffect(() => {
-    // Only initialize if not already done, or if round has changed
-    if (!isInitialized || currentRound !== lastRound) {
+    if (currentRound !== lastRound) {
       const existingRows = decisions
         .filter((d: any) => d.teamId === teamId && d.round === currentRound)
         .sort((a: any, b: any) => (a.priority || 0) - (b.priority || 0))
@@ -1029,10 +1060,9 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
           priority: 1,
         }]);
       }
-      setIsInitialized(true);
       setLastRound(currentRound);
     }
-  }, [currentRound, teamId]); // Only depend on currentRound and teamId, not decisions
+  }, [currentRound, teamId, decisions]); // Include decisions to load initial data
 
   const addRow = () => {
     setRows([...rows, {
@@ -1402,14 +1432,40 @@ function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, remov
 
 // Trucking Table Component
 function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmitted, onSave, locations, regions }: any) {
-  const [rows, setRows] = useState<any[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [rows, setRows] = useState<any[]>(() => {
+    // Initialize from existing bookings on component mount
+    const existingRows = bookings
+      .filter((b: any) => b.teamId === teamId && b.round === currentRound)
+      .map((b: any) => ({
+        id: `${b.fromLocationId}-${b.toLocationId}-${b.tdp}`,
+        regionId: locations.find((l: any) => l.id === b.fromLocationId)?.regionId || '',
+        sourceId: b.fromLocationId || '',
+        destinationId: b.toLocationId || '',
+        tdp: b.tdp || 1,
+        trucks30P: b.truckType === '30' ? b.numberOfTrucks : 0,
+        trucks60P: b.truckType === '60' ? b.numberOfTrucks : 0,
+      }));
+    
+    if (existingRows.length > 0) {
+      return existingRows;
+    } else {
+      return [{
+        id: `new-${Date.now()}-${Math.random()}`,
+        regionId: regions[0]?.id || '',
+        sourceId: '',
+        destinationId: '',
+        tdp: 1,
+        trucks30P: 0,
+        trucks60P: 0,
+      }];
+    }
+  });
+  
   const [lastRound, setLastRound] = useState(currentRound);
 
-  // Initialize rows only when component mounts or round changes
+  // Re-initialize only when round changes
   useEffect(() => {
-    // Only initialize if not already done, or if round has changed
-    if (!isInitialized || currentRound !== lastRound) {
+    if (currentRound !== lastRound) {
       const existingRows = bookings
         .filter((b: any) => b.teamId === teamId && b.round === currentRound)
         .map((b: any) => ({
@@ -1435,10 +1491,9 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
           trucks60P: 0,
         }]);
       }
-      setIsInitialized(true);
       setLastRound(currentRound);
     }
-  }, [currentRound, teamId]); // Only depend on currentRound and teamId, not bookings
+  }, [currentRound, teamId, bookings]); // Include bookings to load initial data
 
   const addRow = () => {
     setRows([...rows, {
@@ -1691,8 +1746,46 @@ function ProductionTable({
   regions,
   categories
 }: any) {
-  const [rows, setRows] = useState<any[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [rows, setRows] = useState<any[]>(() => {
+    // Initialize from existing decisions on component mount
+    const existingRows = decisions
+      .filter((d: any) => d.teamId === teamId && d.round === currentRound)
+      .sort((a: any, b: any) => (a.priority || 0) - (b.priority || 0))
+      .map((d: any, index: number) => {
+        const line = productionLines.find((l: any) => l.id === d.productionLineId);
+        const factory = locations.find((loc: any) => loc.id === line?.factoryId);
+        const product = products.find((p: any) => p.id === d.productId);
+        
+        return {
+          id: d.id || `existing-${index}`,
+          priority: index + 1,
+          regionId: factory?.regionId || '',
+          factoryId: line?.factoryId || '',
+          tdp: d.tdp || 1,
+          categoryId: product?.categoryId || '',
+          productId: d.productId || '',
+          productionLineId: d.productionLineId || '',
+          quantity: d.quantity || 0,
+        };
+      });
+    
+    if (existingRows.length > 0) {
+      return existingRows;
+    } else {
+      return [{
+        id: `new-${Date.now()}-${Math.random()}`,
+        priority: 1,
+        regionId: regions[0]?.id || '',
+        factoryId: '',
+        tdp: 1,
+        categoryId: categories[0]?.id || '',
+        productId: '',
+        productionLineId: '',
+        quantity: 0,
+      }];
+    }
+  });
+  
   const [lastRound, setLastRound] = useState(currentRound);
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -1701,10 +1794,9 @@ function ProductionTable({
     })
   );
 
-  // Initialize rows only when component mounts or round changes
+  // Re-initialize only when round changes
   useEffect(() => {
-    // Only initialize if not already done, or if round has changed
-    if (!isInitialized || currentRound !== lastRound) {
+    if (currentRound !== lastRound) {
       const existingRows = decisions
         .filter((d: any) => d.teamId === teamId && d.round === currentRound)
         .sort((a: any, b: any) => (a.priority || 0) - (b.priority || 0))
@@ -1741,10 +1833,9 @@ function ProductionTable({
           quantity: 0,
         }]);
       }
-      setIsInitialized(true);
       setLastRound(currentRound);
     }
-  }, [currentRound, teamId]); // Only depend on currentRound and teamId, not decisions
+  }, [currentRound, teamId, decisions]); // Include decisions to load initial data
 
   const addRow = () => {
     setRows([...rows, {
