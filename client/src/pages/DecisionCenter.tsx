@@ -187,39 +187,18 @@ export default function DecisionCenter() {
 
   const saveProductionMutation = useMutation({
     mutationFn: async (data: any) => {
-      console.log('Production save data:', data);
-      try {
-        const res = await fetch(`/api/games/${gameId}/production`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            ...data,
-            tdp: parseInt(data.tdp),
-            quantity: parseInt(data.quantity) || 0,
-            priority: parseInt(data.priority) || 1,
-          }),
-        });
-        
-        const responseData = await res.json();
-        
-        if (!res.ok) {
-          console.error('Production save error response:', responseData);
-          throw new Error(responseData.message || 'Failed to save production decision');
-        }
-        
-        return responseData;
-      } catch (error) {
-        console.error('Production save error:', error);
-        throw error;
-      }
+      const res = await apiRequest("POST", `/api/games/${gameId}/production`, {
+        ...data,
+        tdp: parseInt(data.tdp),
+        quantity: parseInt(data.quantity) || 0,
+        priority: parseInt(data.priority) || 1,
+      });
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "production"] });
     },
     onError: (error: any) => {
-      console.error('Production mutation error:', error);
       toast({ 
         title: "Error saving production", 
         description: error.message || "Failed to save production decision", 
