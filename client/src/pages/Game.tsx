@@ -440,6 +440,40 @@ export default function Game() {
             </div>
 
             <div className="flex items-center gap-2">
+              {hasRound1Results && (
+                <>
+                  <TabButton
+                    active={true}
+                    onClick={() => navigate(`/game/${gameId}`)}
+                    icon={<LayoutDashboard className="h-4 w-4" />}
+                    label="Dashboard"
+                    testId="tab-dashboard"
+                  />
+                  <TabButton
+                    active={false}
+                    onClick={() => navigate(`/game/${gameId}/analytics`)}
+                    icon={<LayoutDashboard className="h-4 w-4" />}
+                    label="Analytics"
+                    testId="tab-analytics"
+                  />
+                  <TabButton
+                    active={false}
+                    onClick={() => navigate(`/game/${gameId}/comparison`)}
+                    icon={<LayoutDashboard className="h-4 w-4" />}
+                    label="Comparison"
+                    testId="tab-comparison"
+                  />
+                  {game.currentRound > 1 && (
+                    <TabButton
+                      active={false}
+                      onClick={() => navigate(`/game/${gameId}/results/${game.currentRound - 1}`)}
+                      icon={<FileText className="h-4 w-4" />}
+                      label={`Round ${game.currentRound - 1} Results`}
+                      testId="tab-results"
+                    />
+                  )}
+                </>
+              )}
               <TabButton
                 active={false}
                 onClick={() => navigate(`/game/${gameId}/decisions`)}
