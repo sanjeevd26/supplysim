@@ -111,6 +111,29 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
         </TabsList>
 
         <TabsContent value="company" className="mt-6 space-y-6">
+          {/* Team Filter for Admins */}
+          {isAdmin && (
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle>Team Selection</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Select value={selectedTeamId} onValueChange={setSelectedTeamId}>
+                  <SelectTrigger className="w-64" data-testid="select-team">
+                    <SelectValue placeholder="Select a team" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {teams.map(team => (
+                      <SelectItem key={team.id} value={team.id} data-testid={`option-team-${team.id}`}>
+                        {team.teamName} {team.isAI ? '(AI)' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Company KPIs from Dashboard */}
           {displayTeam && (
             <div className="space-y-4">
