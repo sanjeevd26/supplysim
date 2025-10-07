@@ -1642,6 +1642,7 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-16 text-center">#</TableHead>
               <TableHead className="w-36">Region</TableHead>
               <TableHead className="w-40">Source</TableHead>
               <TableHead className="w-40">Destination</TableHead>
@@ -1654,6 +1655,7 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
           <TableBody>
             {rows.map((row: any, index: number) => (
               <TableRow key={row.id} data-testid={`row-trucking-${index}`}>
+                <TableCell className="text-center text-sm text-muted-foreground">{index + 1}</TableCell>
                 <TableCell className="p-1">
                   <Select
                     value={row.regionId}
