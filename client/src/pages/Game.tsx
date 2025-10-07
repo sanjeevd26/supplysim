@@ -41,7 +41,20 @@ export default function Game() {
   });
 
   const { data: round1Results = [] } = useQuery<any[]>({
-    queryKey: [`/api/games/${gameId}/results?round=1`],
+    queryKey: ['/api/games', gameId, 'results', 1],
+    queryFn: async () => {
+      const res = await fetch(`/api/games/${gameId}/results?round=1`, {
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        if (res.status === 403) {
+          // Results not published yet - return empty array
+          return [];
+        }
+        throw new Error('Failed to fetch results');
+      }
+      return res.json();
+    },
     enabled: !!gameId,
   });
 

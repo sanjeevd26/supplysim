@@ -28,13 +28,13 @@ export default function RoundPublicationManager({ gameId, currentRound }: RoundP
     enabled: !!gameId,
   });
 
-  // Check which rounds have results
+  // Check which rounds have results  
   const { data: roundsWithResults = [] } = useQuery({
     queryKey: ["/api/games", gameId, "rounds-with-results"],
     queryFn: async () => {
       // Check each round up to current round for results
       const rounds = [];
-      for (let round = 1; round < currentRound; round++) {
+      for (let round = 1; round <= currentRound; round++) {
         try {
           const res = await fetch(`/api/games/${gameId}/results?round=${round}`, {
             credentials: "include",
@@ -44,6 +44,9 @@ export default function RoundPublicationManager({ gameId, currentRound }: RoundP
             if (results.length > 0) {
               rounds.push(round);
             }
+          } else if (res.status === 403) {
+            // Results exist but not published - still count this round
+            rounds.push(round);
           }
         } catch {
           // Ignore errors for individual rounds
@@ -51,7 +54,7 @@ export default function RoundPublicationManager({ gameId, currentRound }: RoundP
       }
       return rounds;
     },
-    enabled: !!gameId && currentRound > 1,
+    enabled: !!gameId && currentRound >= 1,
   });
 
   const publishMutation = useMutation({
