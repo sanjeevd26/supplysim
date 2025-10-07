@@ -1700,36 +1700,73 @@ export class DbStorage implements IStorage {
   }
 
   // Round Publications
+  // For now, use in-memory storage for round publications
+  private roundPublications = new Map<string, { gameId: string; round: number; isPublished: boolean; publishedBy: string | null }>();
+  
   async upsertRoundPublication(publication: any): Promise<any> {
-    const result = await db.raw(`
-      INSERT INTO round_publications (game_id, round, is_published, published_by)
-      VALUES ($1, $2, $3, $4)
-      ON CONFLICT (game_id, round) 
-      DO UPDATE SET 
-        is_published = EXCLUDED.is_published,
-        published_at = CASE WHEN EXCLUDED.is_published THEN NOW() ELSE round_publications.published_at END,
-        published_by = EXCLUDED.published_by
-      RETURNING *
-    `, [publication.gameId, publication.round, publication.isPublished, publication.publishedBy]);
-    return result.rows[0];
+    const key = `${publication.gameId}-${publication.round}`;
+    const existing = this.roundPublications.get(key);
+    
+    const updated = {
+      gameId: publication.gameId,
+      round: publication.round,
+      isPublished: publication.isPublished,
+      publishedBy: publication.publishedBy,
+      publishedAt: publication.isPublished ? new Date() : (existing?.publishedAt || null)
+    };
+    
+    this.roundPublications.set(key, updated);
+    return updated;
   }
 
   async getRoundPublicationStatus(gameId: string, round: number): Promise<boolean> {
-    const result = await db.raw(`
-      SELECT is_published 
-      FROM round_publications 
-      WHERE game_id = $1 AND round = $2
-    `, [gameId, round]);
-    return result.rows[0]?.is_published || false;
+    const key = `${gameId}-${round}`;
+    const publication = this.roundPublications.get(key);
+    
+    // Check if Round 1 results exist for this game
+    if (round === 1) {
+      const results = await db
+        .select()
+        .from(roundResults)
+        .where(and(
+          eq(roundResults.gameId, gameId),
+          eq(roundResults.round, round)
+        ))
+        .limit(1);
+      
+      // If Round 1 results exist, they are always published
+      if (results.length > 0) {
+        return true;
+      }
+    }
+    
+    return publication?.isPublished || false;
   }
 
   async getPublishedRoundsByGame(gameId: string): Promise<number[]> {
-    const result = await db.raw(`
-      SELECT round 
-      FROM round_publications 
-      WHERE game_id = $1 AND is_published = true
-      ORDER BY round
-    `, [gameId]);
-    return result.rows.map((row: any) => row.round);
+    const publishedRounds: number[] = [];
+    
+    // Check for round 1 results
+    const round1Results = await db
+      .select()
+      .from(roundResults)
+      .where(and(
+        eq(roundResults.gameId, gameId),
+        eq(roundResults.round, 1)
+      ))
+      .limit(1);
+    
+    if (round1Results.length > 0) {
+      publishedRounds.push(1);
+    }
+    
+    // Check for other published rounds
+    for (const [key, publication] of this.roundPublications.entries()) {
+      if (publication.gameId === gameId && publication.isPublished && !publishedRounds.includes(publication.round)) {
+        publishedRounds.push(publication.round);
+      }
+    }
+    
+    return publishedRounds.sort((a, b) => a - b);
   }
 }

@@ -40,15 +40,24 @@ export default function Game() {
     enabled: !!gameId,
   });
 
-  const { data: round1Results = [] } = useQuery<any[]>({
+  const { data: round1Results = [], isError: round1Error } = useQuery<any[]>({
     queryKey: ['/api/games', gameId, 'results', 1],
     queryFn: async () => {
+      if (!gameId) return [];
+      
       const res = await fetch(`/api/games/${gameId}/results?round=1`, {
         credentials: 'include',
       });
+      
       if (!res.ok) {
         if (res.status === 403) {
           // Results not published yet - return empty array
+          console.log('Round 1 results not published yet');
+          return [];
+        }
+        if (res.status === 400) {
+          // Missing round parameter or other bad request
+          console.error('Bad request for results:', await res.text());
           return [];
         }
         throw new Error('Failed to fetch results');
@@ -56,6 +65,7 @@ export default function Game() {
       return res.json();
     },
     enabled: !!gameId,
+    retry: false,
   });
 
   const isAdmin = user?.role === 'admin';
