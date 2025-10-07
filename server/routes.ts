@@ -3294,8 +3294,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get the stored inventory for Round 1, TDP 1 (the initial starting inventory)
       const inventoryRecords = await storage.getLocationInventoryByGameRoundTDP(gameId, 1, 1);
       
-      // Get teams for this game
-      const teams = await storage.getTeamsByGame(gameId);
+      // Get teams, locations, products, categories, and regions for enriching the data
+      const [teams, locations, products, categories, regions] = await Promise.all([
+        storage.getTeamsByGame(gameId),
+        storage.getLocationsByGame(gameId),
+        storage.getProductsByGame(gameId),
+        storage.getCategoriesByGame(gameId),
+        storage.getRegionsByGame(gameId)
+      ]);
+      
+      // Create lookup maps
+      const locationMap = new Map(locations.map(l => [l.id, l]));
+      const productMap = new Map(products.map(p => [p.id, p]));
+      const categoryMap = new Map(categories.map(c => [c.id, c]));
+      const regionMap = new Map(regions.map(r => [r.id, r]));
       
       // Format the response to match the expected structure
       // Aggregate inventory across all teams (they all have the same starting values)
@@ -3309,15 +3321,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Convert to array format
+      // Convert to array format with enriched data
       const startingInventory = [];
       for (const [key, quantity] of Array.from(inventoryByLocationProduct.entries())) {
         const [locationId, productId] = key.split('-');
-        startingInventory.push({
-          locationId,
-          productId,
-          quantity
-        });
+        const location = locationMap.get(locationId);
+        const product = productMap.get(productId);
+        
+        if (location && product) {
+          const category = categoryMap.get(product.categoryId);
+          const region = regionMap.get(location.regionId);
+          
+          startingInventory.push({
+            locationId,
+            locationName: location.name,
+            locationType: location.type,
+            regionId: location.regionId,
+            regionName: region?.name || '',
+            productId,
+            productName: product.name,
+            categoryId: product.categoryId,
+            categoryName: category?.name || '',
+            quantity
+          });
+        }
       }
       
       res.json(startingInventory);
