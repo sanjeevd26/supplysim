@@ -71,6 +71,28 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
     daysOnHand: 0,
   };
 
+  // Helper function to get performance-based background color
+  const getPerformanceColor = (metric: string, value: number, allValues: number[]) => {
+    const max = Math.max(...allValues);
+    const min = Math.min(...allValues);
+    const avg = allValues.reduce((a, b) => a + b, 0) / allValues.length;
+    
+    // Metrics where higher is better
+    const higherIsBetter = ['revenue', 'score', 'serviceLevel', 'forecastAccuracy', 'grossMargin', 'marketShare', 'capacityUtilization', 'priceRealization'];
+    // Metrics where lower is better
+    const lowerIsBetter = ['costToServe', 'spotReliance', 'daysOnHand'];
+    
+    if (higherIsBetter.includes(metric)) {
+      if (value >= avg * 1.1 || value === max) return 'bg-green-50';
+      if (value <= avg * 0.9 || value === min) return 'bg-red-50';
+    } else if (lowerIsBetter.includes(metric)) {
+      if (value <= avg * 0.9 || value === min) return 'bg-green-50';
+      if (value >= avg * 1.1 || value === max) return 'bg-red-50';
+    }
+    
+    return '';
+  };
+
   return (
     <div className="space-y-6">
       {/* Round Filter */}
@@ -265,108 +287,153 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="font-semibold">Metric</TableHead>
-                          {sortedResults.map((result: any, index: number) => (
-                            <TableHead key={result.id} className="text-center" data-testid={`header-team-${result.teamId}`}>
-                              <div className="flex flex-col items-center gap-1">
-                                <Badge variant={index === 0 ? "default" : index < 3 ? "secondary" : "outline"} className="mb-1">
-                                  #{index + 1}
-                                </Badge>
-                                <span className="font-semibold">{getTeamName(result.teamId)}</span>
-                                <span className="text-xs text-muted-foreground">{result.isAI ? 'AI' : 'Human'}</span>
-                              </div>
-                            </TableHead>
-                          ))}
+                          <TableHead className="font-semibold w-40">Metric</TableHead>
+                          {sortedResults.map((result: any, index: number) => {
+                            const team = teams.find(t => t.id === result.teamId);
+                            return (
+                              <TableHead key={result.id} className="text-center min-w-[120px]" data-testid={`header-team-${result.teamId}`}>
+                                <div className="flex flex-col items-center gap-0.5">
+                                  <div className="text-2xl">{index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}</div>
+                                  <div className="font-semibold text-sm">{getTeamName(result.teamId)}</div>
+                                  <div className="text-xs text-muted-foreground">{team?.isAI ? 'AI' : 'Human'}</div>
+                                </div>
+                              </TableHead>
+                            );
+                          })}
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         <TableRow>
                           <TableCell className="font-medium">Revenue</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`revenue-${result.id}`} className="text-center" data-testid={`cell-revenue-${result.teamId}`}>
-                              ${(result.revenue / 1000000).toFixed(2)}M
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.revenue);
+                            const bgColor = getPerformanceColor('revenue', result.revenue, values);
+                            return (
+                              <TableCell key={`revenue-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-revenue-${result.teamId}`}>
+                                ${(result.revenue / 1000000).toFixed(2)}M
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Composite Score</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`score-${result.id}`} className="text-center" data-testid={`cell-score-${result.teamId}`}>
-                              {result.score.toFixed(2)}
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.score);
+                            const bgColor = getPerformanceColor('score', result.score, values);
+                            return (
+                              <TableCell key={`score-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-score-${result.teamId}`}>
+                                {result.score.toFixed(2)}
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Service Level</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`service-${result.id}`} className="text-center" data-testid={`cell-service-level-${result.teamId}`}>
-                              {result.serviceLevel.toFixed(1)}%
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.serviceLevel);
+                            const bgColor = getPerformanceColor('serviceLevel', result.serviceLevel, values);
+                            return (
+                              <TableCell key={`service-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-service-level-${result.teamId}`}>
+                                {result.serviceLevel.toFixed(1)}%
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Forecast Accuracy</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`forecast-${result.id}`} className="text-center" data-testid={`cell-forecast-accuracy-${result.teamId}`}>
-                              {result.forecastAccuracy.toFixed(1)}%
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.forecastAccuracy);
+                            const bgColor = getPerformanceColor('forecastAccuracy', result.forecastAccuracy, values);
+                            return (
+                              <TableCell key={`forecast-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-forecast-accuracy-${result.teamId}`}>
+                                {result.forecastAccuracy.toFixed(1)}%
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Gross Margin</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`margin-${result.id}`} className="text-center" data-testid={`cell-gross-margin-${result.teamId}`}>
-                              {result.grossMargin.toFixed(1)}%
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.grossMargin);
+                            const bgColor = getPerformanceColor('grossMargin', result.grossMargin, values);
+                            return (
+                              <TableCell key={`margin-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-gross-margin-${result.teamId}`}>
+                                {result.grossMargin.toFixed(1)}%
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Market Share</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`market-${result.id}`} className="text-center" data-testid={`cell-market-share-${result.teamId}`}>
-                              {result.marketShare.toFixed(1)}%
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.marketShare);
+                            const bgColor = getPerformanceColor('marketShare', result.marketShare, values);
+                            return (
+                              <TableCell key={`market-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-market-share-${result.teamId}`}>
+                                {result.marketShare.toFixed(1)}%
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Days on Hand</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`doh-${result.id}`} className="text-center" data-testid={`cell-days-on-hand-${result.teamId}`}>
-                              {result.daysOnHand.toFixed(1)}
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.daysOnHand);
+                            const bgColor = getPerformanceColor('daysOnHand', result.daysOnHand, values);
+                            return (
+                              <TableCell key={`doh-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-days-on-hand-${result.teamId}`}>
+                                {result.daysOnHand.toFixed(1)}
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Capacity Utilization</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`capacity-${result.id}`} className="text-center" data-testid={`cell-capacity-utilization-${result.teamId}`}>
-                              {result.capacityUtilization.toFixed(1)}%
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.capacityUtilization);
+                            const bgColor = getPerformanceColor('capacityUtilization', result.capacityUtilization, values);
+                            return (
+                              <TableCell key={`capacity-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-capacity-utilization-${result.teamId}`}>
+                                {result.capacityUtilization.toFixed(1)}%
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Cost to Serve</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`cost-${result.id}`} className="text-center" data-testid={`cell-cost-to-serve-${result.teamId}`}>
-                              ${result.costToServe.toFixed(2)}
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.costToServe);
+                            const bgColor = getPerformanceColor('costToServe', result.costToServe, values);
+                            return (
+                              <TableCell key={`cost-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-cost-to-serve-${result.teamId}`}>
+                                ${result.costToServe.toFixed(2)}
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Price Realization</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`price-${result.id}`} className="text-center" data-testid={`cell-price-realization-${result.teamId}`}>
-                              {result.priceRealization.toFixed(1)}%
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.priceRealization);
+                            const bgColor = getPerformanceColor('priceRealization', result.priceRealization, values);
+                            return (
+                              <TableCell key={`price-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-price-realization-${result.teamId}`}>
+                                {result.priceRealization.toFixed(1)}%
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                         <TableRow>
                           <TableCell className="font-medium">Spot Reliance</TableCell>
-                          {sortedResults.map((result: any) => (
-                            <TableCell key={`spot-${result.id}`} className="text-center" data-testid={`cell-spot-reliance-${result.teamId}`}>
-                              {result.spotReliance.toFixed(1)}%
-                            </TableCell>
-                          ))}
+                          {sortedResults.map((result: any) => {
+                            const values = sortedResults.map(r => r.spotReliance);
+                            const bgColor = getPerformanceColor('spotReliance', result.spotReliance, values);
+                            return (
+                              <TableCell key={`spot-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-spot-reliance-${result.teamId}`}>
+                                {result.spotReliance.toFixed(1)}%
+                              </TableCell>
+                            );
+                          })}
                         </TableRow>
                       </TableBody>
                     </Table>
