@@ -427,19 +427,22 @@ export default function Briefing() {
                       <h3 className="text-xl font-semibold mb-4">{region.name}</h3>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {regionFactories.map(factory => {
-                          const lines = productionLines?.filter(l => l.factoryId === factory.id) || [];
+                          const lines = productionLines?.filter(l => l.factoryId === factory.id)
+                            .sort((a, b) => a.name.localeCompare(b.name)) || [];
                           
                           return (
                             <div key={factory.id} className="border rounded-lg p-4">
                               <h4 className="font-medium mb-3 text-center">{factory.name}</h4>
                               <div className="space-y-3">
-                                {lines.map((line, idx) => {
+                                {lines.map((line) => {
                                   const isDedicated = line.productIds.length === 1;
+                                  // Extract the line number from the name (e.g., "PL1" -> "Line 1")
+                                  const lineNumber = line.name.replace('PL', 'Line ');
                                   
                                   return (
                                     <div key={line.id} className="border rounded p-3">
                                       <div className="flex justify-between items-center mb-2">
-                                        <span className="font-medium text-sm">Line {idx + 1}</span>
+                                        <span className="font-medium text-sm">{lineNumber}</span>
                                         <Badge variant={isDedicated ? 'default' : 'secondary'} className="text-xs">
                                           {isDedicated ? 'Dedicated' : 'Flexible'}
                                         </Badge>
