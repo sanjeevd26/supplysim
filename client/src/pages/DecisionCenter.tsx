@@ -187,6 +187,7 @@ export default function DecisionCenter() {
 
   const saveProductionMutation = useMutation({
     mutationFn: async (data: any) => {
+      console.log('Production save data:', data);
       const res = await apiRequest("POST", `/api/games/${gameId}/production`, {
         ...data,
         tdp: parseInt(data.tdp),
@@ -197,6 +198,14 @@ export default function DecisionCenter() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "production"] });
+    },
+    onError: (error: any) => {
+      console.error('Production save error:', error);
+      toast({ 
+        title: "Error", 
+        description: error.message || "Failed to save production decision", 
+        variant: "destructive" 
+      });
     },
   });
 
@@ -1116,8 +1125,10 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     
     setRows(newRows);
     
-    // Auto-save the row
-    saveRow(newRows[index]);
+    // Only save if all required fields are present
+    if (newRows[index].sourceId && newRows[index].destinationId && newRows[index].productId) {
+      saveRow(newRows[index]);
+    }
   };
 
   const saveRow = (row: any) => {
@@ -1539,8 +1550,10 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
     
     setRows(newRows);
     
-    // Auto-save the row
-    saveRow(newRows[index]);
+    // Only save if all required fields are present and there are trucks to save
+    if (newRows[index].sourceId && newRows[index].destinationId && (newRows[index].trucks30P > 0 || newRows[index].trucks60P > 0)) {
+      saveRow(newRows[index]);
+    }
   };
 
   const removeRow = (index: number) => {
@@ -1890,7 +1903,11 @@ function ProductionTable({
     }
     
     setRows(newRows);
-    saveRow(newRows[index]);
+    
+    // Only save if all required fields are present and we're updating quantity or other final fields
+    if (newRows[index].factoryId && newRows[index].productId && newRows[index].productionLineId) {
+      saveRow(newRows[index]);
+    }
   };
 
   const removeRow = (index: number) => {
