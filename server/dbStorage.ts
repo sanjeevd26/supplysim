@@ -24,11 +24,12 @@ import {
   type TruckBooking, type InsertTruckBooking,
   type RoundSubmission, type InsertRoundSubmission,
   type LocationDiagramState, type InsertLocationDiagramState,
+  type RoundPublication, type InsertRoundPublication,
   users, games, gameTemplates, teams, participants, forecasts, pricing, distribution,
   roundResults, regions, categories, products, locations, productionLines,
   routes, salesHistory, productionDecisions, factoryInventory, locationInventory, productionResults,
   distributionResults, salesResults,
-  truckBookings, roundSubmissions, locationDiagramState
+  truckBookings, roundSubmissions, locationDiagramState, roundPublications
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -1700,30 +1701,64 @@ export class DbStorage implements IStorage {
   }
 
   // Round Publications
-  // For now, use in-memory storage for round publications
-  private roundPublications = new Map<string, { gameId: string; round: number; isPublished: boolean; publishedBy: string | null }>();
-  
   async upsertRoundPublication(publication: any): Promise<any> {
-    const key = `${publication.gameId}-${publication.round}`;
-    const existing = this.roundPublications.get(key);
+    // Check if publication already exists
+    const existing = await db
+      .select()
+      .from(roundPublications)
+      .where(and(
+        eq(roundPublications.gameId, publication.gameId),
+        eq(roundPublications.round, publication.round)
+      ))
+      .limit(1);
     
-    const updated = {
-      gameId: publication.gameId,
-      round: publication.round,
-      isPublished: publication.isPublished,
-      publishedBy: publication.publishedBy,
-      publishedAt: publication.isPublished ? new Date() : (existing?.publishedAt || null)
-    };
-    
-    this.roundPublications.set(key, updated);
-    return updated;
+    if (existing.length > 0) {
+      // Update existing publication
+      const [updated] = await db
+        .update(roundPublications)
+        .set({
+          isPublished: publication.isPublished,
+          publishedBy: publication.publishedBy,
+          publishedAt: publication.isPublished ? new Date() : null
+        })
+        .where(and(
+          eq(roundPublications.gameId, publication.gameId),
+          eq(roundPublications.round, publication.round)
+        ))
+        .returning();
+      return updated;
+    } else {
+      // Create new publication record
+      const [created] = await db
+        .insert(roundPublications)
+        .values({
+          gameId: publication.gameId,
+          round: publication.round,
+          isPublished: publication.isPublished || false,
+          publishedBy: publication.publishedBy || null,
+          publishedAt: publication.isPublished ? new Date() : null
+        })
+        .returning();
+      return created;
+    }
   }
 
   async getRoundPublicationStatus(gameId: string, round: number): Promise<boolean> {
-    const key = `${gameId}-${round}`;
-    const publication = this.roundPublications.get(key);
+    // Check database for publication status
+    const publication = await db
+      .select()
+      .from(roundPublications)
+      .where(and(
+        eq(roundPublications.gameId, gameId),
+        eq(roundPublications.round, round)
+      ))
+      .limit(1);
     
-    // Check if Round 1 results exist for this game
+    if (publication.length > 0 && publication[0].isPublished) {
+      return true;
+    }
+    
+    // Check if Round 1 results exist for this game (auto-published for backward compatibility)
     if (round === 1) {
       const results = await db
         .select()
@@ -1734,36 +1769,58 @@ export class DbStorage implements IStorage {
         ))
         .limit(1);
       
-      // If Round 1 results exist, they are always published
-      if (results.length > 0) {
+      // If Round 1 results exist and no publication record, they are auto-published
+      if (results.length > 0 && publication.length === 0) {
+        // Create auto-published record for Round 1
+        await this.upsertRoundPublication({
+          gameId,
+          round: 1,
+          isPublished: true,
+          publishedBy: null
+        });
         return true;
       }
     }
     
-    return publication?.isPublished || false;
+    return false;
   }
 
   async getPublishedRoundsByGame(gameId: string): Promise<number[]> {
     const publishedRounds: number[] = [];
     
-    // Check for round 1 results
-    const round1Results = await db
+    // Get all published rounds from database
+    const publications = await db
       .select()
-      .from(roundResults)
+      .from(roundPublications)
       .where(and(
-        eq(roundResults.gameId, gameId),
-        eq(roundResults.round, 1)
-      ))
-      .limit(1);
+        eq(roundPublications.gameId, gameId),
+        eq(roundPublications.isPublished, true)
+      ));
     
-    if (round1Results.length > 0) {
-      publishedRounds.push(1);
+    for (const pub of publications) {
+      publishedRounds.push(pub.round);
     }
     
-    // Check for other published rounds
-    for (const [key, publication] of this.roundPublications.entries()) {
-      if (publication.gameId === gameId && publication.isPublished && !publishedRounds.includes(publication.round)) {
-        publishedRounds.push(publication.round);
+    // Check for round 1 results (auto-published for backward compatibility)
+    if (!publishedRounds.includes(1)) {
+      const round1Results = await db
+        .select()
+        .from(roundResults)
+        .where(and(
+          eq(roundResults.gameId, gameId),
+          eq(roundResults.round, 1)
+        ))
+        .limit(1);
+      
+      if (round1Results.length > 0) {
+        publishedRounds.push(1);
+        // Create auto-published record
+        await this.upsertRoundPublication({
+          gameId,
+          round: 1,
+          isPublished: true,
+          publishedBy: null
+        });
       }
     }
     
