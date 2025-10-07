@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, CheckCircle2, AlertCircle, Save, GripVertical } from "lucide-react";
+import { ArrowLeft, CheckCircle2, AlertCircle, Save, GripVertical, Trash2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1110,6 +1110,16 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
     });
   };
 
+  const removeRow = (index: number) => {
+    const newRows = rows.filter((_: any, i: number) => i !== index);
+    // Update priorities
+    const updatedRows = newRows.map((row: any, idx: number) => ({
+      ...row,
+      priority: idx + 1
+    }));
+    setRows(updatedRows);
+  };
+
   const handleDragEnd = (event: any) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -1186,6 +1196,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                   <TableHead className="w-40">Product</TableHead>
                   <TableHead className="w-32">Type of Truck</TableHead>
                   <TableHead className="w-28">Quantity</TableHead>
+                  <TableHead className="w-16"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1197,6 +1208,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                     index={index}
                     isSubmitted={isSubmitted}
                     updateRow={updateRow}
+                    removeRow={removeRow}
                     regions={regions}
                     getSourceOptions={getSourceOptions}
                     getDestinationOptions={getDestinationOptions}
@@ -1222,7 +1234,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
   );
 }
 
-function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, regions, getSourceOptions, getDestinationOptions, getProductOptions }: any) {
+function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, removeRow, regions, getSourceOptions, getDestinationOptions, getProductOptions }: any) {
   const {
     attributes,
     listeners,
@@ -1365,6 +1377,18 @@ function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, regio
           data-testid={`input-quantity-${index}`}
         />
       </TableCell>
+      <TableCell className="p-1">
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={() => removeRow(index)}
+          disabled={isSubmitted}
+          data-testid={`button-delete-distribution-${index}`}
+          className="h-8 w-8"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </TableCell>
     </TableRow>
   );
 }
@@ -1450,6 +1474,11 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
     saveRow(newRows[index]);
   };
 
+  const removeRow = (index: number) => {
+    const newRows = rows.filter((_: any, i: number) => i !== index);
+    setRows(newRows);
+  };
+
   const saveRow = (row: any) => {
     if (!row.sourceId || !row.destinationId) return;
     
@@ -1511,6 +1540,7 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
               <TableHead className="w-28">TDP</TableHead>
               <TableHead className="w-32">30P Trucks</TableHead>
               <TableHead className="w-32">60P Trucks</TableHead>
+              <TableHead className="w-16"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -1601,6 +1631,18 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
                     disabled={isSubmitted}
                     data-testid={`input-60p-${index}`}
                   />
+                </TableCell>
+                <TableCell className="p-1">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => removeRow(index)}
+                    disabled={isSubmitted}
+                    data-testid={`button-delete-trucking-${index}`}
+                    className="h-8 w-8"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -1738,6 +1780,16 @@ function ProductionTable({
     saveRow(newRows[index]);
   };
 
+  const removeRow = (index: number) => {
+    const newRows = rows.filter((_: any, i: number) => i !== index);
+    // Update priorities
+    const updatedRows = newRows.map((row: any, idx: number) => ({
+      ...row,
+      priority: idx + 1
+    }));
+    setRows(updatedRows);
+  };
+
   const saveRow = (row: any) => {
     if (!row.factoryId || !row.productId || !row.productionLineId) return;
     
@@ -1833,6 +1885,7 @@ function ProductionTable({
                   <TableHead className="w-40">Product</TableHead>
                   <TableHead className="w-40">Production Line</TableHead>
                   <TableHead className="w-32">Quantity</TableHead>
+                  <TableHead className="w-16"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1844,6 +1897,7 @@ function ProductionTable({
                     index={index}
                     isSubmitted={isSubmitted}
                     updateRow={updateRow}
+                    removeRow={removeRow}
                     regions={regions}
                     getFactoryOptions={getFactoryOptions}
                     getCategoryOptions={getCategoryOptions}
@@ -1870,7 +1924,7 @@ function ProductionTable({
   );
 }
 
-function SortableRow({ id, row, index, isSubmitted, updateRow, regions, getFactoryOptions, getCategoryOptions, getProductOptions, getProductionLineOptions }: any) {
+function SortableRow({ id, row, index, isSubmitted, updateRow, removeRow, regions, getFactoryOptions, getCategoryOptions, getProductOptions, getProductionLineOptions }: any) {
   const {
     attributes,
     listeners,
@@ -2013,6 +2067,18 @@ function SortableRow({ id, row, index, isSubmitted, updateRow, regions, getFacto
           disabled={isSubmitted}
           data-testid={`input-quantity-${index}`}
         />
+      </TableCell>
+      <TableCell className="p-1">
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={() => removeRow(index)}
+          disabled={isSubmitted}
+          data-testid={`button-delete-production-${index}`}
+          className="h-8 w-8"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
       </TableCell>
     </TableRow>
   );
