@@ -3286,28 +3286,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Starting Inventory Calculation
+  // Starting Inventory - Retrieve stored values for Round 1, TDP 1
   app.get('/api/games/:gameId/starting-inventory', requireAuth, async (req, res) => {
     try {
       const gameId = req.params.gameId;
       
-      // Fetch all required data
-      const [locations, products, regions, salesHistory, productionLines] = await Promise.all([
-        storage.getLocationsByGame(gameId),
-        storage.getProductsByGame(gameId),
-        storage.getRegionsByGame(gameId),
-        storage.getSalesHistoryByGame(gameId),
-        storage.getProductionLinesByGame(gameId),
-      ]);
+      // Get the stored inventory for Round 1, TDP 1 (the initial starting inventory)
+      const inventoryRecords = await storage.getLocationInventoryByGameRoundTDP(gameId, 1, 1);
       
-      // Calculate starting inventory
-      const startingInventory = calculateStartingInventory(
-        locations,
-        products,
-        regions,
-        salesHistory,
-        productionLines
-      );
+      // Get teams for this game
+      const teams = await storage.getTeamsByGame(gameId);
+      
+      // Format the response to match the expected structure
+      // Aggregate inventory across all teams (they all have the same starting values)
+      const inventoryByLocationProduct = new Map<string, number>();
+      
+      for (const record of inventoryRecords) {
+        const key = `${record.locationId}-${record.productId}`;
+        // Since all teams have same starting inventory, just take the first team's values
+        if (teams.length > 0 && record.teamId === teams[0].id) {
+          inventoryByLocationProduct.set(key, record.quantity);
+        }
+      }
+      
+      // Convert to array format
+      const startingInventory = [];
+      for (const [key, quantity] of Array.from(inventoryByLocationProduct.entries())) {
+        const [locationId, productId] = key.split('-');
+        startingInventory.push({
+          locationId,
+          productId,
+          quantity
+        });
+      }
       
       res.json(startingInventory);
     } catch (error: unknown) {
