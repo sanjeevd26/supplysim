@@ -569,6 +569,20 @@ export default function DecisionCenter() {
               <p className="text-muted-foreground mb-4">
                 Please select a team to view their decisions.
               </p>
+              {isAdmin && (
+                <Select value={selectedTeamId || ''} onValueChange={setSelectedTeamId}>
+                  <SelectTrigger className="w-full max-w-md" data-testid="select-admin-team-empty">
+                    <SelectValue placeholder="Select team" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {teams.map((team: any) => (
+                      <SelectItem key={team.id} value={team.id}>
+                        {team.teamName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </CardContent>
           </Card>
         </main>
