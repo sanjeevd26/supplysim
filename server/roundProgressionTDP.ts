@@ -1185,7 +1185,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     score: number;
     capacityUtilization: number;
     costToServe: number;
-    priceRealization: number;
+    truckUtilization: number;
     spotReliance: number;
     monthlyAverageInventoryValue: number;
     totalDemand: number;
@@ -1404,17 +1404,19 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const costToServe = fulfilledDemand > 0 ? cogs / fulfilledDemand : 0;
     console.log(`[Round ${currentRound}] Team ${team.teamName} Cost-to-Serve: $${costToServe.toFixed(2)} per unit ($${cogs.toFixed(2)} / ${fulfilledDemand} units)`);
     
-    // 3. Price Realization Index: (Team avg price / Market avg price) × 100
-    // Calculate team's average selling price
-    const teamAvgPrice = fulfilledDemand > 0 ? revenue / fulfilledDemand : 0;
+    // 3. Truck Utilization: (Actual truck capacity used / Total booked truck capacity) × 100%
+    // Calculate total booked truck capacity
+    const totalBookedCapacity = teamDistributionResults.reduce((sum, r) => {
+      return sum + (r.requestedTruck30 * 30) + (r.requestedTruck60 * 60);
+    }, 0);
     
-    // Calculate market average price (need to aggregate across all teams)
-    const marketTotalRevenue = Array.from(teamRevenues.values()).reduce((sum, rev) => sum + rev, 0);
-    const marketTotalUnits = allSalesResults.reduce((sum, r) => sum + r.fulfilledUnits, 0);
-    const marketAvgPrice = marketTotalUnits > 0 ? marketTotalRevenue / marketTotalUnits : 0;
+    // Calculate total actually used truck capacity (includes spot-booked trucks)
+    const totalUsedCapacity = teamDistributionResults.reduce((sum, r) => {
+      return sum + (r.actualTruck30Used * 30) + (r.actualTruck60Used * 60);
+    }, 0);
     
-    const priceRealization = marketAvgPrice > 0 ? (teamAvgPrice / marketAvgPrice) * 100 : 0;
-    console.log(`[Round ${currentRound}] Team ${team.teamName} Price Realization: ${priceRealization.toFixed(1)}% ($${teamAvgPrice.toFixed(2)} vs market $${marketAvgPrice.toFixed(2)})`);
+    const truckUtilization = totalBookedCapacity > 0 ? (totalUsedCapacity / totalBookedCapacity) * 100 : 0;
+    console.log(`[Round ${currentRound}] Team ${team.teamName} Truck Utilization: ${truckUtilization.toFixed(1)}% (${totalUsedCapacity} pallets used / ${totalBookedCapacity} pallets booked)`);
     
     // 4. Spot Capacity Reliance: Spot shipping costs / Total shipping costs × 100%
     const totalSpotCost = teamDistributionResults.reduce((sum, r) => {
@@ -1441,7 +1443,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       score,
       capacityUtilization,
       costToServe,
-      priceRealization,
+      truckUtilization,
       spotReliance,
       monthlyAverageInventoryValue,
       totalDemand,
@@ -1576,7 +1578,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       marketShare,
       capacityUtilization,
       costToServe,
-      priceRealization,
+      truckUtilization,
       spotReliance,
       score
     } = teamMetric;
@@ -1597,7 +1599,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       marketShare,
       capacityUtilization,
       costToServe,
-      priceRealization,
+      truckUtilization,
       spotReliance,
       score,
       zScore: compositeZScore
@@ -1621,7 +1623,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       marketShare,
       capacityUtilization,
       costToServe,
-      priceRealization,
+      truckUtilization,
       spotReliance,
     });
     

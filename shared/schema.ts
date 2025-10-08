@@ -153,7 +153,7 @@ export const teams = pgTable("teams", {
   marketShare: real("market_share").notNull().default(0),
   capacityUtilization: real("capacity_utilization").notNull().default(0),
   costToServe: real("cost_to_serve").notNull().default(0),
-  priceRealization: real("price_realization").notNull().default(0),
+  truckUtilization: real("truck_utilization").notNull().default(0),
   spotReliance: real("spot_reliance").notNull().default(0),
 });
 
@@ -515,7 +515,7 @@ export const roundResults = pgTable("round_results", {
   marketShare: real("market_share").notNull().default(0),
   capacityUtilization: real("capacity_utilization").notNull().default(0),
   costToServe: real("cost_to_serve").notNull().default(0),
-  priceRealization: real("price_realization").notNull().default(100),
+  truckUtilization: real("truck_utilization").notNull().default(0),
   spotReliance: real("spot_reliance").notNull().default(0),
   score: integer("score").notNull(),
   zScore: real("z_score").notNull().default(0),

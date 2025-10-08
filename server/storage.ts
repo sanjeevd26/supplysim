@@ -437,7 +437,7 @@ export class MemStorage implements IStorage {
       marketShare: insertTeam.marketShare ?? 0,
       capacityUtilization: insertTeam.capacityUtilization ?? 0,
       costToServe: insertTeam.costToServe ?? 0,
-      priceRealization: insertTeam.priceRealization ?? 0,
+      truckUtilization: insertTeam.truckUtilization ?? 0,
       spotReliance: insertTeam.spotReliance ?? 0,
     };
     this.teams.set(id, team);

@@ -79,7 +79,7 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
     const avg = allValues.reduce((a, b) => a + b, 0) / allValues.length;
     
     // Metrics where higher is better
-    const higherIsBetter = ['revenue', 'score', 'serviceLevel', 'forecastAccuracy', 'grossMargin', 'marketShare', 'capacityUtilization', 'priceRealization'];
+    const higherIsBetter = ['revenue', 'score', 'serviceLevel', 'forecastAccuracy', 'grossMargin', 'marketShare', 'capacityUtilization', 'truckUtilization'];
     // Metrics where lower is better
     const lowerIsBetter = ['costToServe', 'spotReliance', 'daysOnHand'];
     

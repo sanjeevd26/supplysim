@@ -93,7 +93,7 @@ export async function exportGameResultsToExcel(gameId: string, round: number): P
       'Market Share (%)': result.marketShare,
       'Capacity Utilization (%)': result.capacityUtilization,
       'Cost To Serve': result.costToServe,
-      'Price Realization (%)': result.priceRealization,
+      'Truck Utilization (%)': result.truckUtilization,
       'Spot Reliance (%)': result.spotReliance,
       'Composite Score': result.score,
       'Z-Score': result.zScore
@@ -120,7 +120,7 @@ export async function exportGameResultsToExcel(gameId: string, round: number): P
     { wch: 18 }, // Market Share (%)
     { wch: 22 }, // Capacity Utilization (%)
     { wch: 15 }, // Cost To Serve
-    { wch: 20 }, // Price Realization (%)
+    { wch: 20 }, // Truck Utilization (%)
     { wch: 18 }, // Spot Reliance (%)
     { wch: 18 }, // Composite Score
     { wch: 12 }  // Z-Score

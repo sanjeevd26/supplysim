@@ -2924,7 +2924,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             marketShare: r.marketShare,
             capacityUtilization: r.capacityUtilization,
             costToServe: r.costToServe,
-            priceRealization: r.priceRealization,
+            truckUtilization: r.truckUtilization,
             spotReliance: r.spotReliance,
             score: r.score,
             zScore: r.zScore,
@@ -3098,7 +3098,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         daysOnHand: team.daysOnHand,
         capacityUtilization: team.capacityUtilization,
         costToServe: team.costToServe,
-        priceRealization: team.priceRealization,
+        truckUtilization: team.truckUtilization,
         spotReliance: team.spotReliance,
       }));
       
