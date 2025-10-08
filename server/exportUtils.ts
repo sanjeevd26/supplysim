@@ -23,7 +23,7 @@ export async function exportGameResultsToCSV(gameId: string, round: number): Pro
     'Days On Hand',
     'Market Share (%)',
     'Capacity Utilization (%)',
-    'Cost To Serve',
+    'Projected Service Level (%)',
     'Truck Utilization (%)',
     'Spot Reliance (%)',
     'Composite Score',
@@ -49,7 +49,7 @@ export async function exportGameResultsToCSV(gameId: string, round: number): Pro
       result.daysOnHand.toFixed(2),
       result.marketShare.toFixed(2),
       result.capacityUtilization.toFixed(2),
-      result.costToServe.toFixed(2),
+      result.projectedServiceLevel.toFixed(2),
       result.truckUtilization.toFixed(2),
       result.spotReliance.toFixed(2),
       result.score.toString(),
@@ -92,7 +92,7 @@ export async function exportGameResultsToExcel(gameId: string, round: number): P
       'Days On Hand': result.daysOnHand,
       'Market Share (%)': result.marketShare,
       'Capacity Utilization (%)': result.capacityUtilization,
-      'Cost To Serve': result.costToServe,
+      'Projected Service Level (%)': result.projectedServiceLevel,
       'Truck Utilization (%)': result.truckUtilization,
       'Spot Reliance (%)': result.spotReliance,
       'Composite Score': result.score,
@@ -119,7 +119,7 @@ export async function exportGameResultsToExcel(gameId: string, round: number): P
     { wch: 15 }, // Days On Hand
     { wch: 18 }, // Market Share (%)
     { wch: 22 }, // Capacity Utilization (%)
-    { wch: 15 }, // Cost To Serve
+    { wch: 25 }, // Projected Service Level (%)
     { wch: 20 }, // Truck Utilization (%)
     { wch: 18 }, // Spot Reliance (%)
     { wch: 18 }, // Composite Score

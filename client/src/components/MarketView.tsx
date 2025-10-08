@@ -12,7 +12,7 @@ interface MarketData {
   avgGrossMargin: number;
   avgDaysOnHand: number;
   avgCapacityUtilization: number;
-  avgCostToServe: number;
+  avgProjectedServiceLevel: number;
   avgTruckUtilization: number;
   avgSpotReliance: number;
   teamCount: number;
@@ -197,8 +197,8 @@ export function MarketView({ gameId, round, marketData, teamResults }: MarketVie
               <p className="text-xl font-bold" data-testid="text-market-capacity">{marketData.avgCapacityUtilization.toFixed(1)}%</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Cost to Serve</p>
-              <p className="text-xl font-bold" data-testid="text-market-cost-serve">${marketData.avgCostToServe.toFixed(2)}</p>
+              <p className="text-sm text-muted-foreground">Projected Service Level</p>
+              <p className="text-xl font-bold" data-testid="text-market-projected-service-level">{marketData.avgProjectedServiceLevel.toFixed(1)}%</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Truck Utilization</p>

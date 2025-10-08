@@ -19,7 +19,7 @@ interface TeamResult {
   daysOnHand: number;
   marketShare: number;
   capacityUtilization: number;
-  costToServe: number;
+  projectedServiceLevel: number;
   truckUtilization: number;
   spotReliance: number;
   zScore: number;
@@ -48,7 +48,7 @@ const metrics: MetricConfig[] = [
   { key: 'marketShare', label: 'Market Share', format: (v) => `${v.toFixed(1)}%`, higherIsBetter: true },
   { key: 'daysOnHand', label: 'Days on Hand', format: (v) => v.toFixed(1), higherIsBetter: false },
   { key: 'capacityUtilization', label: 'Capacity Utilization', format: (v) => `${v.toFixed(1)}%`, higherIsBetter: true },
-  { key: 'costToServe', label: 'Cost to Serve', format: (v) => `$${v.toFixed(2)}`, higherIsBetter: false },
+  { key: 'projectedServiceLevel', label: 'Projected Service Level', format: (v) => `${v.toFixed(1)}%`, higherIsBetter: true },
   { key: 'truckUtilization', label: 'Truck Utilization', format: (v) => `${v.toFixed(1)}%`, higherIsBetter: true },
   { key: 'spotReliance', label: 'Spot Reliance', format: (v) => `${v.toFixed(1)}%`, higherIsBetter: false },
 ];

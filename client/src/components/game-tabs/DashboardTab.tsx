@@ -105,11 +105,11 @@ export function DashboardTab({ game, myTeam }: DashboardTabProps) {
             </Card>
             <Card>
               <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Cost-to-Serve</CardTitle>
-                <HelpTooltip content="Average cost to deliver products to customers. Lower costs indicate efficient distribution and logistics management." testId="help-cost-to-serve" />
+                <CardTitle className="text-sm font-medium text-muted-foreground">Projected Service Level</CardTitle>
+                <HelpTooltip content="Ratio of starting inventory for next round to average demand per TDP. Higher values indicate better ability to meet future demand." testId="help-projected-service-level" />
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold" data-testid="text-kpi-cost-to-serve">${(myTeam.costToServe || 0).toFixed(2)}</p>
+                <p className="text-2xl font-bold" data-testid="text-kpi-projected-service-level">{(myTeam.projectedServiceLevel || 0).toFixed(1)}%</p>
               </CardContent>
             </Card>
             <Card>

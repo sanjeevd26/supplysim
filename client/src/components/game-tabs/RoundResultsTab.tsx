@@ -145,7 +145,7 @@ export function RoundResultsTab({ gameId, round }: RoundResultsTabProps) {
                   <TableHead>Team</TableHead>
                   <TableHead className="text-right">Inventory Cost</TableHead>
                   <TableHead className="text-right">Distribution Cost</TableHead>
-                  <TableHead className="text-right">Cost to Serve</TableHead>
+                  <TableHead className="text-right">Projected Service Level</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -159,7 +159,7 @@ export function RoundResultsTab({ gameId, round }: RoundResultsTabProps) {
                       ${(result.distributionCost / 1000).toFixed(0)}K
                     </TableCell>
                     <TableCell className="text-right">
-                      ${result.costToServe.toFixed(2)}
+                      {result.projectedServiceLevel.toFixed(1)}%
                     </TableCell>
                   </TableRow>
                 ))}

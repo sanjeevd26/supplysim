@@ -79,9 +79,9 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
     const avg = allValues.reduce((a, b) => a + b, 0) / allValues.length;
     
     // Metrics where higher is better
-    const higherIsBetter = ['revenue', 'score', 'serviceLevel', 'forecastAccuracy', 'grossMargin', 'marketShare', 'capacityUtilization', 'truckUtilization'];
+    const higherIsBetter = ['revenue', 'score', 'serviceLevel', 'forecastAccuracy', 'grossMargin', 'marketShare', 'capacityUtilization', 'projectedServiceLevel', 'truckUtilization'];
     // Metrics where lower is better
-    const lowerIsBetter = ['costToServe', 'spotReliance', 'daysOnHand'];
+    const lowerIsBetter = ['spotReliance', 'daysOnHand'];
     
     if (higherIsBetter.includes(metric)) {
       if (value >= avg * 1.1 || value === max) return 'bg-green-50';
@@ -230,11 +230,11 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                 </Card>
                 <Card>
                   <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Cost-to-Serve</CardTitle>
-                    <HelpTooltip content="Average cost to deliver products to customers. Lower costs indicate efficient distribution and logistics management." testId="help-cost-to-serve" />
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Projected Service Level</CardTitle>
+                    <HelpTooltip content="Ratio of starting inventory for next round to average demand per TDP. Higher values indicate better ability to meet future demand." testId="help-projected-service-level" />
                   </CardHeader>
                   <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-cost-to-serve">${(displayTeam.costToServe || 0).toFixed(2)}</p>
+                    <p className="text-2xl font-bold" data-testid="text-kpi-projected-service-level">{(displayTeam.projectedServiceLevel || 0).toFixed(1)}%</p>
                   </CardContent>
                 </Card>
                 <Card>
@@ -402,13 +402,13 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                           })}
                         </TableRow>
                         <TableRow>
-                          <TableCell className="font-medium">Cost to Serve</TableCell>
+                          <TableCell className="font-medium">Projected Service Level</TableCell>
                           {sortedResults.map((result: any) => {
-                            const values = sortedResults.map(r => r.costToServe);
-                            const bgColor = getPerformanceColor('costToServe', result.costToServe, values);
+                            const values = sortedResults.map(r => r.projectedServiceLevel);
+                            const bgColor = getPerformanceColor('projectedServiceLevel', result.projectedServiceLevel, values);
                             return (
-                              <TableCell key={`cost-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-cost-to-serve-${result.teamId}`}>
-                                ${result.costToServe.toFixed(2)}
+                              <TableCell key={`projected-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-projected-service-level-${result.teamId}`}>
+                                {result.projectedServiceLevel.toFixed(1)}%
                               </TableCell>
                             );
                           })}
@@ -456,7 +456,7 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                           <TableHead>Team</TableHead>
                           <TableHead className="text-right">Inventory Cost</TableHead>
                           <TableHead className="text-right">Distribution Cost</TableHead>
-                          <TableHead className="text-right">Cost to Serve</TableHead>
+                          <TableHead className="text-right">Projected SL</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -470,7 +470,7 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                               ${(result.distributionCost / 1000).toFixed(0)}K
                             </TableCell>
                             <TableCell className="text-right">
-                              ${result.costToServe.toFixed(2)}
+                              {result.projectedServiceLevel.toFixed(1)}%
                             </TableCell>
                           </TableRow>
                         ))}

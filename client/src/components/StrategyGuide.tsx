@@ -199,10 +199,10 @@ export function StrategyGuide({ open, onOpenChange }: StrategyGuideProps) {
               </CardHeader>
               <CardContent className="space-y-3">
                 <div>
-                  <h4 className="font-medium mb-2">Minimize Cost-to-Serve</h4>
+                  <h4 className="font-medium mb-2">Optimize Projected Service Level</h4>
                   <p className="text-sm text-muted-foreground">
-                    Optimize transportation routes and modes to reduce distribution costs. 
-                    Consider trade-offs between cost, speed, and service level requirements.
+                    Ratio of starting inventory for next round to average demand per TDP. Higher values indicate better ability to meet future demand.
+                    Optimize transportation routes and modes to ensure adequate inventory positioning.
                   </p>
                 </div>
                 <div>

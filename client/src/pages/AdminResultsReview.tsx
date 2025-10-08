@@ -153,7 +153,7 @@ export default function AdminResultsReview() {
       daysOnHand: result?.daysOnHand || 0,
       marketShare: result?.marketShare || 0,
       capacityUtilization: result?.capacityUtilization || 0,
-      costToServe: result?.costToServe || 0,
+      projectedServiceLevel: result?.projectedServiceLevel || 0,
       truckUtilization: result?.truckUtilization || 100,
       spotReliance: result?.spotReliance || 0,
       score: result?.score || 0,
@@ -313,7 +313,7 @@ export default function AdminResultsReview() {
                     <TableHead className="text-right">Service Level</TableHead>
                     <TableHead className="text-right">Forecast Accuracy</TableHead>
                     <TableHead className="text-right">Days on Hand</TableHead>
-                    <TableHead className="text-right">Cost to Serve</TableHead>
+                    <TableHead className="text-right">Projected Service Level</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -323,7 +323,7 @@ export default function AdminResultsReview() {
                       <TableCell className="text-right">{summary.serviceLevel.toFixed(1)}%</TableCell>
                       <TableCell className="text-right">{summary.forecastAccuracy.toFixed(1)}%</TableCell>
                       <TableCell className="text-right">{summary.daysOnHand.toFixed(1)} days</TableCell>
-                      <TableCell className="text-right">{formatCurrency(summary.costToServe)}/unit</TableCell>
+                      <TableCell className="text-right">{summary.projectedServiceLevel.toFixed(1)}%</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

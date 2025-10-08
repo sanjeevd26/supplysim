@@ -19,7 +19,7 @@ interface TeamResult {
   daysOnHand: number;
   marketShare: number;
   capacityUtilization: number;
-  costToServe: number;
+  projectedServiceLevel: number;
   truckUtilization: number;
   spotReliance: number;
   zScore: number;
@@ -31,7 +31,7 @@ interface MarketData {
   avgGrossMargin: number;
   avgDaysOnHand: number;
   avgCapacityUtilization: number;
-  avgCostToServe: number;
+  avgProjectedServiceLevel: number;
   avgTruckUtilization: number;
   avgSpotReliance: number;
 }
@@ -176,12 +176,12 @@ export function CompanyView({ round, teamResult, marketData }: CompanyViewProps)
             </div>
             <div>
               <div className="flex justify-between items-start mb-1">
-                <p className="text-sm font-medium">Cost to Serve</p>
-                <p className="text-xl font-bold" data-testid="text-company-cost-serve">
-                  ${teamResult.costToServe.toFixed(2)}
+                <p className="text-sm font-medium">Projected Service Level</p>
+                <p className="text-xl font-bold" data-testid="text-company-projected-service-level">
+                  {teamResult.projectedServiceLevel.toFixed(1)}%
                 </p>
               </div>
-              <ComparisonIndicator value={-teamResult.costToServe} marketAvg={-marketData.avgCostToServe} />
+              <ComparisonIndicator value={teamResult.projectedServiceLevel} marketAvg={marketData.avgProjectedServiceLevel} />
             </div>
             <div>
               <div className="flex justify-between items-start mb-1">
