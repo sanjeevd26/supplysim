@@ -239,11 +239,11 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                 </Card>
                 <Card>
                   <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Price Realization</CardTitle>
-                    <HelpTooltip content="Percentage of list price actually received. Higher realization indicates effective pricing power and minimal discounting." testId="help-price-realization" />
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Truck Utilization</CardTitle>
+                    <HelpTooltip content="Percentage of booked truck capacity actually used. Higher utilization indicates efficient logistics planning and minimal waste." testId="help-truck-utilization" />
                   </CardHeader>
                   <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-price-realization">{(displayTeam.priceRealization || 0).toFixed(1)}%</p>
+                    <p className="text-2xl font-bold" data-testid="text-kpi-truck-utilization">{(displayTeam.truckUtilization || 0).toFixed(1)}%</p>
                   </CardContent>
                 </Card>
                 <Card>
@@ -414,13 +414,13 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                           })}
                         </TableRow>
                         <TableRow>
-                          <TableCell className="font-medium">Price Realization</TableCell>
+                          <TableCell className="font-medium">Truck Utilization</TableCell>
                           {sortedResults.map((result: any) => {
-                            const values = sortedResults.map(r => r.priceRealization);
-                            const bgColor = getPerformanceColor('priceRealization', result.priceRealization, values);
+                            const values = sortedResults.map(r => r.truckUtilization);
+                            const bgColor = getPerformanceColor('truckUtilization', result.truckUtilization, values);
                             return (
-                              <TableCell key={`price-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-price-realization-${result.teamId}`}>
-                                {result.priceRealization.toFixed(1)}%
+                              <TableCell key={`truck-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-truck-utilization-${result.teamId}`}>
+                                {result.truckUtilization.toFixed(1)}%
                               </TableCell>
                             );
                           })}

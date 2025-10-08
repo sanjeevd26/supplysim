@@ -154,7 +154,7 @@ export default function AdminResultsReview() {
       marketShare: result?.marketShare || 0,
       capacityUtilization: result?.capacityUtilization || 0,
       costToServe: result?.costToServe || 0,
-      priceRealization: result?.priceRealization || 100,
+      truckUtilization: result?.truckUtilization || 100,
       spotReliance: result?.spotReliance || 0,
       score: result?.score || 0,
       zScore: result?.zScore || 0,
@@ -343,7 +343,7 @@ export default function AdminResultsReview() {
                   <TableRow>
                     <TableHead>Team</TableHead>
                     <TableHead className="text-right">Capacity Utilization</TableHead>
-                    <TableHead className="text-right">Price Realization</TableHead>
+                    <TableHead className="text-right">Truck Utilization</TableHead>
                     <TableHead className="text-right">Spot Reliance</TableHead>
                     <TableHead className="text-right">Z-Score</TableHead>
                   </TableRow>
@@ -353,7 +353,7 @@ export default function AdminResultsReview() {
                     <TableRow key={summary.team.id} data-testid={`kpi-row-${summary.team.id}`}>
                       <TableCell className="font-medium">{summary.team.teamName}</TableCell>
                       <TableCell className="text-right">{summary.capacityUtilization.toFixed(1)}%</TableCell>
-                      <TableCell className="text-right">{summary.priceRealization.toFixed(1)}%</TableCell>
+                      <TableCell className="text-right">{summary.truckUtilization.toFixed(1)}%</TableCell>
                       <TableCell className="text-right">{summary.spotReliance.toFixed(1)}%</TableCell>
                       <TableCell className="text-right font-medium">{summary.zScore.toFixed(3)}</TableCell>
                     </TableRow>

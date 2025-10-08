@@ -20,7 +20,7 @@ interface TeamResult {
   marketShare: number;
   capacityUtilization: number;
   costToServe: number;
-  priceRealization: number;
+  truckUtilization: number;
   spotReliance: number;
   zScore: number;
 }
@@ -32,7 +32,7 @@ interface MarketData {
   avgDaysOnHand: number;
   avgCapacityUtilization: number;
   avgCostToServe: number;
-  avgPriceRealization: number;
+  avgTruckUtilization: number;
   avgSpotReliance: number;
 }
 
@@ -255,11 +255,11 @@ export function CompanyView({ round, teamResult, marketData }: CompanyViewProps)
         <CardContent>
           <div className="grid grid-cols-3 gap-6">
             <div>
-              <p className="text-sm text-muted-foreground">Price Realization</p>
-              <p className="text-2xl font-bold" data-testid="text-company-price-realization">
-                {teamResult.priceRealization.toFixed(1)}%
+              <p className="text-sm text-muted-foreground">Truck Utilization</p>
+              <p className="text-2xl font-bold" data-testid="text-company-truck-utilization">
+                {teamResult.truckUtilization.toFixed(1)}%
               </p>
-              <ComparisonIndicator value={teamResult.priceRealization} marketAvg={marketData.avgPriceRealization} />
+              <ComparisonIndicator value={teamResult.truckUtilization} marketAvg={marketData.avgTruckUtilization} />
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Gross Margin</p>

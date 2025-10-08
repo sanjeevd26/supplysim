@@ -201,8 +201,8 @@ export function MarketView({ gameId, round, marketData, teamResults }: MarketVie
               <p className="text-xl font-bold" data-testid="text-market-cost-serve">${marketData.avgCostToServe.toFixed(2)}</p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Price Realization</p>
-              <p className="text-xl font-bold" data-testid="text-market-price">{marketData.avgPriceRealization.toFixed(1)}%</p>
+              <p className="text-sm text-muted-foreground">Truck Utilization</p>
+              <p className="text-xl font-bold" data-testid="text-market-truck">{marketData.avgTruckUtilization.toFixed(1)}%</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Spot Reliance</p>

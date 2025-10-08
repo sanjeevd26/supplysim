@@ -114,11 +114,11 @@ export function DashboardTab({ game, myTeam }: DashboardTabProps) {
             </Card>
             <Card>
               <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Price Realization</CardTitle>
-                <HelpTooltip content="Percentage of list price actually received. Higher realization indicates effective pricing power and minimal discounting." testId="help-price-realization" />
+                <CardTitle className="text-sm font-medium text-muted-foreground">Truck Utilization</CardTitle>
+                <HelpTooltip content="Percentage of booked truck capacity actually used. Higher utilization indicates efficient logistics planning and minimal waste." testId="help-truck-utilization" />
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold" data-testid="text-kpi-price-realization">{(myTeam.priceRealization || 0).toFixed(1)}%</p>
+                <p className="text-2xl font-bold" data-testid="text-kpi-truck-utilization">{(myTeam.truckUtilization || 0).toFixed(1)}%</p>
               </CardContent>
             </Card>
             <Card>

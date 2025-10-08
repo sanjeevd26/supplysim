@@ -108,7 +108,7 @@ export function StrategyGuide({ open, onOpenChange }: StrategyGuideProps) {
                 <div>
                   <h4 className="font-medium mb-2">Impact on KPIs</h4>
                   <p className="text-sm text-muted-foreground">
-                    Pricing affects Revenue, Gross Margin, Market Share, and Price Realization. 
+                    Pricing affects Revenue, Gross Margin, Market Share, and Truck Utilization. 
                     Track these metrics to evaluate your pricing effectiveness.
                   </p>
                 </div>

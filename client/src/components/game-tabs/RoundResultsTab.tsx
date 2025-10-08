@@ -178,7 +178,7 @@ export function RoundResultsTab({ gameId, round }: RoundResultsTabProps) {
                 <TableRow>
                   <TableHead>Team</TableHead>
                   <TableHead className="text-right">Capacity Util.</TableHead>
-                  <TableHead className="text-right">Price Real.</TableHead>
+                  <TableHead className="text-right">Truck Util.</TableHead>
                   <TableHead className="text-right">Spot Reliance</TableHead>
                   <TableHead className="text-right">Z-Score</TableHead>
                 </TableRow>
@@ -191,7 +191,7 @@ export function RoundResultsTab({ gameId, round }: RoundResultsTabProps) {
                       {result.capacityUtilization.toFixed(1)}%
                     </TableCell>
                     <TableCell className="text-right">
-                      {result.priceRealization.toFixed(1)}%
+                      {result.truckUtilization.toFixed(1)}%
                     </TableCell>
                     <TableCell className="text-right">
                       {result.spotReliance.toFixed(1)}%
