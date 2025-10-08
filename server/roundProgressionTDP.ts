@@ -1488,6 +1488,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const allGrossMargins: number[] = [];
   const allServiceLevels: number[] = [];
   const allForecastAccuracies: number[] = [];
+  const allProjectedServiceLevels: number[] = [];
   const allDOHDistances: number[] = []; // Distance from optimal 37.5 days
   
   const OPTIMAL_DOH = 37.5;
@@ -1498,6 +1499,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     allGrossMargins.push(metrics.grossMargin);
     allServiceLevels.push(metrics.serviceLevel);
     allForecastAccuracies.push(metrics.forecastAccuracy);
+    allProjectedServiceLevels.push(metrics.projectedServiceLevel);
     // For DOH, use distance from optimal (lower distance is better)
     allDOHDistances.push(Math.abs(metrics.daysOnHand - OPTIMAL_DOH));
   }
@@ -1518,6 +1520,9 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const forecastAccuracyMean = calculateMean(allForecastAccuracies);
   const forecastAccuracyStdDev = calculateStdDev(allForecastAccuracies, forecastAccuracyMean);
   
+  const projectedServiceLevelMean = calculateMean(allProjectedServiceLevels);
+  const projectedServiceLevelStdDev = calculateStdDev(allProjectedServiceLevels, projectedServiceLevelMean);
+  
   const dohDistanceMean = calculateMean(allDOHDistances);
   const dohDistanceStdDev = calculateStdDev(allDOHDistances, dohDistanceMean);
   
@@ -1527,16 +1532,18 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     Gross Margin: μ=${grossMarginMean.toFixed(2)}%, σ=${grossMarginStdDev.toFixed(2)}%
     Service Level: μ=${serviceLevelMean.toFixed(2)}%, σ=${serviceLevelStdDev.toFixed(2)}%
     Forecast Accuracy: μ=${forecastAccuracyMean.toFixed(2)}%, σ=${forecastAccuracyStdDev.toFixed(2)}%
+    Projected Service Level: μ=${projectedServiceLevelMean.toFixed(2)}%, σ=${projectedServiceLevelStdDev.toFixed(2)}%
     DOH Distance: μ=${dohDistanceMean.toFixed(2)}, σ=${dohDistanceStdDev.toFixed(2)}`);
   
-  // Efficiency-Focused Weights (Option B)
+  // Balanced Operational Excellence Weights
   const WEIGHTS = {
-    revenue: 0.15,
-    marketShare: 0.10,
-    grossMargin: 0.30,
-    serviceLevel: 0.20,
+    revenue: 0.12,
+    marketShare: 0.15,
+    grossMargin: 0.20,
+    serviceLevel: 0.15,
     forecastAccuracy: 0.15,
-    daysOnHand: 0.10
+    projectedServiceLevel: 0.15,
+    daysOnHand: 0.08
   };
   
   // Calculate z-scores and weighted composite for each team
@@ -1549,6 +1556,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const grossMarginZ = calculateZScore(metrics.grossMargin, grossMarginMean, grossMarginStdDev);
     const serviceLevelZ = calculateZScore(metrics.serviceLevel, serviceLevelMean, serviceLevelStdDev);
     const forecastAccuracyZ = calculateZScore(metrics.forecastAccuracy, forecastAccuracyMean, forecastAccuracyStdDev);
+    const projectedServiceLevelZ = calculateZScore(metrics.projectedServiceLevel, projectedServiceLevelMean, projectedServiceLevelStdDev);
     
     // For DOH: Calculate z-score of distance, then invert (lower distance is better)
     const dohDistance = Math.abs(metrics.daysOnHand - OPTIMAL_DOH);
@@ -1562,6 +1570,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       (grossMarginZ * WEIGHTS.grossMargin) +
       (serviceLevelZ * WEIGHTS.serviceLevel) +
       (forecastAccuracyZ * WEIGHTS.forecastAccuracy) +
+      (projectedServiceLevelZ * WEIGHTS.projectedServiceLevel) +
       (dohZ * WEIGHTS.daysOnHand);
     
     console.log(`[Round ${currentRound}] Team ${team.teamName} Z-Scores:
@@ -1570,6 +1579,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       Gross Margin: ${grossMarginZ.toFixed(2)} (×${WEIGHTS.grossMargin}) = ${(grossMarginZ * WEIGHTS.grossMargin).toFixed(2)}
       Service Level: ${serviceLevelZ.toFixed(2)} (×${WEIGHTS.serviceLevel}) = ${(serviceLevelZ * WEIGHTS.serviceLevel).toFixed(2)}
       Forecast Accuracy: ${forecastAccuracyZ.toFixed(2)} (×${WEIGHTS.forecastAccuracy}) = ${(forecastAccuracyZ * WEIGHTS.forecastAccuracy).toFixed(2)}
+      Projected Service Level: ${projectedServiceLevelZ.toFixed(2)} (×${WEIGHTS.projectedServiceLevel}) = ${(projectedServiceLevelZ * WEIGHTS.projectedServiceLevel).toFixed(2)}
       DOH: ${dohZ.toFixed(2)} (×${WEIGHTS.daysOnHand}) = ${(dohZ * WEIGHTS.daysOnHand).toFixed(2)}
       ► Composite Z-Score: ${compositeZScore.toFixed(3)}`);
     

@@ -154,8 +154,8 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                       />
                     </div>
                     <div className="text-right text-sm text-muted-foreground">
-                      <p>Efficiency-Focused: Gross Margin (30%), Service Level (20%),</p>
-                      <p>Forecast Accuracy (15%), Revenue (15%), DOH (10%), Market Share (10%)</p>
+                      <p>Balanced Excellence: Gross Margin (20%), Market Share (15%),</p>
+                      <p>Service Level (15%), Projected SL (15%), Forecast Accuracy (15%), Revenue (12%), DOH (8%)</p>
                     </div>
                   </div>
                 </CardContent>
