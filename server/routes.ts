@@ -2398,7 +2398,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       broadcastToGame(req.params.gameId, {
         type: isGameCompleted ? 'game_completed' : 'next_round',
         gameId: req.params.gameId,
-        round: isGameCompleted ? game.currentRound : nextRound,
+        round: game.currentRound,
       });
 
       // Send briefing emails for next round to all players and admins (async, don't block response)
@@ -2424,7 +2424,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   {
                     gameName: game.name,
                     teamName: team.teamName,
-                    round: nextRound,
+                    round: game.currentRound,
                     phase: 'briefing',
                     gameUrl
                   }
@@ -2441,7 +2441,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             {
               gameName: game.name,
               teamName: 'Admin',
-              round: nextRound,
+              round: game.currentRound,
               phase: 'briefing',
               gameUrl
             }
@@ -3097,7 +3097,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         grossMargin: team.grossMargin,
         daysOnHand: team.daysOnHand,
         capacityUtilization: team.capacityUtilization,
-        costToServe: team.costToServe,
+        projectedServiceLevel: team.projectedServiceLevel,
         truckUtilization: team.truckUtilization,
         spotReliance: team.spotReliance,
       }));
