@@ -430,7 +430,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         console.log('[Game Creation] Starting supply chain seeding...');
         await storage.seedSupplyChainForGame(game.id);
-        console.log('[Game Creation] Seeding completed, fetching game...');
+        console.log('[Game Creation] Seeding completed, calculating starting inventory...');
+        await calculateStartingInventory(game.id);
+        console.log('[Game Creation] Starting inventory calculated, fetching game...');
         // Fetch the updated game with configurationStatus = 'configured'
         const updatedGame = await storage.getGame(game.id);
         console.log('[Game Creation] Game fetched, preparing response...');
