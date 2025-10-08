@@ -447,9 +447,12 @@ function calculateForecastAccuracy(
   });
 
   return Object.values(breakdown).map((item: any) => {
-    const accuracy = item.forecast > 0
-      ? 100 - Math.abs(item.actual - item.forecast) / item.forecast * 100
-      : 0;
+    let accuracy = 0;
+    if (item.actual > 0) {
+      accuracy = 100 - Math.abs(item.actual - item.forecast) / item.actual * 100;
+    } else if (item.forecast === 0 && item.actual === 0) {
+      accuracy = 100; // Perfect accuracy when both are zero
+    }
     return {
       ...item,
       forecastAccuracy: Math.max(0, Math.min(100, accuracy))
