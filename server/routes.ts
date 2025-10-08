@@ -2693,6 +2693,172 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get detailed data for download/analysis
+  app.get('/api/games/:gameId/detailed-data', requireAuth, async (req, res) => {
+    try {
+      const round = req.query.round ? parseInt(req.query.round as string) : undefined;
+      const teamId = req.query.teamId as string | undefined;
+      
+      if (!round) {
+        return res.status(400).json({ message: 'Round number is required' });
+      }
+
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) {
+        return res.status(404).json({ message: 'Game not found' });
+      }
+
+      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const teamsToFetch = teamId ? teams.filter(t => t.id === teamId) : teams;
+
+      // Fetch all game configuration data
+      const [regions, products, categories, locations] = await Promise.all([
+        storage.getRegionsByGame(req.params.gameId),
+        storage.getProductsByGame(req.params.gameId),
+        storage.getCategoriesByGame(req.params.gameId),
+        storage.getLocationsByGame(req.params.gameId)
+      ]);
+
+      const detailedData: any = {
+        round,
+        gameId: req.params.gameId,
+        gameName: game.name,
+        teams: []
+      };
+
+      // For each team, fetch all their data
+      for (const team of teamsToFetch) {
+        const [
+          forecasts,
+          pricing,
+          distribution,
+          trucking,
+          production,
+          productionResults,
+          distributionResults,
+          salesResults
+        ] = await Promise.all([
+          storage.getForecastsByTeamAndRound(team.id, round),
+          storage.getPricingByTeamAndRound(team.id, round),
+          storage.getDistributionByTeamAndRound(team.id, round),
+          storage.getTruckBookingsByTeamAndRound(team.id, round),
+          storage.getProductionDecisionsByTeamAndRound(team.id, round),
+          storage.getProductionResultsByTeamAndRound(team.id, round),
+          storage.getDistributionResultsByTeamAndRound(team.id, round),
+          storage.getSalesResultsByTeamAndRound(team.id, round)
+        ]);
+
+        // Transform data with human-readable names
+        const teamData = {
+          teamId: team.id,
+          teamName: team.teamName,
+          isAI: team.isAI,
+          
+          // Player Decisions
+          forecasts: forecasts.map(f => ({
+            depot: f.depot,
+            product: f.product,
+            tdp1: f.tdp1,
+            tdp2: f.tdp2,
+            tdp3: f.tdp3,
+            total: f.tdp1 + f.tdp2 + f.tdp3
+          })),
+          
+          pricing: pricing.map(p => ({
+            region: p.region,
+            product: p.product,
+            price: p.price,
+            promotionBudget: p.promotionBudget
+          })),
+          
+          distribution: distribution.map(d => ({
+            from: d.from,
+            to: d.to,
+            product: d.product,
+            quantity: d.quantity
+          })),
+          
+          trucking: trucking.map(t => ({
+            from: t.from,
+            to: t.to,
+            truck30Count: t.truck30Count,
+            truck60Count: t.truck60Count,
+            totalCapacity: (t.truck30Count * 30) + (t.truck60Count * 60)
+          })),
+          
+          production: production.map(p => ({
+            factory: p.factory,
+            product: p.product,
+            quantity: p.quantity,
+            priority: p.priority
+          })),
+          
+          // Engine Results
+          productionResults: productionResults.map(p => {
+            const location = locations.find(l => l.id === p.factoryId);
+            const product = products.find(pr => pr.id === p.productId);
+            return {
+              tdp: p.tdp,
+              factory: location?.name || 'Unknown',
+              product: product?.name || 'Unknown',
+              plannedQuantity: p.plannedQuantity,
+              producedQuantity: p.producedQuantity,
+              efficiencyLoss: p.efficiencyLoss,
+              changeoverApplied: p.changeoverApplied
+            };
+          }),
+          
+          distributionResults: distributionResults.map(d => {
+            const fromLoc = locations.find(l => l.id === d.fromLocationId);
+            const toLoc = locations.find(l => l.id === d.toLocationId);
+            const product = products.find(p => p.id === d.productId);
+            return {
+              tdp: d.tdp,
+              from: fromLoc?.name || 'Unknown',
+              to: toLoc?.name || 'Unknown',
+              product: product?.name || 'Unknown',
+              dispatchedQuantity: d.dispatchedQuantity,
+              arrivedQuantity: d.arrivedQuantity,
+              transitLoss: d.transitLoss,
+              arrivalTdp: d.arrivalTdp
+            };
+          }),
+          
+          salesResults: salesResults.map(s => {
+            const depot = locations.find(l => l.id === s.depotId);
+            const product = products.find(p => p.id === s.productId);
+            const serviceLevel = s.demandedUnits > 0 ? (s.fulfilledUnits / s.demandedUnits) * 100 : 0;
+            return {
+              tdp: s.tdp,
+              depot: depot?.name || 'Unknown',
+              product: product?.name || 'Unknown',
+              demandedUnits: s.demandedUnits,
+              fulfilledUnits: s.fulfilledUnits,
+              lostSales: s.lostSales,
+              revenue: s.revenue,
+              serviceLevel: serviceLevel.toFixed(2) + '%'
+            };
+          })
+        };
+
+        detailedData.teams.push(teamData);
+      }
+
+      // Add reference data
+      detailedData.reference = {
+        regions: regions.map(r => ({ id: r.id, name: r.name, marketType: r.marketType })),
+        products: products.map(p => ({ id: p.id, name: p.name, categoryId: p.categoryId })),
+        categories: categories.map(c => ({ id: c.id, name: c.name })),
+        locations: locations.map(l => ({ id: l.id, name: l.name, type: l.type, regionId: l.regionId }))
+      };
+
+      res.json(detailedData);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Get analytics data for dashboard
   app.get('/api/games/:gameId/analytics', requireAuth, async (req, res) => {
     try {

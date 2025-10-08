@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { HelpTooltip } from "@/components/HelpTooltip";
+import { DetailedData } from "./DetailedData";
 import type { Game, Team, User } from "@shared/schema";
 
 interface UnifiedAnalyticsProps {
@@ -127,9 +128,10 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
       </div>
 
       <Tabs defaultValue="company" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="company" data-testid="tab-company-report">Company Report</TabsTrigger>
           <TabsTrigger value="competitor" data-testid="tab-competitor-report">Competitor Report</TabsTrigger>
+          <TabsTrigger value="detailed" data-testid="tab-detailed-data">Detailed Data</TabsTrigger>
         </TabsList>
 
         <TabsContent value="company" className="mt-6 space-y-6">
@@ -558,6 +560,14 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
               </Card>
             </>
           )}
+        </TabsContent>
+
+        <TabsContent value="detailed" className="mt-6">
+          <DetailedData 
+            gameId={gameId}
+            currentRound={game.currentRound}
+            teams={teams}
+          />
         </TabsContent>
       </Tabs>
     </div>
