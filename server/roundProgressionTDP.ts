@@ -1184,7 +1184,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     grossProfit: number;
     score: number;
     capacityUtilization: number;
-    costToServe: number;
+    projectedServiceLevel: number;
     truckUtilization: number;
     spotReliance: number;
     monthlyAverageInventoryValue: number;
@@ -1400,9 +1400,19 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const capacityUtilization = totalPlannedUnits > 0 ? (totalProducedUnits / totalPlannedUnits) * 100 : 0;
     console.log(`[Round ${currentRound}] Team ${team.teamName} Capacity Utilization: ${capacityUtilization.toFixed(1)}% (${totalProducedUnits} produced / ${totalPlannedUnits} planned)`);
     
-    // 2. Cost-to-Serve per Unit: COGS / Units fulfilled
-    const costToServe = fulfilledDemand > 0 ? cogs / fulfilledDemand : 0;
-    console.log(`[Round ${currentRound}] Team ${team.teamName} Cost-to-Serve: $${costToServe.toFixed(2)} per unit ($${cogs.toFixed(2)} / ${fulfilledDemand} units)`);
+    // 2. Projected Service Level: Starting inventory for next round / (Average Generated demand per TDP for Team)
+    // Calculate at depot-product level first, then roll up
+    // Get ending inventory (TDP 3 of current round) for all depot-products
+    const endingInventory = await storage.getLocationInventoryByTeamAndRound(team.id, currentRound, 3);
+    const totalEndingInventory = endingInventory.reduce((sum, inv) => sum + inv.quantity, 0);
+    
+    // Calculate average demand per TDP across all sales results
+    const totalDemandedUnits = teamSalesResults.reduce((sum, r) => sum + r.demandedUnits, 0);
+    const numTDPs = 3; // There are 3 TDPs per round
+    const avgDemandPerTDP = totalDemandedUnits / numTDPs;
+    
+    const projectedServiceLevel = avgDemandPerTDP > 0 ? (totalEndingInventory / avgDemandPerTDP) * 100 : 0;
+    console.log(`[Round ${currentRound}] Team ${team.teamName} Projected Service Level: ${projectedServiceLevel.toFixed(1)}% (${totalEndingInventory} units ending inventory / ${avgDemandPerTDP.toFixed(0)} avg demand per TDP)`);
     
     // 3. Truck Utilization: (Actual truck capacity used / Total booked truck capacity) × 100%
     // Calculate total booked truck capacity
@@ -1442,7 +1452,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       grossProfit,
       score,
       capacityUtilization,
-      costToServe,
+      projectedServiceLevel,
       truckUtilization,
       spotReliance,
       monthlyAverageInventoryValue,
@@ -1577,7 +1587,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       daysOnHand,
       marketShare,
       capacityUtilization,
-      costToServe,
+      projectedServiceLevel,
       truckUtilization,
       spotReliance,
       score
@@ -1598,7 +1608,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       daysOnHand,
       marketShare,
       capacityUtilization,
-      costToServe,
+      projectedServiceLevel,
       truckUtilization,
       spotReliance,
       score,
@@ -1622,7 +1632,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       daysOnHand,
       marketShare,
       capacityUtilization,
-      costToServe,
+      projectedServiceLevel,
       truckUtilization,
       spotReliance,
     });

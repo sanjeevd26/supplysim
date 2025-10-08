@@ -436,7 +436,7 @@ export class MemStorage implements IStorage {
       daysOnHand: insertTeam.daysOnHand ?? 0,
       marketShare: insertTeam.marketShare ?? 0,
       capacityUtilization: insertTeam.capacityUtilization ?? 0,
-      costToServe: insertTeam.costToServe ?? 0,
+      projectedServiceLevel: insertTeam.projectedServiceLevel ?? 0,
       truckUtilization: insertTeam.truckUtilization ?? 0,
       spotReliance: insertTeam.spotReliance ?? 0,
     };
