@@ -140,23 +140,17 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
             <div className="space-y-4">
               <Card className="bg-primary/5 border-primary/20">
                 <CardContent className="py-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div>
-                        <p className="text-sm text-muted-foreground">Team Ranking Score (Z-Score Composite)</p>
-                        <p className="text-4xl font-bold text-primary" data-testid="text-cumulative-score">
-                          {(displayTeam.cumulativeScore || 0).toFixed(2)}
-                        </p>
-                      </div>
-                      <HelpTooltip 
-                        content="Your composite ranking score is a weighted Z-score across key KPIs. Higher scores indicate better overall performance. This measures how efficiently you're managing your supply chain compared to competitors."
-                        testId="help-ranking-score"
-                      />
+                  <div className="flex items-center gap-2">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Team Ranking Score</p>
+                      <p className="text-4xl font-bold text-primary" data-testid="text-cumulative-score">
+                        {(displayTeam.cumulativeScore || 0).toFixed(2)}
+                      </p>
                     </div>
-                    <div className="text-right text-sm text-muted-foreground">
-                      <p>Balanced Excellence: Gross Margin (20%), Market Share (15%),</p>
-                      <p>Service Level (15%), Projected SL (15%), Forecast Accuracy (15%), Revenue (12%), DOH (8%)</p>
-                    </div>
+                    <HelpTooltip 
+                      content="Your composite ranking score measures overall performance across key supply chain metrics. Higher scores indicate better performance compared to competitors."
+                      testId="help-ranking-score"
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -295,7 +289,7 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                             return (
                               <TableHead key={result.id} className="text-center min-w-[120px]" data-testid={`header-team-${result.teamId}`}>
                                 <div className="flex flex-col items-center gap-0.5">
-                                  <div className="text-2xl">{index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}</div>
+                                  <div className="text-lg font-bold">#{index + 1}</div>
                                   <div className="font-semibold text-sm">{getTeamName(result.teamId)}</div>
                                   <div className="text-xs text-muted-foreground">{team?.isAI ? 'AI' : 'Human'}</div>
                                 </div>

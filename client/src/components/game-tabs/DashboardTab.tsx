@@ -15,23 +15,17 @@ export function DashboardTab({ game, myTeam }: DashboardTabProps) {
         <>
           <Card className="bg-primary/5 border-primary/20">
             <CardContent className="py-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Team Ranking Score (Z-Score Composite)</p>
-                    <p className="text-4xl font-bold text-primary" data-testid="text-cumulative-score">
-                      {(myTeam.cumulativeScore || 0).toFixed(2)}
-                    </p>
-                  </div>
-                  <HelpTooltip 
-                    content="Your composite ranking score is a weighted Z-score across key KPIs. Higher scores indicate better overall performance. This measures how efficiently you're managing your supply chain compared to competitors."
-                    testId="help-ranking-score"
-                  />
+              <div className="flex items-center gap-2">
+                <div>
+                  <p className="text-sm text-muted-foreground">Team Ranking Score</p>
+                  <p className="text-4xl font-bold text-primary" data-testid="text-cumulative-score">
+                    {(myTeam.cumulativeScore || 0).toFixed(2)}
+                  </p>
                 </div>
-                <div className="text-right text-sm text-muted-foreground">
-                  <p>Efficiency-Focused: Gross Margin (30%), Service Level (20%),</p>
-                  <p>Forecast Accuracy (15%), Revenue (15%), DOH (10%), Market Share (10%)</p>
-                </div>
+                <HelpTooltip 
+                  content="Your composite ranking score measures overall performance across key supply chain metrics. Higher scores indicate better performance compared to competitors."
+                  testId="help-ranking-score"
+                />
               </div>
             </CardContent>
           </Card>

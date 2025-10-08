@@ -27,7 +27,7 @@ const tutorialSteps: TutorialStep[] = [
   },
   {
     title: "Understanding KPIs",
-    content: "Your Team Ranking Score is a composite Z-Score that weighs multiple KPIs: Gross Margin (30%), Service Level (20%), Forecast Accuracy (15%), Revenue (15%), Days on Hand (10%), and Market Share (10%). Monitor these metrics to understand your performance.",
+    content: "Your Team Ranking Score measures overall performance across key supply chain metrics including Gross Margin, Service Level, Forecast Accuracy, Revenue, Days on Hand, and Market Share. Monitor these metrics to understand your performance and identify areas for improvement.",
   },
   {
     title: "Making Decisions: Forecast",
