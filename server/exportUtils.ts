@@ -24,7 +24,7 @@ export async function exportGameResultsToCSV(gameId: string, round: number): Pro
     'Market Share (%)',
     'Capacity Utilization (%)',
     'Cost To Serve',
-    'Price Realization (%)',
+    'Truck Utilization (%)',
     'Spot Reliance (%)',
     'Composite Score',
     'Z-Score'
@@ -50,7 +50,7 @@ export async function exportGameResultsToCSV(gameId: string, round: number): Pro
       result.marketShare.toFixed(2),
       result.capacityUtilization.toFixed(2),
       result.costToServe.toFixed(2),
-      result.priceRealization.toFixed(2),
+      result.truckUtilization.toFixed(2),
       result.spotReliance.toFixed(2),
       result.score.toString(),
       result.zScore.toFixed(4)

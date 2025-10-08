@@ -13,7 +13,7 @@ interface MarketData {
   avgDaysOnHand: number;
   avgCapacityUtilization: number;
   avgCostToServe: number;
-  avgPriceRealization: number;
+  avgTruckUtilization: number;
   avgSpotReliance: number;
   teamCount: number;
 }
