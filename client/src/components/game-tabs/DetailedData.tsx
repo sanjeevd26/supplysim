@@ -14,8 +14,11 @@ interface DetailedDataProps {
 }
 
 export function DetailedData({ gameId, currentRound, teams }: DetailedDataProps) {
-  const [selectedRound, setSelectedRound] = useState(currentRound);
+  const [selectedRound, setSelectedRound] = useState(currentRound > 0 ? currentRound : 1);
   const [selectedTeam, setSelectedTeam] = useState<string>("all");
+
+  // Only fetch if we have valid rounds
+  const hasValidRounds = currentRound > 0;
 
   const { data: detailedData, isLoading } = useQuery({
     queryKey: ['/api/games', gameId, 'detailed-data', selectedRound, selectedTeam],
@@ -31,7 +34,8 @@ export function DetailedData({ gameId, currentRound, teams }: DetailedDataProps)
       });
       if (!res.ok) throw new Error('Failed to fetch detailed data');
       return res.json();
-    }
+    },
+    enabled: hasValidRounds
   });
 
   const downloadAsExcel = () => {
@@ -165,6 +169,20 @@ export function DetailedData({ gameId, currentRound, teams }: DetailedDataProps)
     
     XLSX.writeFile(wb, fileName);
   };
+
+  // Show message when no rounds are available
+  if (!hasValidRounds) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Detailed Data</CardTitle>
+          <CardDescription>
+            No data available yet. Detailed data will be available once the first round has been processed.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
 
   if (isLoading || !detailedData) {
     return (

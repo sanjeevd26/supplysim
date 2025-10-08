@@ -2693,9 +2693,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get detailed data for download/analysis
+  // Get detailed data for download/analysis (admin only)
   app.get('/api/games/:gameId/detailed-data', requireAuth, async (req, res) => {
     try {
+      // Check if user is admin
+      const session = req.session as any;
+      if (session?.user?.role?.toLowerCase() !== 'admin') {
+        return res.status(403).json({ message: 'Admin access required' });
+      }
+
       const round = req.query.round ? parseInt(req.query.round as string) : undefined;
       const teamId = req.query.teamId as string | undefined;
       
