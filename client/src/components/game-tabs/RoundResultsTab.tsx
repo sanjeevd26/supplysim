@@ -63,7 +63,7 @@ export function RoundResultsTab({ gameId, round }: RoundResultsTabProps) {
     return team?.teamName || 'Unknown Team';
   };
 
-  const sortedResults = [...results].sort((a: any, b: any) => b.score - a.score);
+  const sortedResults = [...results].sort((a: any, b: any) => b.zScore - a.zScore);
 
   return (
     <div className="space-y-6">
@@ -78,7 +78,7 @@ export function RoundResultsTab({ gameId, round }: RoundResultsTabProps) {
                 <TableRow>
                   <TableHead className="w-16">Rank</TableHead>
                   <TableHead>Team</TableHead>
-                  <TableHead className="text-right">Score</TableHead>
+                  <TableHead className="text-right">Z-Score</TableHead>
                   <TableHead className="text-right">Revenue</TableHead>
                   <TableHead className="text-right">COGS</TableHead>
                   <TableHead className="text-right">Gross Profit</TableHead>
@@ -99,7 +99,7 @@ export function RoundResultsTab({ gameId, round }: RoundResultsTabProps) {
                     </TableCell>
                     <TableCell>{getTeamName(result.teamId)}</TableCell>
                     <TableCell className="text-right font-semibold">
-                      {result.score.toLocaleString()}
+                      {result.zScore.toFixed(2)}
                     </TableCell>
                     <TableCell className="text-right">
                       ${(result.revenue / 1000000).toFixed(2)}M
@@ -234,9 +234,9 @@ export function RoundResultsTab({ gameId, round }: RoundResultsTabProps) {
               </p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Top Score</p>
+              <p className="text-sm text-muted-foreground">Top Z-Score</p>
               <p className="text-2xl font-bold">
-                {sortedResults[0]?.score.toLocaleString()}
+                {sortedResults[0]?.zScore.toFixed(2)}
               </p>
             </div>
           </div>

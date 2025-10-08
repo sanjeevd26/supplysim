@@ -256,7 +256,7 @@ export function MarketView({ gameId, round, marketData, teamResults }: MarketVie
                         <TableHead className="text-right" data-testid="header-market-share-kpi">Market Share</TableHead>
                         <TableHead className="text-right" data-testid="header-inventory-doh">Inventory DOH</TableHead>
                         <TableHead className="text-right" data-testid="header-forecast-accuracy-kpi">Forecast Accuracy</TableHead>
-                        <TableHead className="text-right" data-testid="header-score">Score</TableHead>
+                        <TableHead className="text-right" data-testid="header-score">Z-Score</TableHead>
                         <TableHead className="text-right" data-testid="header-rank">Rank</TableHead>
                       </TableRow>
                     </TableHeader>

@@ -29,7 +29,7 @@ export default function LeaderboardTable({ entries }: LeaderboardTableProps) {
         <TableRow>
           <TableHead className="w-16">Rank</TableHead>
           <TableHead>Team</TableHead>
-          <TableHead className="text-right">Score</TableHead>
+          <TableHead className="text-right">Z-Score</TableHead>
           <TableHead className="text-right">Revenue</TableHead>
           <TableHead className="text-right">Service Level</TableHead>
           <TableHead className="text-right">Change</TableHead>

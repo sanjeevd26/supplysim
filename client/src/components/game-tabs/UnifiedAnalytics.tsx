@@ -59,7 +59,7 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
     return team?.teamName || 'Unknown Team';
   };
 
-  const sortedResults = [...results].sort((a: any, b: any) => b.score - a.score);
+  const sortedResults = [...results].sort((a: any, b: any) => b.zScore - a.zScore);
   
   // Get KPIs from results data for the selected team
   const teamResult = results.find((r: any) => r.teamId === displayTeamId);
@@ -79,7 +79,7 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
     const avg = allValues.reduce((a, b) => a + b, 0) / allValues.length;
     
     // Metrics where higher is better
-    const higherIsBetter = ['revenue', 'score', 'serviceLevel', 'forecastAccuracy', 'grossMargin', 'marketShare', 'capacityUtilization', 'projectedServiceLevel', 'truckUtilization'];
+    const higherIsBetter = ['revenue', 'score', 'zScore', 'serviceLevel', 'forecastAccuracy', 'grossMargin', 'marketShare', 'capacityUtilization', 'projectedServiceLevel', 'truckUtilization'];
     // Metrics where lower is better
     const lowerIsBetter = ['spotReliance', 'daysOnHand'];
     
@@ -318,13 +318,13 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                           })}
                         </TableRow>
                         <TableRow>
-                          <TableCell className="font-medium">Composite Score</TableCell>
+                          <TableCell className="font-medium">Z-Score Composite</TableCell>
                           {sortedResults.map((result: any) => {
-                            const values = sortedResults.map(r => r.score);
-                            const bgColor = getPerformanceColor('score', result.score, values);
+                            const values = sortedResults.map(r => r.zScore);
+                            const bgColor = getPerformanceColor('zScore', result.zScore, values);
                             return (
-                              <TableCell key={`score-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-score-${result.teamId}`}>
-                                {result.score.toFixed(2)}
+                              <TableCell key={`zscore-${result.id}`} className={`text-center ${bgColor}`} data-testid={`cell-zscore-${result.teamId}`}>
+                                {result.zScore.toFixed(2)}
                               </TableCell>
                             );
                           })}
@@ -550,9 +550,9 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Top Score</p>
+                      <p className="text-sm text-muted-foreground">Top Z-Score</p>
                       <p className="text-2xl font-bold">
-                        {sortedResults[0]?.score.toLocaleString()}
+                        {sortedResults[0]?.zScore.toFixed(2)}
                       </p>
                     </div>
                   </div>
