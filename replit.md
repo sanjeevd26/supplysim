@@ -8,7 +8,7 @@ The core design principle dictates that teams do not compete for production or d
 
 ## Recent Changes (October 8, 2025)
 
-- **Detailed Data Analytics Tab**: Added a third "Detailed Data" tab to Analytics interface providing comprehensive downloadable reports for debugging and analysis. Includes all player decisions (forecasts, pricing, distribution, production, trucking), engine results (production, distribution, sales), and KPI calculation inputs. Supports Excel export for both single-team and all-teams data.
+- **Detailed Data Analytics Tab**: Added a third "Detailed Data" tab to Analytics interface (admin-only access) providing comprehensive downloadable reports for debugging and analysis. Includes all player decisions (forecasts, pricing, distribution, production, trucking), engine results (production, distribution, sales), and KPI calculation inputs. Supports Excel export for both single-team and all-teams data. Frontend and backend enforce admin-only access with proper validation for rounds.
 - **Fixed Forecast Accuracy Calculation**: Corrected critical bug in forecast accuracy formula - was dividing error by forecast instead of actual demand (now correctly: (1 - |forecast - actual| / actual) × 100).
 - **Analytics Interface Redesign**: Consolidated all reporting into a single Analytics tab with Company Report and Competitor Report sub-tabs. Removed separate Dashboard/Analytics/Comparison tabs. Competitor Report now displays teams using the same KPI card layout as Company Report for easy visual comparison.
 - **Unified Navigation Styling**: Standardized Analytics, Decision Centre, Briefing, and Lock Round buttons with consistent ghost variant styling.
