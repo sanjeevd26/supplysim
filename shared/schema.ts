@@ -596,6 +596,7 @@ export const locations = pgTable("locations", {
   productsCategory: text("products_category"), // Personal Care or Nutrition (nullable, only for factories)
   networkIndex: integer("network_index"), // Index within region/type to identify specific locations
   storageCostPerPalletPerTDP: real("storage_cost_per_pallet_per_tdp").notNull(), // Static costs from PDF
+  fixedCostPerRound: real("fixed_cost_per_round").notNull().default(0), // Overhead costs charged every round regardless of usage
 });
 
 export const locationTypeEnum = z.enum(['factory', 'hub', 'depot']);
