@@ -740,6 +740,51 @@ export default function Briefing() {
                   </TableBody>
                 </Table>
               </div>
+
+              <div>
+                <h4 className="font-semibold mb-3">Fixed Facility Costs (Per Round)</h4>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Overhead costs charged per round for each facility used by your team.
+                </p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Facility Type</TableHead>
+                      <TableHead className="text-right">Developed Region</TableHead>
+                      <TableHead className="text-right">Emerging Region</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell>Factory</TableCell>
+                      <TableCell className="text-right" data-testid="text-factory-fixed-cost-developed">
+                        ${userGame.factoryFixedCostDeveloped?.toLocaleString() ?? '50,000'}
+                      </TableCell>
+                      <TableCell className="text-right" data-testid="text-factory-fixed-cost-emerging">
+                        ${userGame.factoryFixedCostEmerging?.toLocaleString() ?? '30,000'}
+                      </TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Depot</TableCell>
+                      <TableCell className="text-right" data-testid="text-depot-fixed-cost-developed">
+                        ${userGame.depotFixedCostDeveloped?.toLocaleString() ?? '15,000'}
+                      </TableCell>
+                      <TableCell className="text-right" data-testid="text-depot-fixed-cost-emerging">
+                        ${userGame.depotFixedCostEmerging?.toLocaleString() ?? '10,000'}
+                      </TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Hub</TableCell>
+                      <TableCell className="text-right" data-testid="text-hub-fixed-cost-developed">
+                        ${userGame.hubFixedCostDeveloped?.toLocaleString() ?? '8,000'}
+                      </TableCell>
+                      <TableCell className="text-right" data-testid="text-hub-fixed-cost-emerging">
+                        ${userGame.hubFixedCostEmerging?.toLocaleString() ?? '5,000'}
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
 
