@@ -1705,12 +1705,6 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       gameId,
       game: updatedGame,
     });
-    
-    broadcastToGame(gameId, {
-      type: 'results_ready_for_review',
-      gameId,
-      round: currentRound,
-    });
   }
 
   console.log(`\n======= ROUND ${currentRound} COMPLETE (1 MONTH = 3 TDPs PROCESSED) =======\n`);

@@ -1710,7 +1710,7 @@ export class DbStorage implements IStorage {
 
   // Round Publications
   // For now, use in-memory storage for round publications
-  private roundPublications = new Map<string, { gameId: string; round: number; isPublished: boolean; publishedBy: string | null }>();
+  private roundPublications = new Map<string, { gameId: string; round: number; isPublished: boolean; publishedBy: string | null; publishedAt: Date | null }>();
   
   async upsertRoundPublication(publication: any): Promise<any> {
     const key = `${publication.gameId}-${publication.round}`;
@@ -1770,7 +1770,7 @@ export class DbStorage implements IStorage {
     }
     
     // Check for other published rounds
-    for (const [key, publication] of this.roundPublications.entries()) {
+    for (const [key, publication] of Array.from(this.roundPublications.entries())) {
       if (publication.gameId === gameId && publication.isPublished && !publishedRounds.includes(publication.round)) {
         publishedRounds.push(publication.round);
       }
