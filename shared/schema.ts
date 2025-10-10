@@ -519,6 +519,8 @@ export const roundResults = pgTable("round_results", {
   round: integer("round").notNull(),
   revenue: real("revenue").notNull(),
   cogs: real("cogs").notNull(),
+  productionCost: real("production_cost").notNull().default(0),
+  fixedCost: real("fixed_cost").notNull().default(0),
   serviceLevel: real("service_level").notNull(),
   forecastAccuracy: real("forecast_accuracy").notNull().default(0),
   inventoryCost: real("inventory_cost").notNull(),

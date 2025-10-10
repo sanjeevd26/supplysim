@@ -441,33 +441,40 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
               <div className="grid grid-cols-2 gap-6">
                 <Card>
                   <CardHeader>
-                    <CardTitle>Cost Analysis</CardTitle>
+                    <CardTitle>Cost Breakdown</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <Table>
                       <TableHeader>
                         <TableRow>
                           <TableHead>Team</TableHead>
-                          <TableHead className="text-right">Inventory Cost</TableHead>
-                          <TableHead className="text-right">Distribution Cost</TableHead>
-                          <TableHead className="text-right">Projected SL</TableHead>
+                          <TableHead className="text-right">Production</TableHead>
+                          <TableHead className="text-right">Fixed Costs</TableHead>
+                          <TableHead className="text-right">Variable</TableHead>
+                          <TableHead className="text-right">Total COGS</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {sortedResults.slice(0, 5).map((result: any) => (
-                          <TableRow key={`cost-${result.id}`}>
-                            <TableCell>{getTeamName(result.teamId)}</TableCell>
-                            <TableCell className="text-right">
-                              ${(result.inventoryCost / 1000).toFixed(0)}K
-                            </TableCell>
-                            <TableCell className="text-right">
-                              ${(result.distributionCost / 1000).toFixed(0)}K
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {result.projectedServiceLevel.toFixed(1)}%
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                        {sortedResults.slice(0, 5).map((result: any) => {
+                          const variableCosts = (result.distributionCost || 0) + (result.inventoryCost || 0);
+                          return (
+                            <TableRow key={`cost-${result.id}`}>
+                              <TableCell>{getTeamName(result.teamId)}</TableCell>
+                              <TableCell className="text-right">
+                                ${((result.productionCost || 0) / 1000).toFixed(0)}K
+                              </TableCell>
+                              <TableCell className="text-right">
+                                ${((result.fixedCost || 0) / 1000).toFixed(0)}K
+                              </TableCell>
+                              <TableCell className="text-right">
+                                ${(variableCosts / 1000).toFixed(0)}K
+                              </TableCell>
+                              <TableCell className="text-right font-medium">
+                                ${(result.cogs / 1000).toFixed(0)}K
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </CardContent>

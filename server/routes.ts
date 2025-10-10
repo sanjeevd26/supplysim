@@ -2495,6 +2495,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!round) {
         return res.status(400).json({ message: 'Round number is required' });
       }
+      
+      const consolidated = req.query.consolidated === 'true';
 
       // Check if user is admin or if results are published
       const isAdmin = req.user!.role === 'admin';
@@ -2504,8 +2506,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'Results for this round have not been published yet' });
       }
 
-      const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
-      res.json(results);
+      if (consolidated) {
+        // Aggregate results from round 1 to current round (only published rounds for non-admins)
+        const allResults = [];
+        for (let r = 1; r <= round; r++) {
+          // Check publication status for each round if not admin
+          if (!isAdmin) {
+            const roundPublished = await storage.getRoundPublicationStatus(req.params.gameId, r);
+            if (!roundPublished) {
+              continue; // Skip unpublished rounds for non-admins
+            }
+          }
+          const roundResults = await storage.getRoundResultsByGameAndRound(req.params.gameId, r);
+          allResults.push(...roundResults);
+        }
+        
+        // Group by team and sum metrics
+        const teamMap = new Map<string, any>();
+        for (const result of allResults) {
+          if (!teamMap.has(result.teamId)) {
+            teamMap.set(result.teamId, {
+              id: result.id, // Use latest round result ID
+              teamId: result.teamId,
+              gameId: result.gameId,
+              round: round,
+              revenue: 0,
+              cogs: 0,
+              productionCost: 0,
+              fixedCost: 0,
+              serviceLevel: 0,
+              forecastAccuracy: 0,
+              inventoryCost: 0,
+              distributionCost: 0,
+              grossProfit: 0,
+              grossMargin: 0,
+              daysOnHand: 0,
+              marketShare: 0,
+              capacityUtilization: 0,
+              projectedServiceLevel: 0,
+              truckUtilization: 0,
+              spotReliance: 0,
+              score: 0,
+              zScore: 0,
+              count: 0
+            });
+          }
+          
+          const team = teamMap.get(result.teamId)!;
+          team.id = result.id; // Keep updating to latest
+          team.revenue += result.revenue;
+          team.cogs += result.cogs;
+          team.productionCost += result.productionCost || 0;
+          team.fixedCost += result.fixedCost || 0;
+          team.inventoryCost += result.inventoryCost;
+          team.distributionCost += result.distributionCost;
+          team.grossProfit += result.grossProfit;
+          team.score += result.score;
+          team.zScore += result.zScore;
+          
+          // Average metrics
+          team.serviceLevel += result.serviceLevel;
+          team.forecastAccuracy += result.forecastAccuracy;
+          team.grossMargin += result.grossMargin;
+          team.daysOnHand += result.daysOnHand;
+          team.marketShare += result.marketShare;
+          team.capacityUtilization += result.capacityUtilization;
+          team.projectedServiceLevel += result.projectedServiceLevel;
+          team.truckUtilization += result.truckUtilization;
+          team.spotReliance += result.spotReliance;
+          
+          team.count++;
+        }
+        
+        // Calculate averages and return
+        const consolidatedResults = Array.from(teamMap.values()).map(team => ({
+          ...team,
+          serviceLevel: team.serviceLevel / team.count,
+          forecastAccuracy: team.forecastAccuracy / team.count,
+          grossMargin: team.grossMargin / team.count,
+          daysOnHand: team.daysOnHand / team.count,
+          marketShare: team.marketShare / team.count,
+          capacityUtilization: team.capacityUtilization / team.count,
+          projectedServiceLevel: team.projectedServiceLevel / team.count,
+          truckUtilization: team.truckUtilization / team.count,
+          spotReliance: team.spotReliance / team.count,
+          count: undefined // Remove count from response
+        }));
+        
+        res.json(consolidatedResults);
+      } else {
+        const results = await storage.getRoundResultsByGameAndRound(req.params.gameId, round);
+        res.json(results);
+      }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       res.status(400).json({ message: errorMessage });

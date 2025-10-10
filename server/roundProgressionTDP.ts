@@ -1177,6 +1177,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     forecastAccuracy: number;
     daysOnHand: number;
     productionCost: number;
+    fixedCost: number;
     transportCost: number;
     inventoryCost: number;
     cogs: number;
@@ -1481,6 +1482,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       forecastAccuracy,
       daysOnHand,
       productionCost,
+      fixedCost: totalFixedCosts,
       transportCost,
       inventoryCost,
       cogs,
@@ -1624,6 +1626,8 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const {
       revenue,
       cogs,
+      productionCost,
+      fixedCost,
       serviceLevel,
       forecastAccuracy,
       inventoryCost,
@@ -1645,6 +1649,8 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       round: currentRound,
       revenue,
       cogs,
+      productionCost,
+      fixedCost,
       serviceLevel,
       forecastAccuracy,
       inventoryCost,
