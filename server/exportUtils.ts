@@ -13,6 +13,8 @@ export async function exportGameResultsToCSV(gameId: string, round: number): Pro
     'Team Name',
     'Revenue',
     'COGS',
+    'Production Cost',
+    'Fixed Cost',
     'Gross Profit',
     'Gross Margin (%)',
     'Inventory Cost',
@@ -39,6 +41,8 @@ export async function exportGameResultsToCSV(gameId: string, round: number): Pro
       team?.teamName || 'Unknown',
       result.revenue.toFixed(2),
       result.cogs.toFixed(2),
+      (result.productionCost || 0).toFixed(2),
+      (result.fixedCost || 0).toFixed(2),
       result.grossProfit.toFixed(2),
       result.grossMargin.toFixed(2),
       result.inventoryCost.toFixed(2),
@@ -82,6 +86,8 @@ export async function exportGameResultsToExcel(gameId: string, round: number): P
       'Team Name': team?.teamName || 'Unknown',
       'Revenue': result.revenue,
       'COGS': result.cogs,
+      'Production Cost': result.productionCost || 0,
+      'Fixed Cost': result.fixedCost || 0,
       'Gross Profit': result.grossProfit,
       'Gross Margin (%)': result.grossMargin,
       'Inventory Cost': result.inventoryCost,
@@ -109,6 +115,8 @@ export async function exportGameResultsToExcel(gameId: string, round: number): P
     { wch: 20 }, // Team Name
     { wch: 15 }, // Revenue
     { wch: 15 }, // COGS
+    { wch: 18 }, // Production Cost
+    { wch: 15 }, // Fixed Cost
     { wch: 15 }, // Gross Profit
     { wch: 18 }, // Gross Margin (%)
     { wch: 18 }, // Inventory Cost
