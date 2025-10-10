@@ -782,6 +782,8 @@ export class DbStorage implements IStorage {
         factoryCountsByRegionCategory[key] = 0;
       }
       const networkIndex = factoryCountsByRegionCategory[key]++;
+      // Fixed costs: Factories have highest overhead (manufacturing equipment, staffing)
+      const fixedCostPerRound = isDeveloped ? 50000 : 30000;
       locationsToCreate.push({
         gameId,
         regionId,
@@ -789,7 +791,8 @@ export class DbStorage implements IStorage {
         type: "factory",
         productsCategory: factory.productsCategory,
         networkIndex,
-        storageCostPerPalletPerTDP: 4
+        storageCostPerPalletPerTDP: 4,
+        fixedCostPerRound
       });
     });
     
@@ -799,13 +802,16 @@ export class DbStorage implements IStorage {
       const regionId = hub.regionIndex === 0 ? region0.id : region1.id;
       const isDeveloped = hub.regionIndex === 0;
       const networkIndex = hubCountsByRegion[hub.regionIndex]++;
+      // Fixed costs: Hubs have lowest overhead (transfer facility operations)
+      const fixedCostPerRound = isDeveloped ? 8000 : 5000;
       locationsToCreate.push({
         gameId,
         regionId,
         name: hub.name,
         type: "hub",
         networkIndex,
-        storageCostPerPalletPerTDP: 1
+        storageCostPerPalletPerTDP: 1,
+        fixedCostPerRound
       });
     });
     
@@ -815,13 +821,16 @@ export class DbStorage implements IStorage {
       const regionId = depot.regionIndex === 0 ? region0.id : region1.id;
       const isDeveloped = depot.regionIndex === 0;
       const networkIndex = depotCountsByRegion[depot.regionIndex]++;
+      // Fixed costs: Depots have medium overhead (warehouse operations)
+      const fixedCostPerRound = isDeveloped ? 15000 : 10000;
       locationsToCreate.push({
         gameId,
         regionId,
         name: depot.name,
         type: "depot",
         networkIndex,
-        storageCostPerPalletPerTDP: 2
+        storageCostPerPalletPerTDP: 2,
+        fixedCostPerRound
       });
     });
 

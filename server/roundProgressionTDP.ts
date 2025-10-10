@@ -1227,6 +1227,42 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       return sum + r.totalTruckingCost;
     }, 0);
     
+    // Calculate fixed costs from all facilities used by team
+    // Collect unique factory IDs from production results using lineToFactoryMap
+    const usedFactoryIds = new Set(
+      teamProductionResults
+        .map(r => lineToFactoryMap.get(r.productionLineId))
+        .filter((id): id is string => id !== undefined)
+    );
+    
+    // Collect unique location IDs from distribution results (depots/hubs)
+    const usedLocationIds = new Set<string>();
+    for (const dist of teamDistributionResults) {
+      usedLocationIds.add(dist.fromLocationId);
+      usedLocationIds.add(dist.toLocationId);
+    }
+    
+    // Calculate total fixed costs for all unique facilities used
+    let totalFixedCosts = 0;
+    
+    // Add factory fixed costs
+    for (const factoryId of Array.from(usedFactoryIds)) {
+      const factory = locations.find(l => l.id === factoryId);
+      if (factory) {
+        totalFixedCosts += factory.fixedCostPerRound || 0;
+      }
+    }
+    
+    // Add depot/hub fixed costs
+    for (const locationId of Array.from(usedLocationIds)) {
+      const location = locations.find(l => l.id === locationId);
+      if (location) {
+        totalFixedCosts += location.fixedCostPerRound || 0;
+      }
+    }
+    
+    console.log(`[Round ${currentRound}] Team ${team.teamName} fixed costs: ${usedFactoryIds.size} factories + ${usedLocationIds.size} locations = $${totalFixedCosts.toFixed(2)}`);
+    
     // Calculate inventory holding cost using location-based storage costs
     // Method: For each TDP, get actual inventory at each location, apply location-specific cost
     // Then sum across all TDPs for total monthly cost
@@ -1368,14 +1404,14 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     }
     
     // Calculate COGS (Cost of Goods Sold)
-    // COGS = ALL production cost + Distribution cost + Inventory holding cost
-    const cogs = productionCost + transportCost + inventoryCost;
+    // COGS = ALL production cost + Distribution cost + Inventory holding cost + Fixed costs
+    const cogs = productionCost + transportCost + inventoryCost + totalFixedCosts;
     const distributionCost = transportCost;
     const grossProfit = revenue - cogs;
     const grossMargin = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
     const score = Math.round(revenue * (serviceLevel / 100)); // Simple scoring
     
-    console.log(`[Round ${currentRound}] Team ${team.teamName} COGS: Production=$${productionCost.toFixed(2)}, Distribution=$${transportCost.toFixed(2)}, Inventory=$${inventoryCost.toFixed(2)}, Total=$${cogs.toFixed(2)}`);
+    console.log(`[Round ${currentRound}] Team ${team.teamName} COGS: Production=$${productionCost.toFixed(2)}, Distribution=$${transportCost.toFixed(2)}, Inventory=$${inventoryCost.toFixed(2)}, Fixed=$${totalFixedCosts.toFixed(2)}, Total=$${cogs.toFixed(2)}`);
     
     // Calculate Days on Hand (DOH)
     // DOH = Average Inventory Value / (COGS / 30 days)
