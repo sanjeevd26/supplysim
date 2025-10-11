@@ -18,6 +18,7 @@ import RegionsStep from "@/components/setup-wizard/RegionsStep";
 import ProductsStep from "@/components/setup-wizard/ProductsStep";
 import LocationsStep from "@/components/setup-wizard/LocationsStep";
 import ProductionLinesStep from "@/components/setup-wizard/ProductionLinesStep";
+import StartingInventoryStep from "@/components/setup-wizard/StartingInventoryStep";
 import MatrixNetworkDiagram from "@/components/MatrixNetworkDiagram";
 import RoutesTable from "@/components/RoutesTable";
 import AddRouteDialog from "@/components/AddRouteDialog";
@@ -55,6 +56,7 @@ const SETUP_SECTIONS: SetupSection[] = [
       { id: "locations", title: "Locations", component: "locations" },
       { id: "production", title: "Production Lines", component: "production" },
       { id: "network", title: "Network & Routes", component: "network" },
+      { id: "inventory", title: "Starting Inventory", component: "inventory" },
     ],
   },
   {
@@ -134,6 +136,11 @@ export default function GameSetupWizard() {
     queryFn: () => fetch(`/api/games/${gameId}/sales-history`).then(r => r.json()),
   });
 
+  const { data: startingInventory = [] } = useQuery<any[]>({
+    queryKey: ['/api/games', gameId, 'starting-inventory'],
+    queryFn: () => fetch(`/api/games/${gameId}/starting-inventory`).then(r => r.json()),
+  });
+
   // Fetch participants and teams for completion status
   const { data: participants = [] } = useQuery<Participant[]>({
     queryKey: ['/api/games', gameId, 'participants'],
@@ -169,6 +176,8 @@ export default function GameSetupWizard() {
         return productionLines.length > 0 ? 'complete' : 'incomplete';
       case 'network':
         return routes.length > 0 ? 'complete' : 'incomplete';
+      case 'inventory':
+        return startingInventory.length > 0 ? 'complete' : 'warning';
       case 'history':
         return salesHistory.length > 0 ? 'complete' : 'warning';
       case 'finalize':
@@ -315,6 +324,8 @@ export default function GameSetupWizard() {
             </div>
           </div>
         );
+      case 'inventory':
+        return <StartingInventoryStep gameId={gameId} regions={regions} products={products} locations={locations} />;
       case 'history':
         return <SalesHistoryStep gameId={gameId} salesHistory={salesHistory} products={products} locations={locations} regions={regions} categories={categories} />;
       case 'finalize':
