@@ -10,6 +10,7 @@ import { ArrowLeft, Eye, CheckCircle2, Package, TruckIcon, DollarSign } from "lu
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useState, useEffect } from "react";
+import type { Game } from "@shared/schema";
 
 export default function AdminResultsReview() {
   const { gameId } = useParams<{ gameId: string }>();
@@ -17,7 +18,7 @@ export default function AdminResultsReview() {
   const { toast } = useToast();
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
 
-  const { data: game, isLoading: gameLoading } = useQuery({
+  const { data: game, isLoading: gameLoading } = useQuery<Game>({
     queryKey: ["/api/games", gameId],
   });
 

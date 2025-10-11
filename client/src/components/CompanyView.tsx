@@ -66,12 +66,24 @@ function ComparisonIndicator({ value, marketAvg }: { value: number; marketAvg: n
   );
 }
 
+interface DetailedReport {
+  regionKPIs?: any[];
+  regionIncomeStatement?: any[];
+  marketShare?: any[];
+  serviceLevel?: any[];
+  forecastAccuracy?: any[];
+  productionTable?: any[];
+  distributionDispatchTable?: any[];
+  distributionReceiptsTable?: any[];
+  salesTable?: any[];
+}
+
 export function CompanyView({ round, teamResult, marketData }: CompanyViewProps) {
   const totalCosts = teamResult.cogs + teamResult.inventoryCost + teamResult.distributionCost;
   const netProfit = teamResult.revenue - totalCosts;
 
   // Fetch detailed report data
-  const { data: detailedReport, isLoading: reportLoading } = useQuery({
+  const { data: detailedReport, isLoading: reportLoading } = useQuery<DetailedReport>({
     queryKey: [`/api/teams/${teamResult.teamId}/detailed-results?round=${round}`],
     enabled: !!teamResult.teamId && !!round
   });
