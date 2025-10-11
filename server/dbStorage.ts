@@ -766,12 +766,6 @@ export class DbStorage implements IStorage {
   }
 
   async seedSupplyChainForGame(gameId: string): Promise<void> {
-    // Get game settings for fixed costs configuration
-    const game = await this.getGame(gameId);
-    if (!game) {
-      throw new Error(`Game ${gameId} not found`);
-    }
-    
     // Generate unique names for this game
     const generatedNames = generateNamesForGame(gameId);
     
@@ -836,8 +830,8 @@ export class DbStorage implements IStorage {
         factoryCountsByRegionCategory[key] = 0;
       }
       const networkIndex = factoryCountsByRegionCategory[key]++;
-      // Use game-configured fixed costs for factories
-      const fixedCostPerRound = isDeveloped ? game.factoryFixedCostDeveloped : game.factoryFixedCostEmerging;
+      // Assign standard fixed costs based on location type and market type
+      const fixedCostPerRound = isDeveloped ? 50000 : 30000;
       locationsToCreate.push({
         gameId,
         regionId,
@@ -856,8 +850,8 @@ export class DbStorage implements IStorage {
       const regionId = hub.regionIndex === 0 ? region0.id : region1.id;
       const isDeveloped = hub.regionIndex === 0;
       const networkIndex = hubCountsByRegion[hub.regionIndex]++;
-      // Use game-configured fixed costs for hubs
-      const fixedCostPerRound = isDeveloped ? game.hubFixedCostDeveloped : game.hubFixedCostEmerging;
+      // Assign standard fixed costs based on location type and market type
+      const fixedCostPerRound = isDeveloped ? 8000 : 5000;
       locationsToCreate.push({
         gameId,
         regionId,
@@ -875,8 +869,8 @@ export class DbStorage implements IStorage {
       const regionId = depot.regionIndex === 0 ? region0.id : region1.id;
       const isDeveloped = depot.regionIndex === 0;
       const networkIndex = depotCountsByRegion[depot.regionIndex]++;
-      // Use game-configured fixed costs for depots
-      const fixedCostPerRound = isDeveloped ? game.depotFixedCostDeveloped : game.depotFixedCostEmerging;
+      // Assign standard fixed costs based on location type and market type
+      const fixedCostPerRound = isDeveloped ? 15000 : 10000;
       locationsToCreate.push({
         gameId,
         regionId,
