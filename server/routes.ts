@@ -1702,12 +1702,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Game not found' });
       }
 
-      // Get all forecasts for this game and current round
+      // Get all DRAFT forecasts for this game and current round
       const teams = await storage.getTeamsByGame(req.params.gameId);
       const allForecasts: any[] = [];
       
       for (const team of teams) {
-        const forecasts = await storage.getForecastsByTeamAndRound(team.id, game.currentRound);
+        const forecasts = await storage.getForecastsByTeamAndRound(team.id, game.currentRound, 'draft');
         allForecasts.push(...forecasts);
       }
 
@@ -1729,7 +1729,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allPricing: any[] = [];
       
       for (const team of teams) {
-        const pricing = await storage.getPricingByTeamAndRound(team.id, game.currentRound);
+        const pricing = await storage.getPricingByTeamAndRound(team.id, game.currentRound, 'draft');
         allPricing.push(...pricing);
       }
 
@@ -1751,7 +1751,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allDistribution: any[] = [];
       
       for (const team of teams) {
-        const distribution = await storage.getDistributionByTeamAndRound(team.id, game.currentRound);
+        const distribution = await storage.getDistributionByTeamAndRound(team.id, game.currentRound, 'draft');
         allDistribution.push(...distribution);
       }
 
@@ -1773,7 +1773,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allProduction: any[] = [];
       
       for (const team of teams) {
-        const production = await storage.getProductionDecisionsByTeamAndRound(team.id, game.currentRound);
+        const production = await storage.getProductionDecisionsByTeamAndRound(team.id, game.currentRound, 'draft');
         allProduction.push(...production);
       }
 
@@ -1795,7 +1795,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allBookings: any[] = [];
       
       for (const team of teams) {
-        const bookings = await storage.getTruckBookingsByTeamAndRound(team.id, game.currentRound);
+        const bookings = await storage.getTruckBookingsByTeamAndRound(team.id, game.currentRound, 'draft');
         allBookings.push(...bookings);
       }
 
