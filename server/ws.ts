@@ -28,6 +28,7 @@ export type WSMessage =
   | { type: 'game_deleted', gameId: string }
   | { type: 'team_updated', gameId: string, team: Team }
   | { type: 'decision_submitted', gameId: string, teamId: string, decisionType: string }
+  | { type: 'decision_saved', gameId: string, teamId: string, decisionType: string, round: number }
   | { type: 'round_submitted', gameId: string, teamId: string, round: number }
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'round_started', gameId: string, round: number, roundEndsAt: string }

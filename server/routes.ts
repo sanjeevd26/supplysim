@@ -1247,12 +1247,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const forecast = await storage.upsertForecast(validated);
 
-      // Broadcast decision submitted
+      // Broadcast decision saved for real-time sync
       broadcastToGame(req.params.gameId, {
-        type: 'decision_submitted',
+        type: 'decision_saved',
         gameId: req.params.gameId,
         teamId: req.body.teamId,
         decisionType: 'forecast',
+        round: validated.round,
       });
 
       res.json(forecast);
@@ -1312,12 +1313,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const pricing = await storage.upsertPricing(validated);
 
-      // Broadcast decision submitted
+      // Broadcast decision saved for real-time sync
       broadcastToGame(req.params.gameId, {
-        type: 'decision_submitted',
+        type: 'decision_saved',
         gameId: req.params.gameId,
         teamId: req.body.teamId,
         decisionType: 'pricing',
+        round: validated.round,
       });
 
       res.json(pricing);
@@ -1384,12 +1386,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const distribution = await storage.upsertDistribution(validated);
 
-      // Broadcast decision submitted
+      // Broadcast decision saved for real-time sync
       broadcastToGame(req.params.gameId, {
-        type: 'decision_submitted',
+        type: 'decision_saved',
         gameId: req.params.gameId,
         teamId: req.body.teamId,
         decisionType: 'distribution',
+        round: validated.round,
       });
 
       res.json(distribution);
@@ -1485,12 +1488,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const production = await storage.upsertProductionDecision(validated);
 
-      // Broadcast decision submitted
+      // Broadcast decision saved for real-time sync
       broadcastToGame(req.params.gameId, {
-        type: 'decision_submitted',
+        type: 'decision_saved',
         gameId: req.params.gameId,
         teamId: req.body.teamId,
         decisionType: 'production',
+        round: validated.round,
       });
 
       res.json(production);
@@ -1562,11 +1566,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const booking = await storage.upsertTruckBooking(validated);
 
+      // Broadcast decision saved for real-time sync
       broadcastToGame(req.params.gameId, {
-        type: 'decision_submitted',
+        type: 'decision_saved',
         gameId: req.params.gameId,
         teamId: req.body.teamId,
         decisionType: 'truck_booking',
+        round: validated.round,
       });
 
       res.json(booking);
@@ -1911,11 +1917,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const booking = await storage.upsertTruckBooking(validated);
 
+      // Broadcast decision saved for real-time sync
       broadcastToGame(req.params.gameId, {
-        type: 'decision_submitted',
+        type: 'decision_saved',
         gameId: req.params.gameId,
         teamId: req.body.teamId,
         decisionType: 'truck_booking',
+        round: validated.round,
       });
 
       res.json(booking);

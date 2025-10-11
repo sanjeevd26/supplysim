@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ValidationRules, formatNumberInput, formatDisplayNumber, formatCurrency } from "@/lib/validation";
+import { useWebSocket } from "@/lib/useWebSocket";
 import {
   DndContext,
   closestCenter,
@@ -79,6 +80,34 @@ export default function DecisionCenter() {
       setSelectedTeamId(teams[0].id);
     }
   }, [isAdmin, selectedTeamId, teams]);
+
+  // WebSocket real-time sync
+  const { subscribe } = useWebSocket();
+
+  useEffect(() => {
+    if (!gameId || !myTeam) return;
+
+    const unsubscribe = subscribe((message) => {
+      // Handle decision_saved messages for real-time sync
+      if (message.type === 'decision_saved' && message.gameId === gameId && message.teamId === myTeam.id) {
+        // Invalidate the appropriate query based on decision type
+        const decisionTypeMap: Record<string, string> = {
+          'forecast': 'forecasts',
+          'pricing': 'marketing',
+          'distribution': 'distribution',
+          'production': 'production',
+          'truck_booking': 'trucks',
+        };
+
+        const queryKey = decisionTypeMap[message.decisionType];
+        if (queryKey) {
+          queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, queryKey] });
+        }
+      }
+    });
+
+    return unsubscribe;
+  }, [subscribe, gameId, myTeam?.id]);
 
   // Reference data queries
   const { data: products = [] } = useQuery<any[]>({

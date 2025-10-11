@@ -26,6 +26,7 @@ type WSMessage =
   | { type: 'game_updated', gameId: string, game: Game }
   | { type: 'team_updated', gameId: string, team: Team }
   | { type: 'decision_submitted', gameId: string, teamId: string, decisionType: string }
+  | { type: 'decision_saved', gameId: string, teamId: string, decisionType: string, round: number }
   | { type: 'round_completed', gameId: string, round: number }
   | { type: 'participant_ready', gameId: string, participantId: string, ready: boolean }
   | { type: 'joined', gameId: string }
