@@ -7,21 +7,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Pencil, Save, X } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Game, Region, Product, Location, Category } from "@shared/schema";
+import type { Game, Region, Product, Category } from "@shared/schema";
 
 interface GameParametersStepProps {
   game: Game;
-}
-
-interface StartingInventoryItem {
-  locationId: string;
-  locationName: string;
-  locationType: string;
-  regionId: string;
-  regionName: string;
-  productId: string;
-  productName: string;
-  quantity: number;
 }
 
 export default function GameParametersStep({ game }: GameParametersStepProps) {
@@ -33,13 +22,7 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
     roundDurationMinutes: game.roundDurationMinutes,
   });
 
-  // Fetch starting inventory
-  const { data: startingInventory = [] } = useQuery<StartingInventoryItem[]>({
-    queryKey: ['/api/games', game.id, 'starting-inventory'],
-    queryFn: () => fetch(`/api/games/${game.id}/starting-inventory`).then(r => r.json()),
-  });
-
-  // Fetch regions, products, categories, and locations for inventory display
+  // Fetch regions, products, and categories for reference data display
   const { data: regions = [] } = useQuery<Region[]>({
     queryKey: ['/api/games', game.id, 'regions'],
     queryFn: () => fetch(`/api/games/${game.id}/regions`).then(r => r.json()),
@@ -53,11 +36,6 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ['/api/games', game.id, 'categories'],
     queryFn: () => fetch(`/api/games/${game.id}/categories`).then(r => r.json()),
-  });
-
-  const { data: locations = [] } = useQuery<Location[]>({
-    queryKey: ['/api/games', game.id, 'locations'],
-    queryFn: () => fetch(`/api/games/${game.id}/locations`).then(r => r.json()),
   });
 
   const updateMutation = useMutation({
@@ -348,69 +326,6 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
             </Table>
           </div>
 
-          {/* Starting Inventory */}
-          <div>
-            <h4 className="font-semibold mb-3">Starting Inventory</h4>
-            <div className="border rounded-md">
-              <div className="max-h-96 overflow-auto">
-                {startingInventory.length > 0 && regions.length > 0 && products.length > 0 && locations.length > 0 ? (() => {
-                  const inventoryMap = new Map<string, number>();
-                  startingInventory.forEach(item => {
-                    const key = `${item.regionId}-${item.productId}-${item.locationId}`;
-                    inventoryMap.set(key, item.quantity);
-                  });
-                  
-                  return (
-                    <div className="space-y-8 p-4">
-                      {regions.map(region => {
-                        const regionLocations = locations.filter(l => l.regionId === region.id);
-                        if (regionLocations.length === 0) return null;
-                        
-                        return (
-                          <div key={region.id}>
-                            <Table className="min-w-max">
-                              <TableHeader>
-                                <TableRow>
-                                  <TableHead className="whitespace-nowrap">Region</TableHead>
-                                  <TableHead className="whitespace-nowrap">Product</TableHead>
-                                  {regionLocations.map(location => (
-                                    <TableHead key={location.id} className="text-right whitespace-nowrap">
-                                      {location.name}
-                                    </TableHead>
-                                  ))}
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {products.map((product) => (
-                                  <TableRow key={product.id}>
-                                    <TableCell className="font-medium whitespace-nowrap">{region.name}</TableCell>
-                                    <TableCell className="whitespace-nowrap">{product.name}</TableCell>
-                                    {regionLocations.map(location => {
-                                      const key = `${region.id}-${product.id}-${location.id}`;
-                                      const quantity = inventoryMap.get(key) || 0;
-                                      return (
-                                        <TableCell key={location.id} className="text-right whitespace-nowrap">
-                                          {quantity.toLocaleString()}
-                                        </TableCell>
-                                      );
-                                    })}
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })() : (
-                  <div className="text-center text-muted-foreground py-8">
-                    No starting inventory data available yet
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
