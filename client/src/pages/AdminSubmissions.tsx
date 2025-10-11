@@ -93,9 +93,9 @@ export default function AdminSubmissions() {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId] });
       toast({
         title: "Results Processed",
-        description: "Round results have been calculated. Review them before publishing to players.",
+        description: "Round results have been calculated. Review and publish them in Analytics.",
       });
-      navigate(`/game/${gameId}/results-review`);
+      navigate(`/game/${gameId}/analytics`);
     },
     onError: (error: Error) => {
       toast({

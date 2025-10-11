@@ -9,7 +9,6 @@ import Login from "@/pages/Login";
 import Lobby from "@/pages/Lobby";
 import Game from "@/pages/Game";
 import GameSetupWizard from "@/pages/GameSetupWizard";
-import RoundResults from "@/pages/RoundResults";
 import TeamComparison from "@/pages/TeamComparison";
 import Analytics from "@/pages/Analytics";
 import Briefing from "@/pages/Briefing";
@@ -19,7 +18,6 @@ import NotFound from "@/pages/not-found";
 import Users from "@/pages/Users";
 import ChangePassword from "@/pages/ChangePassword";
 import AdminSubmissions from "@/pages/AdminSubmissions";
-import AdminResultsReview from "@/pages/AdminResultsReview";
 
 function Router() {
   return (
@@ -30,9 +28,7 @@ function Router() {
       <ProtectedRoute path="/game/:gameId" component={Game} />
       <ProtectedRoute path="/game/:gameId/decisions" component={DecisionCenter} />
       <ProtectedRoute path="/game/:gameId/submissions" component={AdminSubmissions} requireAdmin={true} />
-      <ProtectedRoute path="/game/:gameId/results-review" component={AdminResultsReview} requireAdmin={true} />
       <ProtectedRoute path="/game/:gameId/network" component={Network} requireAdmin={true} />
-      <ProtectedRoute path="/game/:gameId/results/:round" component={RoundResults} />
       <ProtectedRoute path="/game/:gameId/comparison" component={TeamComparison} />
       <ProtectedRoute path="/game/:gameId/analytics" component={Analytics} />
       <ProtectedRoute path="/game/:gameId/briefing" component={Briefing} />

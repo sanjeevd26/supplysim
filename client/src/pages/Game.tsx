@@ -326,7 +326,7 @@ export default function Game() {
               <div className="flex items-center gap-3">
                 <Button
                   size="lg"
-                  onClick={() => navigate(`/game/${gameId}/results-review`)}
+                  onClick={() => navigate(`/game/${gameId}/analytics`)}
                   data-testid="button-review-results"
                 >
                   <ClipboardCheck className="h-4 w-4 mr-2" />
