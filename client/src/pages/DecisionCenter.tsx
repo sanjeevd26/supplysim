@@ -4,7 +4,17 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, CheckCircle2, AlertCircle, Save, GripVertical, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, AlertCircle, Save, GripVertical, Trash2, Lock } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -35,6 +45,7 @@ export default function DecisionCenter() {
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("forecast");
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  const [showSubmitDialog, setShowSubmitDialog] = useState(false);
   const { toast } = useToast();
 
   const { data: game, isLoading: gameLoading } = useQuery({
@@ -1155,7 +1166,7 @@ export default function DecisionCenter() {
                     size="lg"
                     disabled={isSubmitted || submitRoundMutation.isPending}
                     data-testid="button-submit-round"
-                    onClick={() => submitRoundMutation.mutate()}
+                    onClick={() => setShowSubmitDialog(true)}
                   >
                     {submitRoundMutation.isPending ? "Submitting..." : isSubmitted ? "Already Submitted" : "Submit All Decisions"}
                   </Button>
@@ -1165,6 +1176,55 @@ export default function DecisionCenter() {
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Submit Confirmation Dialog */}
+      <AlertDialog open={showSubmitDialog} onOpenChange={setShowSubmitDialog}>
+        <AlertDialogContent data-testid="dialog-submit-confirmation">
+          <AlertDialogHeader>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="p-2 bg-primary/10 rounded-full">
+                <Lock className="h-5 w-5 text-primary" />
+              </div>
+              <AlertDialogTitle className="text-xl">Submit Round {game?.currentRound} Decisions?</AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-base space-y-3 pt-2">
+              <p>
+                This will <strong>lock all your team's decisions</strong> for Round {game?.currentRound}. 
+                Once submitted, your team won't be able to make any changes until the admin advances to the next round.
+              </p>
+              <div className="bg-muted/50 p-3 rounded-md border">
+                <div className="flex items-center gap-2 mb-2">
+                  <AlertCircle className="h-4 w-4 text-primary" />
+                  <p className="text-sm font-medium text-foreground">Before submitting, verify:</p>
+                </div>
+                <ul className="text-sm space-y-1 ml-6 list-disc">
+                  <li>All forecasts are complete and accurate</li>
+                  <li>Pricing and promotion budgets are set</li>
+                  <li>Distribution routes are planned</li>
+                  <li>Truck bookings are confirmed</li>
+                  <li>Production schedules are finalized</li>
+                </ul>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                All team members will be notified of this submission.
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-submit">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setShowSubmitDialog(false);
+                submitRoundMutation.mutate();
+              }}
+              data-testid="button-confirm-submit"
+              className="bg-primary hover:bg-primary/90"
+            >
+              Yes, Submit Round
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
