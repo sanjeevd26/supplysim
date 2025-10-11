@@ -48,13 +48,6 @@ export const games = pgTable("games", {
   roundEndsAt: timestamp("round_ends_at"),
   isTimerPaused: boolean("is_timer_paused").notNull().default(false),
   pausedTimeRemaining: integer("paused_time_remaining"), // milliseconds remaining when paused
-  // Fixed costs configuration (per round overhead costs for facilities)
-  factoryFixedCostDeveloped: real("factory_fixed_cost_developed").notNull().default(50000),
-  factoryFixedCostEmerging: real("factory_fixed_cost_emerging").notNull().default(30000),
-  depotFixedCostDeveloped: real("depot_fixed_cost_developed").notNull().default(15000),
-  depotFixedCostEmerging: real("depot_fixed_cost_emerging").notNull().default(10000),
-  hubFixedCostDeveloped: real("hub_fixed_cost_developed").notNull().default(8000),
-  hubFixedCostEmerging: real("hub_fixed_cost_emerging").notNull().default(5000),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -81,13 +74,6 @@ export const insertGameSchema = createInsertSchema(games).omit({
   totalRounds: z.number().refine((val) => [3, 6, 9, 12].includes(val), {
     message: "Total rounds must be 3, 6, 9, or 12",
   }).optional(),
-  // Fixed costs validation (must be positive numbers)
-  factoryFixedCostDeveloped: z.number().min(0, "Factory cost must be non-negative").optional(),
-  factoryFixedCostEmerging: z.number().min(0, "Factory cost must be non-negative").optional(),
-  depotFixedCostDeveloped: z.number().min(0, "Depot cost must be non-negative").optional(),
-  depotFixedCostEmerging: z.number().min(0, "Depot cost must be non-negative").optional(),
-  hubFixedCostDeveloped: z.number().min(0, "Hub cost must be non-negative").optional(),
-  hubFixedCostEmerging: z.number().min(0, "Hub cost must be non-negative").optional(),
 });
 
 export type InsertGame = z.infer<typeof insertGameSchema>;
