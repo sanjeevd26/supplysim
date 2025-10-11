@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -15,6 +16,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { HelpTooltip } from "@/components/HelpTooltip";
 import { DetailedData } from "./DetailedData";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Eye, EyeOff } from "lucide-react";
 import type { Game, Team, User } from "@shared/schema";
 
 interface UnifiedAnalyticsProps {
@@ -28,6 +32,8 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
   const [selectedRound, setSelectedRound] = useState<string>("1");
   const [viewType, setViewType] = useState<string>("round");
   const [selectedTeamId, setSelectedTeamId] = useState<string>(myTeam?.id || "");
+  const { toast } = useToast();
+  const isAdmin = user.role?.toLowerCase() === 'admin';
 
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ['/api/games', gameId, 'teams'],
@@ -50,8 +56,45 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
     enabled: !!gameId && parseInt(selectedRound) > 0,
   });
 
+  // Get publication status for the selected round (admin only)
+  const { data: publicationStatus } = useQuery({
+    queryKey: ['/api/games', gameId, 'publication-status'],
+    queryFn: async () => {
+      const res = await fetch(`/api/games/${gameId}/publication-status`, {
+        credentials: 'include'
+      });
+      if (!res.ok) throw new Error('Failed to fetch publication status');
+      return res.json();
+    },
+    enabled: !!gameId && isAdmin,
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: async ({ round, publish }: { round: number; publish: boolean }) => {
+      const res = await apiRequest("POST", `/api/games/${gameId}/rounds/${round}/publish`, {
+        publish,
+      });
+      return res.json();
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "publication-status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "results"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "analytics"] });
+      toast({
+        title: variables.publish ? "Results Published" : "Results Unpublished",
+        description: `Round ${variables.round} results are now ${variables.publish ? "visible to" : "hidden from"} players.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update publication status",
+        variant: "destructive",
+      });
+    },
+  });
+
   const roundOptions = Array.from({ length: game.currentRound }, (_, i) => i + 1);
-  const isAdmin = user.role?.toLowerCase() === 'admin';
   const displayTeamId = isAdmin ? selectedTeamId : myTeam?.id;
   const displayTeam = teams.find(t => t.id === displayTeamId);
 
@@ -95,37 +138,71 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
     return '';
   };
 
+  const roundNum = parseInt(selectedRound);
+  const isPublished = publicationStatus?.rounds?.[roundNum]?.isPublished || false;
+  const hasResults = results.length > 0;
+
   return (
     <div className="space-y-6">
       {/* Round Filter */}
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2">
-          <label className="text-sm font-medium">Round:</label>
-          <Select value={selectedRound} onValueChange={setSelectedRound}>
-            <SelectTrigger className="w-32" data-testid="select-round">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {roundOptions.map(round => (
-                <SelectItem key={round} value={String(round)} data-testid={`option-round-${round}`}>
-                  Round {round}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <label className="text-sm font-medium">Round:</label>
+            <Select value={selectedRound} onValueChange={setSelectedRound}>
+              <SelectTrigger className="w-32" data-testid="select-round">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {roundOptions.map(round => (
+                  <SelectItem key={round} value={String(round)} data-testid={`option-round-${round}`}>
+                    Round {round}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-sm font-medium">View:</label>
+            <Select value={viewType} onValueChange={setViewType}>
+              <SelectTrigger className="w-48" data-testid="select-view-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="round" data-testid="option-view-round">Single Round</SelectItem>
+                <SelectItem value="consolidated" data-testid="option-view-consolidated">Consolidated till Round</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <label className="text-sm font-medium">View:</label>
-          <Select value={viewType} onValueChange={setViewType}>
-            <SelectTrigger className="w-48" data-testid="select-view-type">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="round" data-testid="option-view-round">Single Round</SelectItem>
-              <SelectItem value="consolidated" data-testid="option-view-consolidated">Consolidated till Round</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+
+        {/* Admin Publish Button */}
+        {isAdmin && hasResults && (
+          <div className="flex items-center gap-2">
+            <Badge variant={isPublished ? "default" : "secondary"}>
+              {isPublished ? "Published" : "Not Published"}
+            </Badge>
+            <Button
+              variant={isPublished ? "outline" : "default"}
+              size="sm"
+              onClick={() => publishMutation.mutate({ round: roundNum, publish: !isPublished })}
+              disabled={publishMutation.isPending}
+              data-testid="button-toggle-publish"
+            >
+              {isPublished ? (
+                <>
+                  <EyeOff className="h-4 w-4 mr-2" />
+                  Unpublish Results
+                </>
+              ) : (
+                <>
+                  <Eye className="h-4 w-4 mr-2" />
+                  Publish Results
+                </>
+              )}
+            </Button>
+          </div>
+        )}
       </div>
 
       <Tabs defaultValue="company" className="w-full">
