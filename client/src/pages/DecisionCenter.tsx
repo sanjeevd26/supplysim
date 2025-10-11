@@ -52,6 +52,14 @@ export default function DecisionCenter() {
     queryKey: ["/api/games", gameId, "participants"],
   });
 
+  // Create userId → username map for displaying "Last Modified By"
+  const userMap = participants.reduce((map: any, p: any) => {
+    if (p.userId && p.username) {
+      map[p.userId] = p.username;
+    }
+    return map;
+  }, {} as Record<string, string>);
+
   const isAdmin = session?.user?.role === 'admin';
 
   const myParticipant = participants.find(
@@ -299,6 +307,49 @@ export default function DecisionCenter() {
   const updateForecastInput = (region: string, depot: string, product: string, tdp: number, value: string) => {
     const key = `${region}-${depot}-${product}-${tdp}`;
     setForecastInputValues((prev: any) => ({ ...prev, [key]: value }));
+  };
+
+  // Get last modified user for forecast
+  const getForecastModifiedBy = (region: string, depot: string, product: string) => {
+    const forecast = forecasts.find(
+      (f: any) => 
+        f.teamId === myTeam.id &&
+        f.round === game.currentRound &&
+        f.region === region &&
+        f.depot === depot &&
+        f.product === product
+    );
+    return forecast?.userId ? (userMap[forecast.userId] || 'Unknown') : '-';
+  };
+
+  // Get last modified user for marketing/pricing
+  const getMarketingModifiedBy = (region: string, product: string) => {
+    const marketing = marketingDecisions.find(
+      (m: any) => 
+        m.teamId === myTeam.id &&
+        m.round === game.currentRound &&
+        m.region === region &&
+        m.product === product
+    );
+    return marketing?.userId ? (userMap[marketing.userId] || 'Unknown') : '-';
+  };
+
+  // Get last modified user for distribution
+  const getDistributionModifiedBy = (distId: string) => {
+    const dist = distributionDecisions.find((d: any) => d.id === distId);
+    return dist?.userId ? (userMap[dist.userId] || 'Unknown') : '-';
+  };
+
+  // Get last modified user for truck booking
+  const getTruckModifiedBy = (truckId: string) => {
+    const truck = truckBookings.find((t: any) => t.id === truckId);
+    return truck?.userId ? (userMap[truck.userId] || 'Unknown') : '-';
+  };
+
+  // Get last modified user for production
+  const getProductionModifiedBy = (prodId: string) => {
+    const prod = productionDecisions.find((p: any) => p.id === prodId);
+    return prod?.userId ? (userMap[prod.userId] || 'Unknown') : '-';
   };
 
   const saveForecast = (region: string, depot: string, product: string, tdp: number, value: string) => {
@@ -710,6 +761,7 @@ export default function DecisionCenter() {
                         <TableHead className="w-24 text-center">Month 3 TDP 1</TableHead>
                         <TableHead className="w-24 text-center">Month 3 TDP 2</TableHead>
                         <TableHead className="w-24 text-center">Month 3 TDP 3</TableHead>
+                        <TableHead className="w-32">Last Modified By</TableHead>
                         <TableHead className="w-20 text-center">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -734,6 +786,9 @@ export default function DecisionCenter() {
                               />
                             </TableCell>
                           ))}
+                          <TableCell className="text-sm text-muted-foreground" data-testid={`text-forecast-modified-${idx}`}>
+                            {getForecastModifiedBy(combo.region, combo.depot, combo.product)}
+                          </TableCell>
                           <TableCell className="p-1">
                             <Button
                               size="icon"
@@ -794,6 +849,7 @@ export default function DecisionCenter() {
                         <TableHead className="w-48">Product</TableHead>
                         <TableHead className="w-40">Price ($)</TableHead>
                         <TableHead className="w-40">Promotion Budget ($)</TableHead>
+                        <TableHead className="w-32">Last Modified By</TableHead>
                         <TableHead className="w-20 text-center">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -829,6 +885,9 @@ export default function DecisionCenter() {
                               disabled={isSubmitted}
                               data-testid={`input-promotion-${combo.region}-${combo.product}`}
                             />
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground" data-testid={`text-marketing-modified-${idx}`}>
+                            {getMarketingModifiedBy(combo.region, combo.product)}
                           </TableCell>
                           <TableCell className="p-1">
                             <Button
@@ -1376,6 +1435,7 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
                   <TableHead className="w-40">Product</TableHead>
                   <TableHead className="w-32">Type of Truck</TableHead>
                   <TableHead className="w-28">Quantity</TableHead>
+                  <TableHead className="w-32">Last Modified By</TableHead>
                   <TableHead className="w-28 text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -1558,6 +1618,9 @@ function SortableDistributionRow({ id, row, index, isSubmitted, updateRow, saveR
           data-testid={`input-quantity-${index}`}
         />
       </TableCell>
+      <TableCell className="text-sm text-muted-foreground" data-testid={`text-distribution-modified-${index}`}>
+        {row.id && !row.id.startsWith('new-') ? getDistributionModifiedBy(row.id) : '-'}
+      </TableCell>
       <TableCell className="p-1">
         <div className="flex items-center gap-1">
           <Button
@@ -1594,6 +1657,7 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
       .filter((b: any) => b.teamId === teamId && b.round === currentRound)
       .map((b: any) => ({
         id: `${b.fromLocationId}-${b.toLocationId}-${b.tdp}`,
+        savedTruckId: b.id, // Store database ID for "Last Modified By"
         regionId: locations.find((l: any) => l.id === b.fromLocationId)?.regionId || '',
         sourceId: b.fromLocationId || '',
         destinationId: b.toLocationId || '',
@@ -1626,6 +1690,7 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
         .filter((b: any) => b.teamId === teamId && b.round === currentRound)
         .map((b: any) => ({
           id: `${b.fromLocationId}-${b.toLocationId}-${b.tdp}`,
+          savedTruckId: b.id, // Store database ID for "Last Modified By"
           regionId: locations.find((l: any) => l.id === b.fromLocationId)?.regionId || '',
           sourceId: b.fromLocationId || '',
           destinationId: b.toLocationId || '',
@@ -1786,6 +1851,7 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
               <TableHead className="w-28">TDP</TableHead>
               <TableHead className="w-32">30P Trucks</TableHead>
               <TableHead className="w-32">60P Trucks</TableHead>
+              <TableHead className="w-32">Last Modified By</TableHead>
               <TableHead className="w-28 text-center">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -1878,6 +1944,9 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
                     disabled={isSubmitted}
                     data-testid={`input-60p-${index}`}
                   />
+                </TableCell>
+                <TableCell className="text-sm text-muted-foreground" data-testid={`text-trucking-modified-${index}`}>
+                  {row.savedTruckId ? getTruckModifiedBy(row.savedTruckId) : '-'}
                 </TableCell>
                 <TableCell className="p-1">
                   <div className="flex items-center gap-1">
@@ -2210,6 +2279,7 @@ function ProductionTable({
                   <TableHead className="w-40">Product</TableHead>
                   <TableHead className="w-40">Production Line</TableHead>
                   <TableHead className="w-32">Quantity</TableHead>
+                  <TableHead className="w-32">Last Modified By</TableHead>
                   <TableHead className="w-28 text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -2393,6 +2463,9 @@ function SortableRow({ id, row, index, isSubmitted, updateRow, removeRow, saveRo
           disabled={isSubmitted}
           data-testid={`input-quantity-${index}`}
         />
+      </TableCell>
+      <TableCell className="text-sm text-muted-foreground" data-testid={`text-production-modified-${index}`}>
+        {row.id && !row.id.startsWith('new-') ? getProductionModifiedBy(row.id) : '-'}
       </TableCell>
       <TableCell className="p-1">
         <div className="flex items-center gap-1">
