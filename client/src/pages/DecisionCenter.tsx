@@ -182,6 +182,32 @@ export default function DecisionCenter() {
     enabled: !!gameId && !!myTeam,
   });
 
+  // Helper function to handle mutation errors with version conflict detection
+  const handleMutationError = (error: any, queryKey: string[], errorTitle: string) => {
+    const isVersionConflict = error.message?.includes("Version conflict");
+    
+    if (isVersionConflict) {
+      // Auto-refresh all related data on version conflict
+      queryClient.invalidateQueries({ queryKey });
+      // Also invalidate team-level queries to ensure consistency
+      if (myTeam?.id) {
+        queryClient.invalidateQueries({ queryKey: ["/api/teams", myTeam.id] });
+      }
+      
+      toast({
+        title: "Changes detected",
+        description: "Another team member just saved changes. Your view has been refreshed with the latest data.",
+        variant: "default",
+      });
+    } else {
+      toast({
+        title: errorTitle,
+        description: error.message || "An error occurred while saving",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Mutations
   const saveForecastMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -192,11 +218,7 @@ export default function DecisionCenter() {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "forecasts"] });
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Error saving forecast", 
-        description: error.message || "Failed to save forecast decision", 
-        variant: "destructive" 
-      });
+      handleMutationError(error, ["/api/games", gameId, "forecasts"], "Error saving forecast");
     },
   });
 
@@ -209,11 +231,7 @@ export default function DecisionCenter() {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "marketing"] });
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Error saving marketing", 
-        description: error.message || "Failed to save marketing decision", 
-        variant: "destructive" 
-      });
+      handleMutationError(error, ["/api/games", gameId, "marketing"], "Error saving marketing");
     },
   });
 
@@ -236,11 +254,7 @@ export default function DecisionCenter() {
       });
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Error saving distribution", 
-        description: error.message || "Failed to save distribution decision", 
-        variant: "destructive" 
-      });
+      handleMutationError(error, ["/api/games", gameId, "distribution"], "Error saving distribution");
     },
   });
 
@@ -257,11 +271,7 @@ export default function DecisionCenter() {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "trucks"] });
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Error saving trucking", 
-        description: error.message || "Failed to save trucking decision", 
-        variant: "destructive" 
-      });
+      handleMutationError(error, ["/api/games", gameId, "trucks"], "Error saving trucking");
     },
   });
 
@@ -279,11 +289,7 @@ export default function DecisionCenter() {
       queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "production"] });
     },
     onError: (error: any) => {
-      toast({ 
-        title: "Error saving production", 
-        description: error.message || "Failed to save production decision", 
-        variant: "destructive" 
-      });
+      handleMutationError(error, ["/api/games", gameId, "production"], "Error saving production");
     },
   });
 
@@ -1433,8 +1439,25 @@ function DistributionTable({ routes, products, decisions, teamId, gameId, curren
         await apiRequest(`/api/distribution/${row.id}`, 'DELETE');
         // Invalidate the query to refresh the data
         queryClient.invalidateQueries({ queryKey: ['/api/teams', teamId, 'distribution'] });
-      } catch (error) {
-        console.error('Failed to delete distribution decision:', error);
+      } catch (error: any) {
+        const isVersionConflict = error.message?.includes("Version conflict");
+        if (isVersionConflict) {
+          queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "distribution"] });
+          if (myTeam?.id) {
+            queryClient.invalidateQueries({ queryKey: ["/api/teams", myTeam.id] });
+          }
+          toast({
+            title: "Changes detected",
+            description: "Another team member just saved changes. Your view has been refreshed.",
+            variant: "default",
+          });
+        } else {
+          toast({
+            title: "Error deleting distribution",
+            description: error.message || "Failed to delete distribution decision",
+            variant: "destructive",
+          });
+        }
         return; // Don't remove from UI if backend deletion failed
       }
     }
@@ -1868,8 +1891,25 @@ function TruckingTable({ routes, bookings, teamId, gameId, currentRound, isSubmi
         await apiRequest(`/api/truck-bookings/${bookingId}`, 'DELETE');
         // Invalidate the query to refresh the data
         queryClient.invalidateQueries({ queryKey: ['/api/teams', teamId, 'truck-bookings'] });
-      } catch (error) {
-        console.error('Failed to delete truck booking:', error);
+      } catch (error: any) {
+        const isVersionConflict = error.message?.includes("Version conflict");
+        if (isVersionConflict) {
+          queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "trucks"] });
+          if (myTeam?.id) {
+            queryClient.invalidateQueries({ queryKey: ["/api/teams", myTeam.id] });
+          }
+          toast({
+            title: "Changes detected",
+            description: "Another team member just saved changes. Your view has been refreshed.",
+            variant: "default",
+          });
+        } else {
+          toast({
+            title: "Error deleting truck booking",
+            description: error.message || "Failed to delete truck booking",
+            variant: "destructive",
+          });
+        }
         return; // Don't remove from UI if backend deletion failed
       }
     }
@@ -2258,8 +2298,25 @@ function ProductionTable({
         await apiRequest(`/api/production/${productionId}`, 'DELETE');
         // Invalidate the query to refresh the data
         queryClient.invalidateQueries({ queryKey: ['/api/teams', teamId, 'production'] });
-      } catch (error) {
-        console.error('Failed to delete production decision:', error);
+      } catch (error: any) {
+        const isVersionConflict = error.message?.includes("Version conflict");
+        if (isVersionConflict) {
+          queryClient.invalidateQueries({ queryKey: ["/api/games", gameId, "production"] });
+          if (myTeam?.id) {
+            queryClient.invalidateQueries({ queryKey: ["/api/teams", myTeam.id] });
+          }
+          toast({
+            title: "Changes detected",
+            description: "Another team member just saved changes. Your view has been refreshed.",
+            variant: "default",
+          });
+        } else {
+          toast({
+            title: "Error deleting production",
+            description: error.message || "Failed to delete production decision",
+            variant: "destructive",
+          });
+        }
         return; // Don't remove from UI if backend deletion failed
       }
     }
