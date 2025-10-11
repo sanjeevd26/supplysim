@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -178,15 +177,11 @@ export default function GameSetupForm() {
   ];
 
   return (
-    <Card className="w-full max-w-4xl mx-auto">
-      <CardHeader>
-        <CardTitle>Create New Game</CardTitle>
-        <CardDescription>
-          Set up a new supply chain simulation game. Teams and players will be configured in the next step.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
+    <>
+      <p className="text-sm text-muted-foreground mb-6">
+        Set up a new supply chain simulation game. Teams and players will be configured in the next step.
+      </p>
+      <form onSubmit={handleSubmit} className="space-y-6">
           {/* Template Selector */}
           {templates.length > 0 && (
             <div className="space-y-2 p-4 bg-muted rounded-lg">
@@ -304,20 +299,17 @@ export default function GameSetupForm() {
               </div>
             </div>
           </div>
+          
+          <Button
+            type="submit"
+            disabled={createGameMutation.isPending}
+            className="w-full"
+            data-testid="button-create-game"
+          >
+            <Play className="mr-2 h-4 w-4" />
+            {createGameMutation.isPending ? 'Creating Game...' : 'Create Game'}
+          </Button>
         </form>
-      </CardContent>
-      <CardFooter>
-        <Button
-          type="submit"
-          onClick={handleSubmit}
-          disabled={createGameMutation.isPending}
-          className="w-full"
-          data-testid="button-create-game"
-        >
-          <Play className="mr-2 h-4 w-4" />
-          {createGameMutation.isPending ? 'Creating Game...' : 'Create Game'}
-        </Button>
-      </CardFooter>
 
       {/* Save Template Dialog */}
       <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
@@ -368,6 +360,6 @@ export default function GameSetupForm() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </>
   );
 }
