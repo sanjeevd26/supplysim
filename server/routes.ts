@@ -196,6 +196,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk create test users for a team (Admin only)
+  app.post('/api/test-users/bulk', requireAdmin, async (req, res) => {
+    try {
+      const { gameId, teamId, count = 8 } = req.body;
+      
+      if (!gameId || !teamId) {
+        return res.status(400).json({ message: 'Game and team are required' });
+      }
+      
+      // Verify team exists and belongs to game
+      const team = await storage.getTeam(teamId);
+      if (!team || team.gameId !== gameId) {
+        return res.status(400).json({ message: 'Invalid team selection for the specified game' });
+      }
+      
+      const game = await storage.getGame(gameId);
+      if (!game) {
+        return res.status(400).json({ message: 'Game not found' });
+      }
+      
+      const createdUsers = [];
+      const teamNameClean = team.teamName.toLowerCase().replace(/\s+/g, '');
+      
+      for (let i = 1; i <= count; i++) {
+        const username = `${teamNameClean}_user${i}`;
+        const password = 'password123'; // Simple password for testing
+        
+        // Check if user already exists
+        const existing = await storage.getUserByUsername(username);
+        if (existing) {
+          console.log(`User ${username} already exists, skipping...`);
+          continue;
+        }
+        
+        // Create user
+        const hashedPassword = await hashPassword(password);
+        const user = await storage.createUser({
+          username,
+          password: hashedPassword,
+          role: 'player',
+        });
+        
+        // Create participant record
+        await storage.createParticipant({
+          gameId,
+          userId: user.id,
+          teamId,
+          playerName: `${team.teamName} Member ${i}`,
+          ready: false,
+        });
+        
+        const { password: _, ...userWithoutPassword } = user;
+        createdUsers.push({
+          ...userWithoutPassword,
+          plainPassword: password // Include for testing convenience
+        });
+      }
+      
+      res.status(201).json({
+        message: `Created ${createdUsers.length} test users for ${team.teamName}`,
+        users: createdUsers
+      });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      res.status(400).json({ message: errorMessage });
+    }
+  });
+
   // Bulk delete users (Admin only)
   app.post('/api/users/bulk-delete', requireAdmin, async (req, res) => {
     try {
