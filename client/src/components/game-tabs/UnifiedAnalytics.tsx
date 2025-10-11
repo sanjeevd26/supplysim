@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
@@ -129,13 +130,12 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
 
       <Tabs defaultValue="company" className="w-full">
         <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          <TabsTrigger value="company" data-testid="tab-company-report">Company Report</TabsTrigger>
-          <TabsTrigger value="competitor" data-testid="tab-competitor-report">Competitor Report</TabsTrigger>
-          {isAdmin && <TabsTrigger value="detailed" data-testid="tab-detailed-data">Detailed Data</TabsTrigger>}
+          <TabsTrigger value="company" data-testid="tab-company-report">Company Performance</TabsTrigger>
+          <TabsTrigger value="competitor" data-testid="tab-competitor-report">Competitive Analysis</TabsTrigger>
+          {isAdmin && <TabsTrigger value="detailed" data-testid="tab-detailed-data">Detailed Reports</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="company" className="mt-6 space-y-6">
-          {/* Company KPIs from Dashboard */}
           {displayTeam && (
             <div className="space-y-4">
               <Card className="bg-primary/5 border-primary/20">
@@ -154,102 +154,143 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
                   </div>
                 </CardContent>
               </Card>
-              
-              <div className="grid grid-cols-5 gap-4">
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
-                    <HelpTooltip content="Total sales revenue generated from sold products. Higher revenue indicates strong sales performance." testId="help-revenue" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-revenue">${((displayTeam.revenue || 0) / 1000000).toFixed(1)}M</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Service Level</CardTitle>
-                    <HelpTooltip content="Percentage of customer demand fulfilled on time. Aim for 95%+ service level to maintain customer satisfaction and market share." testId="help-service-level" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-service-level">{(displayTeam.serviceLevel || 0).toFixed(1)}%</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Forecast Accuracy</CardTitle>
-                    <HelpTooltip content="How accurately your forecasts predict actual demand. Higher accuracy (85-95%) leads to better inventory planning and reduced costs." testId="help-forecast-accuracy" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-forecast-accuracy">{(displayTeam.forecastAccuracy || 0).toFixed(1)}%</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
-                    <HelpTooltip content="Profit margin after subtracting cost of goods sold. Higher margins indicate efficient pricing and cost management. Target 20-40%." testId="help-gross-margin" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-gross-margin">{(displayTeam.grossMargin || 0).toFixed(1)}%</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Days on Hand</CardTitle>
-                    <HelpTooltip content="Average days of inventory on hand. Target 15-30 days. Too low risks stockouts, too high increases holding costs." testId="help-days-on-hand" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-days-on-hand">{(displayTeam.daysOnHand || 0).toFixed(1)}</p>
-                  </CardContent>
-                </Card>
-              </div>
-              
-              <div className="grid grid-cols-5 gap-4">
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Market Share</CardTitle>
-                    <HelpTooltip content="Your percentage of total market sales. Higher market share indicates competitive strength and brand preference." testId="help-market-share" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-market-share">{(displayTeam.marketShare || 0).toFixed(1)}%</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Capacity Utilization</CardTitle>
-                    <HelpTooltip content="Percentage of production capacity being used. Target 80-90%. Under-utilization wastes resources, over-utilization (>95%) risks quality issues." testId="help-capacity-utilization" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-capacity-utilization">{(displayTeam.capacityUtilization || 0).toFixed(1)}%</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Projected Service Level</CardTitle>
-                    <HelpTooltip content="Ratio of starting inventory for next round to average demand per TDP. Higher values indicate better ability to meet future demand." testId="help-projected-service-level" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-projected-service-level">{(displayTeam.projectedServiceLevel || 0).toFixed(1)}%</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Truck Utilization</CardTitle>
-                    <HelpTooltip content="Percentage of booked truck capacity actually used. Higher utilization indicates efficient logistics planning and minimal waste." testId="help-truck-utilization" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-truck-utilization">{(displayTeam.truckUtilization || 0).toFixed(1)}%</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Spot Reliance</CardTitle>
-                    <HelpTooltip content="Percentage of demand met through spot purchases. Lower is better. High spot reliance indicates poor planning and increases costs." testId="help-spot-reliance" />
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-2xl font-bold" data-testid="text-kpi-spot-reliance">{(displayTeam.spotReliance || 0).toFixed(1)}%</p>
-                  </CardContent>
-                </Card>
-              </div>
+
+              <Accordion type="single" collapsible defaultValue="financial" className="space-y-4">
+                <AccordionItem value="financial" data-testid="accordion-financial">
+                  <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-financial">
+                    <div className="flex flex-col items-start text-left">
+                      <div className="font-semibold">Financial Performance</div>
+                      <div className="text-sm text-muted-foreground font-normal">
+                        Revenue, gross margin, and market share metrics
+                      </div>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="pt-4 grid grid-cols-3 gap-4">
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
+                          <HelpTooltip content="Total sales revenue generated from sold products. Higher revenue indicates strong sales performance." testId="help-revenue" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-revenue">${((displayTeam.revenue || 0) / 1000000).toFixed(1)}M</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
+                          <HelpTooltip content="Profit margin after subtracting cost of goods sold. Higher margins indicate efficient pricing and cost management. Target 20-40%." testId="help-gross-margin" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-gross-margin">{(displayTeam.grossMargin || 0).toFixed(1)}%</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Market Share</CardTitle>
+                          <HelpTooltip content="Your percentage of total market sales. Higher market share indicates competitive strength and brand preference." testId="help-market-share" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-market-share">{(displayTeam.marketShare || 0).toFixed(1)}%</p>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="operational" data-testid="accordion-operational">
+                  <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-operational">
+                    <div className="flex flex-col items-start text-left">
+                      <div className="font-semibold">Operational Metrics</div>
+                      <div className="text-sm text-muted-foreground font-normal">
+                        Capacity utilization, service level projection, and logistics efficiency
+                      </div>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="pt-4 grid grid-cols-3 gap-4">
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Capacity Utilization</CardTitle>
+                          <HelpTooltip content="Percentage of production capacity being used. Target 80-90%. Under-utilization wastes resources, over-utilization (>95%) risks quality issues." testId="help-capacity-utilization" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-capacity-utilization">{(displayTeam.capacityUtilization || 0).toFixed(1)}%</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Projected Service Level</CardTitle>
+                          <HelpTooltip content="Ratio of starting inventory for next round to average demand per TDP. Higher values indicate better ability to meet future demand." testId="help-projected-service-level" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-projected-service-level">{(displayTeam.projectedServiceLevel || 0).toFixed(1)}%</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Truck Utilization</CardTitle>
+                          <HelpTooltip content="Percentage of booked truck capacity actually used. Higher utilization indicates efficient logistics planning and minimal waste." testId="help-truck-utilization" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-truck-utilization">{(displayTeam.truckUtilization || 0).toFixed(1)}%</p>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="service" data-testid="accordion-service">
+                  <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-service">
+                    <div className="flex flex-col items-start text-left">
+                      <div className="font-semibold">Service & Accuracy</div>
+                      <div className="text-sm text-muted-foreground font-normal">
+                        Customer service, forecast accuracy, inventory management, and spot reliance
+                      </div>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="pt-4 grid grid-cols-4 gap-4">
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Service Level</CardTitle>
+                          <HelpTooltip content="Percentage of customer demand fulfilled on time. Aim for 95%+ service level to maintain customer satisfaction and market share." testId="help-service-level" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-service-level">{(displayTeam.serviceLevel || 0).toFixed(1)}%</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Forecast Accuracy</CardTitle>
+                          <HelpTooltip content="How accurately your forecasts predict actual demand. Higher accuracy (85-95%) leads to better inventory planning and reduced costs." testId="help-forecast-accuracy" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-forecast-accuracy">{(displayTeam.forecastAccuracy || 0).toFixed(1)}%</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Days on Hand</CardTitle>
+                          <HelpTooltip content="Average days of inventory on hand. Target 15-30 days. Too low risks stockouts, too high increases holding costs." testId="help-days-on-hand" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-days-on-hand">{(displayTeam.daysOnHand || 0).toFixed(1)}</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-1 space-y-0">
+                          <CardTitle className="text-sm font-medium text-muted-foreground">Spot Reliance</CardTitle>
+                          <HelpTooltip content="Percentage of demand met through spot purchases. Lower is better. High spot reliance indicates poor planning and increases costs." testId="help-spot-reliance" />
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-2xl font-bold" data-testid="text-kpi-spot-reliance">{(displayTeam.spotReliance || 0).toFixed(1)}%</p>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
             </div>
           )}
         </TabsContent>
@@ -272,11 +313,12 @@ export function UnifiedAnalytics({ gameId, myTeam, game, user }: UnifiedAnalytic
               {/* Performance Comparison Table */}
               <Card>
                 <CardHeader>
-                  <CardTitle>
+                  <CardTitle>Team Performance Comparison</CardTitle>
+                  <p className="text-sm text-muted-foreground">
                     {viewType === "consolidated" 
                       ? `Consolidated Performance till Round ${selectedRound}` 
                       : `Round ${selectedRound} Performance Comparison`}
-                  </CardTitle>
+                  </p>
                 </CardHeader>
                 <CardContent>
                   <div className="overflow-x-auto">
