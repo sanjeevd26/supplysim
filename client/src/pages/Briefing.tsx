@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -388,478 +389,482 @@ export default function Briefing() {
 
         {/* Operations Tab */}
         <TabsContent value="operations" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Distribution Network</CardTitle>
-              <CardDescription>
-                The network consists of Factories (production only), Hubs (inventory only), and Depots (inventory & sales). Stock flows from factories to hubs, and then from hubs to depots.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {locations && routes && categories && regions && productionLines && products ? (
-                <MatrixNetworkDiagram
-                  locations={locations}
-                  routes={routes}
-                  categories={categories}
-                  regions={regions}
-                  productionLines={productionLines}
-                  products={products}
-                />
-              ) : (
-                <div className="text-center text-muted-foreground py-8">
-                  Loading network diagram...
+          <Accordion type="single" collapsible defaultValue="network" className="space-y-4">
+            <AccordionItem value="network" data-testid="accordion-network">
+              <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-network">
+                <div className="flex flex-col items-start text-left">
+                  <div className="font-semibold">Distribution Network</div>
+                  <div className="text-sm text-muted-foreground font-normal">
+                    The network consists of Factories (production only), Hubs (inventory only), and Depots (inventory & sales)
+                  </div>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Factory Process & Capacities</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-6">
-                {regions?.map(region => {
-                  const regionFactories = factories.filter(f => f.regionId === region.id);
-                  
-                  return (
-                    <div key={region.id}>
-                      <h3 className="text-xl font-semibold mb-4">{region.name}</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {regionFactories.map(factory => {
-                          const lines = productionLines?.filter(l => l.factoryId === factory.id)
-                            .sort((a, b) => a.name.localeCompare(b.name)) || [];
-                          
-                          return (
-                            <div key={factory.id} className="border rounded-lg p-4">
-                              <h4 className="font-medium mb-3 text-center">{factory.name}</h4>
-                              <div className="space-y-3">
-                                {lines.map((line) => {
-                                  const isDedicated = line.productIds.length === 1;
-                                  // Extract the line number from the name (e.g., "PL1" -> "Line 1")
-                                  const lineNumber = line.name.replace('PL', 'Line ');
-                                  
-                                  return (
-                                    <div key={line.id} className="border rounded p-3">
-                                      <div className="flex justify-between items-center mb-2">
-                                        <span className="font-medium text-sm">{lineNumber}</span>
-                                        <Badge variant={isDedicated ? 'default' : 'secondary'} className="text-xs">
-                                          {isDedicated ? 'Dedicated' : 'Flexible'}
-                                        </Badge>
-                                      </div>
-                                      {line.productIds.map(productId => {
-                                        const product = products?.find(p => p.id === productId);
-                                        const category = categories?.find(c => c.id === product?.categoryId);
-                                        
-                                        return (
-                                          <div key={productId} className="flex items-center justify-between text-sm mb-1">
-                                            <span className={category?.name === 'Personal Care' ? 'text-blue-600 dark:text-blue-400' : 'text-green-600 dark:text-green-400'}>
-                                              {getProductName(productId)}
-                                            </span>
-                                            <span className="text-muted-foreground">
-                                              {line.capacityPerTDP.toLocaleString()} units/TDP
-                                            </span>
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pt-4">
+                  {locations && routes && categories && regions && productionLines && products ? (
+                    <MatrixNetworkDiagram
+                      locations={locations}
+                      routes={routes}
+                      categories={categories}
+                      regions={regions}
+                      productionLines={productionLines}
+                      products={products}
+                    />
+                  ) : (
+                    <div className="text-center text-muted-foreground py-8">
+                      Loading network diagram...
                     </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
+                  )}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Points to Note</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div>
-                <h4 className="font-semibold mb-2">Forecasting</h4>
-                <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-                  <li>The game will have {userGame.totalRounds} rounds, with each round being equivalent to 1 month in the simulation.</li>
-                  <li>Each month is divided into 3 Ten Day Periods (TDPs), and the planning is done at TDP level.</li>
-                  <li>Manufacturing happens at Factory level. Stock flows from Factories → Hubs → Depots. Sales to customers can only happen from the Depot level.</li>
-                  <li>The forecast needs to be shared for 3 months in advance, i.e. for 9 TDPs. For e.g in Round 1, teams need to submit their forecast at Product-Depot level for 3 months ahead (TDPs 1-9).</li>
-                  <li>Forecast submission is mandatory for all products, all TDPs applicable for the round and all depots even if the quantity is zero.</li>
-                  <li>Teams can decide on Product price to get advantage over competitors, however beware of incurring losses.</li>
-                  <li>Teams can also spend money on Promotions to increase demand for their products over the competition. Higher 'Promotional Intensity' (Promotion Spend vs. Previous Revenue) can help steal market share.</li>
-                  <li>Product Price and Promotions must be provided at Product – Region level and has to be at monthly level.</li>
-                  <li><span className="text-yellow-600 dark:text-yellow-400 font-semibold">Price Change Cap:</span> During results processing, price changes are automatically capped at ±15% from the previous round's price. While you can submit any price, extreme changes will be moderated to maintain market stability. For example, if your Round 1 price was $100, a Round 2 submission of $130 would be capped at $115 (15% increase) when calculating results.</li>
-                  <li><span className="text-blue-600 dark:text-blue-400 font-semibold">Promotion Spend Cap:</span> Promotion budgets are automatically capped at 10% of the previous period's revenue for each Product-Region combination. For Round 1, this is based on historical sales data (each team gets an equal share of historical revenue as baseline). For subsequent rounds, it's based on your actual previous round performance. For example, if you earned $10,000 revenue for Product A in Region North in Round 1, your Round 2 promotion budget for that Product-Region would be capped at $1,000 (10% of $10,000).</li>
-                </ul>
-              </div>
+            <AccordionItem value="factory" data-testid="accordion-factory">
+              <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-factory">
+                <div className="flex flex-col items-start text-left">
+                  <div className="font-semibold">Factory Process & Capacities</div>
+                  <div className="text-sm text-muted-foreground font-normal">
+                    Production lines and capacity information for all factories
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pt-4 space-y-6">
+                  {regions?.map(region => {
+                    const regionFactories = factories.filter(f => f.regionId === region.id);
+                    
+                    return (
+                      <div key={region.id}>
+                        <h3 className="text-xl font-semibold mb-4">{region.name}</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          {regionFactories.map(factory => {
+                            const lines = productionLines?.filter(l => l.factoryId === factory.id)
+                              .sort((a, b) => a.name.localeCompare(b.name)) || [];
+                            
+                            return (
+                              <div key={factory.id} className="border rounded-lg p-4">
+                                <h4 className="font-medium mb-3 text-center">{factory.name}</h4>
+                                <div className="space-y-3">
+                                  {lines.map((line) => {
+                                    const isDedicated = line.productIds.length === 1;
+                                    const lineNumber = line.name.replace('PL', 'Line ');
+                                    
+                                    return (
+                                      <div key={line.id} className="border rounded p-3">
+                                        <div className="flex justify-between items-center mb-2">
+                                          <span className="font-medium text-sm">{lineNumber}</span>
+                                          <Badge variant={isDedicated ? 'default' : 'secondary'} className="text-xs">
+                                            {isDedicated ? 'Dedicated' : 'Flexible'}
+                                          </Badge>
+                                        </div>
+                                        {line.productIds.map(productId => {
+                                          const product = products?.find(p => p.id === productId);
+                                          const category = categories?.find(c => c.id === product?.categoryId);
+                                          
+                                          return (
+                                            <div key={productId} className="flex items-center justify-between text-sm mb-1">
+                                              <span className={category?.name === 'Personal Care' ? 'text-blue-600 dark:text-blue-400' : 'text-green-600 dark:text-green-400'}>
+                                                {getProductName(productId)}
+                                              </span>
+                                              <span className="text-muted-foreground">
+                                                {line.capacityPerTDP.toLocaleString()} units/TDP
+                                              </span>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
 
-              <div>
-                <h4 className="font-semibold mb-2">Distribution</h4>
-                <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-                  <li>The distribution plan should plan for stock transfers between locations as per the Distribution Network design.</li>
-                  <li>The lead time for transportation between any two nodes is 1 TDP.</li>
-                  <li>There are 2 types of trucks: 30 Pallet (30P) and 60 Pallet (60P). The 60P trucks are more cost-effective for large shipments.</li>
-                  <li>Teams must book trucks in advance using the Trucking Plan. If distribution requirements exceed the booked capacity on a given lane, the system will automatically acquire the necessary trucks "on the spot" but at <span className="text-red-600 dark:text-red-400 font-semibold">double (2x) the standard cost</span>. Careful planning is key to controlling transportation costs.</li>
-                  <li>Changes to distribution network are not allowed at this stage. Inter-region distribution is not allowed at this stage.</li>
-                  <li>Distribution Plan has to be submitted only for the next month (i.e. 3 TDPs).</li>
-                </ul>
-              </div>
+            <AccordionItem value="rules" data-testid="accordion-rules">
+              <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-rules">
+                <div className="flex flex-col items-start text-left">
+                  <div className="font-semibold">Game Rules & Constraints</div>
+                  <div className="text-sm text-muted-foreground font-normal">
+                    Important rules for forecasting, distribution, and production planning
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pt-4 space-y-6">
+                  <div>
+                    <h4 className="font-semibold mb-2">Forecasting</h4>
+                    <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
+                      <li>The game will have {userGame.totalRounds} rounds, with each round being equivalent to 1 month in the simulation.</li>
+                      <li>Each month is divided into 3 Ten Day Periods (TDPs), and the planning is done at TDP level.</li>
+                      <li>Manufacturing happens at Factory level. Stock flows from Factories → Hubs → Depots. Sales to customers can only happen from the Depot level.</li>
+                      <li>The forecast needs to be shared for 3 months in advance, i.e. for 9 TDPs. For e.g in Round 1, teams need to submit their forecast at Product-Depot level for 3 months ahead (TDPs 1-9).</li>
+                      <li>Forecast submission is mandatory for all products, all TDPs applicable for the round and all depots even if the quantity is zero.</li>
+                      <li>Teams can decide on Product price to get advantage over competitors, however beware of incurring losses.</li>
+                      <li>Teams can also spend money on Promotions to increase demand for their products over the competition. Higher 'Promotional Intensity' (Promotion Spend vs. Previous Revenue) can help steal market share.</li>
+                      <li>Product Price and Promotions must be provided at Product – Region level and has to be at monthly level.</li>
+                      <li><span className="text-yellow-600 dark:text-yellow-400 font-semibold">Price Change Cap:</span> During results processing, price changes are automatically capped at ±15% from the previous round's price. While you can submit any price, extreme changes will be moderated to maintain market stability. For example, if your Round 1 price was $100, a Round 2 submission of $130 would be capped at $115 (15% increase) when calculating results.</li>
+                      <li><span className="text-blue-600 dark:text-blue-400 font-semibold">Promotion Spend Cap:</span> Promotion budgets are automatically capped at 10% of the previous period's revenue for each Product-Region combination. For Round 1, this is based on historical sales data (each team gets an equal share of historical revenue as baseline). For subsequent rounds, it's based on your actual previous round performance. For example, if you earned $10,000 revenue for Product A in Region North in Round 1, your Round 2 promotion budget for that Product-Region would be capped at $1,000 (10% of $10,000).</li>
+                    </ul>
+                  </div>
 
-              <div>
-                <h4 className="font-semibold mb-2">Production</h4>
-                <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-                  <li>The production process is split into 3 stages: Processing, Blending and Packing. However, the process is not continuous and takes place simultaneously as a combined Production Line.</li>
-                  <li>There are limitations in terms of products which can be produced on each Production Line.</li>
-                  <li>The production cycle runs for a TDP. Goods produced in TDP 'n' are available at the start of TDP 'n+1'.</li>
-                  <li>On 'flexible' production lines, if more than one unique product type is produced within the same TDP (across all teams' plans), a <span className="text-orange-600 dark:text-orange-400 font-semibold">3% changeover loss</span> is applied to the output of all products on that line for that TDP.</li>
-                  <li>Production line capacities shown for each product represent the full line capacity - what it would produce if only that product was made. For example, if a flexible line has 10,000 units/TDP capacity and produces 2 products, each product shows 10,000 units/TDP (not 5,000 each).</li>
-                  <li>New Production Lines or adding capacity to existing Production Lines is not possible at this stage.</li>
-                  <li>Production Plan has to be submitted only for the next month (i.e. 3 TDPs).</li>
-                </ul>
-              </div>
-            </CardContent>
-          </Card>
+                  <div>
+                    <h4 className="font-semibold mb-2">Distribution</h4>
+                    <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
+                      <li>The distribution plan should plan for stock transfers between locations as per the Distribution Network design.</li>
+                      <li>The lead time for transportation between any two nodes is 1 TDP.</li>
+                      <li>There are 2 types of trucks: 30 Pallet (30P) and 60 Pallet (60P). The 60P trucks are more cost-effective for large shipments.</li>
+                      <li>Teams must book trucks in advance using the Trucking Plan. If distribution requirements exceed the booked capacity on a given lane, the system will automatically acquire the necessary trucks "on the spot" but at <span className="text-red-600 dark:text-red-400 font-semibold">double (2x) the standard cost</span>. Careful planning is key to controlling transportation costs.</li>
+                      <li>Changes to distribution network are not allowed at this stage. Inter-region distribution is not allowed at this stage.</li>
+                      <li>Distribution Plan has to be submitted only for the next month (i.e. 3 TDPs).</li>
+                    </ul>
+                  </div>
+
+                  <div>
+                    <h4 className="font-semibold mb-2">Production</h4>
+                    <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
+                      <li>The production process is split into 3 stages: Processing, Blending and Packing. However, the process is not continuous and takes place simultaneously as a combined Production Line.</li>
+                      <li>There are limitations in terms of products which can be produced on each Production Line.</li>
+                      <li>The production cycle runs for a TDP. Goods produced in TDP 'n' are available at the start of TDP 'n+1'.</li>
+                      <li>On 'flexible' production lines, if more than one unique product type is produced within the same TDP (across all teams' plans), a <span className="text-orange-600 dark:text-orange-400 font-semibold">3% changeover loss</span> is applied to the output of all products on that line for that TDP.</li>
+                      <li>Production line capacities shown for each product represent the full line capacity - what it would produce if only that product was made. For example, if a flexible line has 10,000 units/TDP capacity and produces 2 products, each product shows 10,000 units/TDP (not 5,000 each).</li>
+                      <li>New Production Lines or adding capacity to existing Production Lines is not possible at this stage.</li>
+                      <li>Production Plan has to be submitted only for the next month (i.e. 3 TDPs).</li>
+                    </ul>
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         </TabsContent>
 
         {/* Data Tab */}
         <TabsContent value="data" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Historical Sales Data (3 Years)</CardTitle>
-              <CardDescription>
-                Below is the sales history for the past three years, broken down by Ten Day Period (TDP) and Depot.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex justify-end mb-4">
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={() => {
-                    if (!salesHistory || !locations || !products || !regions) return;
-                    
-                    const csvData = salesHistory.map(sale => {
-                      const depot = locations.find(l => l.id === sale.depotId);
-                      const product = products.find(p => p.id === sale.productId);
-                      return {
-                        Year: sale.year,
-                        Month: sale.month,
-                        TDP: sale.tdp,
-                        Region: depot ? getRegionName(depot.regionId) : 'N/A',
-                        Depot: getLocationName(sale.depotId),
-                        Category: getCategoryName(product?.categoryId || ''),
-                        Product: getProductName(sale.productId),
-                        'Units Sold': sale.units
-                      };
-                    });
-                    
-                    const headers = Object.keys(csvData[0] || {});
-                    const csvContent = [
-                      headers.join(','),
-                      ...csvData.map(row => headers.map(h => row[h as keyof typeof row]).join(','))
-                    ].join('\n');
-                    
-                    const blob = new Blob([csvContent], { type: 'text/csv' });
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = 'historical-sales-data.csv';
-                    a.click();
-                    window.URL.revokeObjectURL(url);
-                  }}
-                  data-testid="button-download-sales-data"
-                >
-                  <Download className="h-4 w-4 mr-2" />
-                  Download as CSV
-                </Button>
-              </div>
-              <div className="max-h-96 overflow-y-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Year</TableHead>
-                      <TableHead>Month</TableHead>
-                      <TableHead>TDP</TableHead>
-                      <TableHead>Region</TableHead>
-                      <TableHead>Depot</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Product</TableHead>
-                      <TableHead className="text-right">Units Sold</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {salesHistory?.slice(0, 100).map((sale, idx) => {
-                      const depot = locations?.find(l => l.id === sale.depotId);
-                      
-                      return (
-                        <TableRow key={idx}>
-                          <TableCell>{sale.year}</TableCell>
-                          <TableCell>{sale.month}</TableCell>
-                          <TableCell>{sale.tdp}</TableCell>
-                          <TableCell>{depot ? getRegionName(depot.regionId) : 'N/A'}</TableCell>
-                          <TableCell>{getLocationName(sale.depotId)}</TableCell>
-                          <TableCell>{getCategoryName(products?.find(p => p.id === sale.productId)?.categoryId || '')}</TableCell>
-                          <TableCell>{getProductName(sale.productId)}</TableCell>
-                          <TableCell className="text-right">{sale.units}</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-              <p className="text-sm text-muted-foreground mt-2">Showing first 100 records</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Starting Inventory (Units)</CardTitle>
-              <CardDescription>
-                Initial inventory at all locations (factories, hubs, depots) at the beginning of the game.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {locations && products && regions ? (() => {
-                const aggregatedData = new Map<string, number>();
-                if (startingInventory && startingInventory.length > 0) {
-                  startingInventory.forEach(inv => {
-                    const key = `${inv.regionId}-${inv.productId}-${inv.locationId}`;
-                    aggregatedData.set(key, inv.quantity);
-                  });
-                }
-                
-                return (
-                  <div className="space-y-8">
-                    {regions.map(region => {
-                      const regionLocations = locations.filter(l => l.regionId === region.id);
-                      if (regionLocations.length === 0) return null;
-                      
-                      return (
-                        <div key={region.id}>
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>Region</TableHead>
-                                <TableHead>Product</TableHead>
-                                {regionLocations.map(location => (
-                                  <TableHead key={location.id} className="text-right">
-                                    {location.name}
-                                  </TableHead>
-                                ))}
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {products.map((product) => (
-                                <TableRow key={product.id}>
-                                  <TableCell className="font-medium">{region.name}</TableCell>
-                                  <TableCell>{product.name}</TableCell>
-                                  {regionLocations.map(location => {
-                                    const key = `${region.id}-${product.id}-${location.id}`;
-                                    const quantity = aggregatedData.get(key) || 0;
-                                    return (
-                                      <TableCell key={location.id} className="text-right" data-testid={`text-inventory-${region.name}-${product.name}-${location.name}`}>
-                                        {quantity.toLocaleString()}
-                                      </TableCell>
-                                    );
-                                  })}
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      );
-                    })}
+          <Accordion type="single" collapsible defaultValue="sales-history" className="space-y-4">
+            <AccordionItem value="sales-history" data-testid="accordion-sales-history">
+              <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-sales-history">
+                <div className="flex flex-col items-start text-left">
+                  <div className="font-semibold">Historical Sales Data</div>
+                  <div className="text-sm text-muted-foreground font-normal">
+                    Sales history for the past three years, broken down by Ten Day Period (TDP) and Depot
                   </div>
-                );
-              })() : (
-                <div className="text-center text-muted-foreground py-8">
-                  No inventory data available yet. Inventory will be recorded once the game starts.
                 </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Costs</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div>
-                <h4 className="font-semibold mb-3">Transportation Cost (Per Truck)</h4>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Region</TableHead>
-                      <TableHead className="text-right">30P Cost</TableHead>
-                      <TableHead className="text-right">60P Cost</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {regions?.map(region => (
-                      <TableRow key={region.id}>
-                        <TableCell>{region.name}</TableCell>
-                        <TableCell className="text-right">
-                          {region.marketType === 'developed' ? '$1,000' : '$800'}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {region.marketType === 'developed' ? '$1,900' : '$1,520'}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              <div>
-                <h4 className="font-semibold mb-3">Storage Cost/Pallet/TDP</h4>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Location</TableHead>
-                      <TableHead className="text-right">Storage Cost</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <TableRow>
-                      <TableCell>Factory</TableCell>
-                      <TableCell className="text-right">$4</TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell>Hub</TableCell>
-                      <TableCell className="text-right">$1</TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell>Depot</TableCell>
-                      <TableCell className="text-right">$2</TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </div>
-
-              <div>
-                <h4 className="font-semibold mb-3">Fixed Facility Costs (Per Round)</h4>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Overhead costs charged per round for each facility used by your team.
-                </p>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Facility Type</TableHead>
-                      <TableHead className="text-right">Developed Region</TableHead>
-                      <TableHead className="text-right">Emerging Region</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <TableRow>
-                      <TableCell>Factory</TableCell>
-                      <TableCell className="text-right" data-testid="text-factory-fixed-cost-developed">
-                        ${userGame.factoryFixedCostDeveloped?.toLocaleString() ?? '50,000'}
-                      </TableCell>
-                      <TableCell className="text-right" data-testid="text-factory-fixed-cost-emerging">
-                        ${userGame.factoryFixedCostEmerging?.toLocaleString() ?? '30,000'}
-                      </TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell>Depot</TableCell>
-                      <TableCell className="text-right" data-testid="text-depot-fixed-cost-developed">
-                        ${userGame.depotFixedCostDeveloped?.toLocaleString() ?? '15,000'}
-                      </TableCell>
-                      <TableCell className="text-right" data-testid="text-depot-fixed-cost-emerging">
-                        ${userGame.depotFixedCostEmerging?.toLocaleString() ?? '10,000'}
-                      </TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell>Hub</TableCell>
-                      <TableCell className="text-right" data-testid="text-hub-fixed-cost-developed">
-                        ${userGame.hubFixedCostDeveloped?.toLocaleString() ?? '8,000'}
-                      </TableCell>
-                      <TableCell className="text-right" data-testid="text-hub-fixed-cost-emerging">
-                        ${userGame.hubFixedCostEmerging?.toLocaleString() ?? '5,000'}
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Pricing and Production Cost</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Region</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead className="text-right">Last Sold Price</TableHead>
-                    <TableHead className="text-right">Production Cost</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {regions?.map(region => 
-                    products?.map(product => {
-                      const category = categories?.find(c => c.id === product.categoryId);
-                      
-                      return (
-                        <TableRow key={`${region.id}-${product.id}`}>
-                          <TableCell>{region.name}</TableCell>
-                          <TableCell>{category?.name}</TableCell>
-                          <TableCell>{product.name}</TableCell>
-                          <TableCell className="text-right">${product.basePrice}</TableCell>
-                          <TableCell className="text-right">${product.unitCost.toFixed(1)}</TableCell>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pt-4">
+                  <div className="flex justify-end mb-4">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => {
+                        if (!salesHistory || !locations || !products || !regions) return;
+                        
+                        const csvData = salesHistory.map(sale => {
+                          const depot = locations.find(l => l.id === sale.depotId);
+                          const product = products.find(p => p.id === sale.productId);
+                          return {
+                            Year: sale.year,
+                            Month: sale.month,
+                            TDP: sale.tdp,
+                            Region: depot ? getRegionName(depot.regionId) : 'N/A',
+                            Depot: getLocationName(sale.depotId),
+                            Category: getCategoryName(product?.categoryId || ''),
+                            Product: getProductName(sale.productId),
+                            'Units Sold': sale.units
+                          };
+                        });
+                        
+                        const headers = Object.keys(csvData[0] || {});
+                        const csvContent = [
+                          headers.join(','),
+                          ...csvData.map(row => headers.map(h => row[h as keyof typeof row]).join(','))
+                        ].join('\n');
+                        
+                        const blob = new Blob([csvContent], { type: 'text/csv' });
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'historical-sales-data.csv';
+                        a.click();
+                        window.URL.revokeObjectURL(url);
+                      }}
+                      data-testid="button-download-sales-data"
+                    >
+                      <Download className="h-4 w-4 mr-2" />
+                      Download as CSV
+                    </Button>
+                  </div>
+                  <div className="max-h-96 overflow-y-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Year</TableHead>
+                          <TableHead>Month</TableHead>
+                          <TableHead>TDP</TableHead>
+                          <TableHead>Region</TableHead>
+                          <TableHead>Depot</TableHead>
+                          <TableHead>Category</TableHead>
+                          <TableHead>Product</TableHead>
+                          <TableHead className="text-right">Units Sold</TableHead>
                         </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                      </TableHeader>
+                      <TableBody>
+                        {salesHistory?.slice(0, 100).map((sale, idx) => {
+                          const depot = locations?.find(l => l.id === sale.depotId);
+                          
+                          return (
+                            <TableRow key={idx}>
+                              <TableCell>{sale.year}</TableCell>
+                              <TableCell>{sale.month}</TableCell>
+                              <TableCell>{sale.tdp}</TableCell>
+                              <TableCell>{depot ? getRegionName(depot.regionId) : 'N/A'}</TableCell>
+                              <TableCell>{getLocationName(sale.depotId)}</TableCell>
+                              <TableCell>{getCategoryName(products?.find(p => p.id === sale.productId)?.categoryId || '')}</TableCell>
+                              <TableCell>{getProductName(sale.productId)}</TableCell>
+                              <TableCell className="text-right">{sale.units}</TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-2">Showing first 100 records</p>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Other Data</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <h4 className="font-semibold mb-3">Number of Units in a Pallet</h4>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead className="text-right">Units in Pallet</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {products?.map(product => {
-                    const category = categories?.find(c => c.id === product.categoryId);
+            <AccordionItem value="starting-inventory" data-testid="accordion-starting-inventory">
+              <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-starting-inventory">
+                <div className="flex flex-col items-start text-left">
+                  <div className="font-semibold">Starting Inventory</div>
+                  <div className="text-sm text-muted-foreground font-normal">
+                    Initial inventory at all locations organized by region
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pt-4">
+                  {locations && products && regions ? (() => {
+                    const aggregatedData = new Map<string, number>();
+                    if (startingInventory && startingInventory.length > 0) {
+                      startingInventory.forEach(inv => {
+                        const key = `${inv.regionId}-${inv.productId}-${inv.locationId}`;
+                        aggregatedData.set(key, inv.quantity);
+                      });
+                    }
+                    
                     return (
-                      <TableRow key={product.id}>
-                        <TableCell>{category?.name || 'N/A'}</TableCell>
-                        <TableCell>{product.name}</TableCell>
-                        <TableCell className="text-right">{product.palletSize}</TableCell>
-                      </TableRow>
+                      <div className="space-y-8">
+                        {regions.map(region => {
+                          const regionLocations = locations.filter(l => l.regionId === region.id);
+                          if (regionLocations.length === 0) return null;
+                          
+                          return (
+                            <div key={region.id}>
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead>Region</TableHead>
+                                    <TableHead>Product</TableHead>
+                                    {regionLocations.map(location => (
+                                      <TableHead key={location.id} className="text-right">
+                                        {location.name}
+                                      </TableHead>
+                                    ))}
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {products.map((product) => (
+                                    <TableRow key={product.id}>
+                                      <TableCell className="font-medium">{region.name}</TableCell>
+                                      <TableCell>{product.name}</TableCell>
+                                      {regionLocations.map(location => {
+                                        const key = `${region.id}-${product.id}-${location.id}`;
+                                        const quantity = aggregatedData.get(key) || 0;
+                                        return (
+                                          <TableCell key={location.id} className="text-right" data-testid={`text-inventory-${region.name}-${product.name}-${location.name}`}>
+                                            {quantity.toLocaleString()}
+                                          </TableCell>
+                                        );
+                                      })}
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          );
+                        })}
+                      </div>
                     );
-                  })}
-                  {!products || products.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-center text-muted-foreground">
-                        No product data available
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                  })() : (
+                    <div className="text-center text-muted-foreground py-8">
+                      No inventory data available yet. Inventory will be recorded once the game starts.
+                    </div>
+                  )}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            <AccordionItem value="cost-information" data-testid="accordion-cost-information">
+              <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-cost-information">
+                <div className="flex flex-col items-start text-left">
+                  <div className="font-semibold">Cost Information</div>
+                  <div className="text-sm text-muted-foreground font-normal">
+                    Transportation costs, storage costs, and fixed facility costs
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pt-4 space-y-6">
+                  <div>
+                    <h4 className="font-semibold mb-3">Transportation Cost (Per Truck)</h4>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Region</TableHead>
+                          <TableHead className="text-right">30P Cost</TableHead>
+                          <TableHead className="text-right">60P Cost</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {regions?.map(region => (
+                          <TableRow key={region.id}>
+                            <TableCell>{region.name}</TableCell>
+                            <TableCell className="text-right">
+                              {region.marketType === 'developed' ? '$1,000' : '$800'}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {region.marketType === 'developed' ? '$1,900' : '$1,520'}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  <div>
+                    <h4 className="font-semibold mb-3">Storage Cost/Pallet/TDP</h4>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Location</TableHead>
+                          <TableHead className="text-right">Storage Cost</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell>Factory</TableCell>
+                          <TableCell className="text-right">$4</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell>Hub</TableCell>
+                          <TableCell className="text-right">$1</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell>Depot</TableCell>
+                          <TableCell className="text-right">$2</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  <div>
+                    <h4 className="font-semibold mb-3">Fixed Facility Costs (Per Round)</h4>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Overhead costs charged per round for each facility used by your team.
+                    </p>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Facility Type</TableHead>
+                          <TableHead className="text-right">Developed Region</TableHead>
+                          <TableHead className="text-right">Emerging Region</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell>Factory</TableCell>
+                          <TableCell className="text-right" data-testid="text-factory-fixed-cost-developed">
+                            ${userGame.factoryFixedCostDeveloped?.toLocaleString() ?? '50,000'}
+                          </TableCell>
+                          <TableCell className="text-right" data-testid="text-factory-fixed-cost-emerging">
+                            ${userGame.factoryFixedCostEmerging?.toLocaleString() ?? '30,000'}
+                          </TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell>Depot</TableCell>
+                          <TableCell className="text-right" data-testid="text-depot-fixed-cost-developed">
+                            ${userGame.depotFixedCostDeveloped?.toLocaleString() ?? '15,000'}
+                          </TableCell>
+                          <TableCell className="text-right" data-testid="text-depot-fixed-cost-emerging">
+                            ${userGame.depotFixedCostEmerging?.toLocaleString() ?? '10,000'}
+                          </TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell>Hub</TableCell>
+                          <TableCell className="text-right" data-testid="text-hub-fixed-cost-developed">
+                            ${userGame.hubFixedCostDeveloped?.toLocaleString() ?? '8,000'}
+                          </TableCell>
+                          <TableCell className="text-right" data-testid="text-hub-fixed-cost-emerging">
+                            ${userGame.hubFixedCostEmerging?.toLocaleString() ?? '5,000'}
+                          </TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            <AccordionItem value="pricing-production" data-testid="accordion-pricing-production">
+              <AccordionTrigger className="hover:no-underline" data-testid="accordion-trigger-pricing-production">
+                <div className="flex flex-col items-start text-left">
+                  <div className="font-semibold">Pricing & Production Costs</div>
+                  <div className="text-sm text-muted-foreground font-normal">
+                    Product pricing and production cost information
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="pt-4">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Region</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Product</TableHead>
+                        <TableHead className="text-right">Last Sold Price</TableHead>
+                        <TableHead className="text-right">Production Cost</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {regions?.map(region => 
+                        products?.map(product => {
+                          const category = categories?.find(c => c.id === product.categoryId);
+                          
+                          return (
+                            <TableRow key={`${region.id}-${product.id}`}>
+                              <TableCell>{region.name}</TableCell>
+                              <TableCell>{category?.name}</TableCell>
+                              <TableCell>{product.name}</TableCell>
+                              <TableCell className="text-right">${product.basePrice}</TableCell>
+                              <TableCell className="text-right">${product.unitCost.toFixed(1)}</TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         </TabsContent>
       </Tabs>
       </div>
