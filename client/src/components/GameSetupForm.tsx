@@ -34,12 +34,6 @@ interface GameTemplate {
     totalTeams: number;
     totalRounds: number;
     roundDurationMinutes: number;
-    factoryFixedCostDeveloped?: number;
-    factoryFixedCostEmerging?: number;
-    depotFixedCostDeveloped?: number;
-    depotFixedCostEmerging?: number;
-    hubFixedCostDeveloped?: number;
-    hubFixedCostEmerging?: number;
   };
 }
 
@@ -51,14 +45,6 @@ export default function GameSetupForm() {
   const [totalTeams, setTotalTeams] = useState(4);
   const [totalRounds, setTotalRounds] = useState("12");
   const [roundDuration, setRoundDuration] = useState("1440");
-  
-  // Fixed cost configuration (per round overhead)
-  const [factoryFixedCostDeveloped, setFactoryFixedCostDeveloped] = useState(50000);
-  const [factoryFixedCostEmerging, setFactoryFixedCostEmerging] = useState(30000);
-  const [depotFixedCostDeveloped, setDepotFixedCostDeveloped] = useState(15000);
-  const [depotFixedCostEmerging, setDepotFixedCostEmerging] = useState(10000);
-  const [hubFixedCostDeveloped, setHubFixedCostDeveloped] = useState(8000);
-  const [hubFixedCostEmerging, setHubFixedCostEmerging] = useState(5000);
   
   const [selectedTemplate, setSelectedTemplate] = useState<string>("");
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
@@ -77,12 +63,6 @@ export default function GameSetupForm() {
         totalTeams,
         totalRounds: parseInt(totalRounds),
         roundDurationMinutes: parseInt(roundDuration),
-        factoryFixedCostDeveloped,
-        factoryFixedCostEmerging,
-        depotFixedCostDeveloped,
-        depotFixedCostEmerging,
-        hubFixedCostDeveloped,
-        hubFixedCostEmerging,
       };
 
       const res = await apiRequest('POST', '/api/templates', {
@@ -121,12 +101,6 @@ export default function GameSetupForm() {
         humanTeams: 0,
         totalRounds: parseInt(totalRounds),
         roundDurationMinutes: parseInt(roundDuration),
-        factoryFixedCostDeveloped,
-        factoryFixedCostEmerging,
-        depotFixedCostDeveloped,
-        depotFixedCostEmerging,
-        hubFixedCostDeveloped,
-        hubFixedCostEmerging,
         humanTeamConfigs: [],
         players: []
       });
@@ -160,14 +134,6 @@ export default function GameSetupForm() {
     setTotalTeams(config.totalTeams || 4);
     setTotalRounds(String(config.totalRounds || 12));
     setRoundDuration(String(config.roundDurationMinutes || 1440));
-    
-    // Load fixed costs or use defaults (use ?? to preserve zero values)
-    setFactoryFixedCostDeveloped(config.factoryFixedCostDeveloped ?? 50000);
-    setFactoryFixedCostEmerging(config.factoryFixedCostEmerging ?? 30000);
-    setDepotFixedCostDeveloped(config.depotFixedCostDeveloped ?? 15000);
-    setDepotFixedCostEmerging(config.depotFixedCostEmerging ?? 10000);
-    setHubFixedCostDeveloped(config.hubFixedCostDeveloped ?? 8000);
-    setHubFixedCostEmerging(config.hubFixedCostEmerging ?? 5000);
 
     toast({
       title: 'Template loaded',
@@ -335,102 +301,6 @@ export default function GameSetupForm() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              
-              {/* Fixed Costs Configuration */}
-              <div className="md:col-span-2 space-y-4 pt-4 border-t">
-                <div>
-                  <h3 className="text-sm font-semibold mb-2">Fixed Costs Configuration (Per Round)</h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Set overhead costs charged per round for each facility type. Teams pay these costs only for facilities they use.
-                  </p>
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-medium">Factories</h4>
-                    <div className="space-y-2">
-                      <Label htmlFor="factoryDev" className="text-xs">Developed Region</Label>
-                      <Input
-                        id="factoryDev"
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={factoryFixedCostDeveloped}
-                        onChange={(e) => setFactoryFixedCostDeveloped(parseFloat(e.target.value) || 0)}
-                        data-testid="input-factory-fixed-cost-developed"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="factoryEmg" className="text-xs">Emerging Region</Label>
-                      <Input
-                        id="factoryEmg"
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={factoryFixedCostEmerging}
-                        onChange={(e) => setFactoryFixedCostEmerging(parseFloat(e.target.value) || 0)}
-                        data-testid="input-factory-fixed-cost-emerging"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-medium">Depots</h4>
-                    <div className="space-y-2">
-                      <Label htmlFor="depotDev" className="text-xs">Developed Region</Label>
-                      <Input
-                        id="depotDev"
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={depotFixedCostDeveloped}
-                        onChange={(e) => setDepotFixedCostDeveloped(parseFloat(e.target.value) || 0)}
-                        data-testid="input-depot-fixed-cost-developed"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="depotEmg" className="text-xs">Emerging Region</Label>
-                      <Input
-                        id="depotEmg"
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={depotFixedCostEmerging}
-                        onChange={(e) => setDepotFixedCostEmerging(parseFloat(e.target.value) || 0)}
-                        data-testid="input-depot-fixed-cost-emerging"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-medium">Hubs</h4>
-                    <div className="space-y-2">
-                      <Label htmlFor="hubDev" className="text-xs">Developed Region</Label>
-                      <Input
-                        id="hubDev"
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={hubFixedCostDeveloped}
-                        onChange={(e) => setHubFixedCostDeveloped(parseFloat(e.target.value) || 0)}
-                        data-testid="input-hub-fixed-cost-developed"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="hubEmg" className="text-xs">Emerging Region</Label>
-                      <Input
-                        id="hubEmg"
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={hubFixedCostEmerging}
-                        onChange={(e) => setHubFixedCostEmerging(parseFloat(e.target.value) || 0)}
-                        data-testid="input-hub-fixed-cost-emerging"
-                      />
-                    </div>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
