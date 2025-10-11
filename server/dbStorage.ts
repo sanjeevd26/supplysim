@@ -218,7 +218,6 @@ export class DbStorage implements IStorage {
       const existing = await tx.select().from(forecasts).where(
         and(
           eq(forecasts.teamId, forecast.teamId),
-          eq(forecasts.userId, forecast.userId!),
           eq(forecasts.round, forecast.round),
           eq(forecasts.region, forecast.region),
           eq(forecasts.depot, forecast.depot),
@@ -273,7 +272,6 @@ export class DbStorage implements IStorage {
       const existing = await tx.select().from(pricing).where(
         and(
           eq(pricing.teamId, pricingData.teamId),
-          eq(pricing.userId, pricingData.userId!),
           eq(pricing.round, pricingData.round),
           eq(pricing.region, pricingData.region),
           eq(pricing.product, pricingData.product)
@@ -325,7 +323,6 @@ export class DbStorage implements IStorage {
       const existing = await tx.select().from(distribution).where(
         and(
           eq(distribution.teamId, distributionData.teamId),
-          eq(distribution.userId, distributionData.userId!),
           eq(distribution.round, distributionData.round),
           eq(distribution.tdp, distributionData.tdp),
           eq(distribution.fromLocation, distributionData.fromLocation),
@@ -579,7 +576,6 @@ export class DbStorage implements IStorage {
       const existing = await tx.query.productionDecisions.findFirst({
         where: and(
           eq(productionDecisions.teamId, decision.teamId),
-          eq(productionDecisions.userId, decision.userId!),
           eq(productionDecisions.round, decision.round),
           eq(productionDecisions.tdp, decision.tdp),
           eq(productionDecisions.productionLineId, decision.productionLineId),
@@ -1643,7 +1639,6 @@ export class DbStorage implements IStorage {
       const existing = await tx.query.truckBookings.findFirst({
         where: and(
           eq(truckBookings.teamId, booking.teamId),
-          eq(truckBookings.userId, booking.userId!),
           eq(truckBookings.round, booking.round),
           eq(truckBookings.tdp, booking.tdp),
           eq(truckBookings.fromLocationId, booking.fromLocationId),
