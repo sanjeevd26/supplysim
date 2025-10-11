@@ -214,75 +214,101 @@ export class DbStorage implements IStorage {
   }
 
   async upsertForecast(forecast: InsertForecast): Promise<Forecast> {
-    const existing = await db.select().from(forecasts).where(
-      and(
-        eq(forecasts.teamId, forecast.teamId),
-        eq(forecasts.round, forecast.round),
-        eq(forecasts.region, forecast.region),
-        eq(forecasts.depot, forecast.depot),
-        eq(forecasts.product, forecast.product)
-      )
-    );
+    return await db.transaction(async (tx) => {
+      const existing = await tx.select().from(forecasts).where(
+        and(
+          eq(forecasts.teamId, forecast.teamId),
+          eq(forecasts.userId, forecast.userId!),
+          eq(forecasts.round, forecast.round),
+          eq(forecasts.region, forecast.region),
+          eq(forecasts.depot, forecast.depot),
+          eq(forecasts.product, forecast.product)
+        )
+      );
 
-    if (existing.length > 0) {
-      const result = await db.update(forecasts)
-        .set(forecast)
-        .where(eq(forecasts.id, existing[0].id))
-        .returning();
-      return result[0];
-    } else {
-      const result = await db.insert(forecasts).values(forecast).returning();
-      return result[0];
+      if (existing.length > 0) {
+        // Optimistic locking: enforce version in WHERE clause
+        const currentVersion = existing[0].version;
+
+        const result = await tx.update(forecasts)
+          .set({ ...forecast, version: currentVersion + 1 })
+          .where(and(eq(forecasts.id, existing[0].id), eq(forecasts.version, currentVersion)))
+          .returning();
+        
+        if (result.length === 0) {
+          throw new Error('Version conflict: This forecast has been modified by another user. Please refresh and try again.');
+        }
+        return result[0];
+      } else {
+        const result = await tx.insert(forecasts).values({ ...forecast, status: 'draft', version: 1 }).returning();
+        return result[0];
+      }
+    });
+  }
+
+  async getForecastsByTeamAndRound(teamId: string, round: number, status?: string): Promise<Forecast[]> {
+    const conditions = [
+      eq(forecasts.teamId, teamId),
+      eq(forecasts.round, round)
+    ];
+    if (status) {
+      conditions.push(eq(forecasts.status, status));
     }
+    return db.select().from(forecasts).where(and(...conditions));
   }
 
-  async getForecastsByTeamAndRound(teamId: string, round: number): Promise<Forecast[]> {
-    return db.select().from(forecasts).where(
-      and(
-        eq(forecasts.teamId, teamId),
-        eq(forecasts.round, round)
-      )
-    );
-  }
-
-  async getForecastsByGameAndRound(gameId: string, round: number): Promise<Forecast[]> {
-    return db.select().from(forecasts).where(
-      and(
-        eq(forecasts.gameId, gameId),
-        eq(forecasts.round, round)
-      )
-    );
+  async getForecastsByGameAndRound(gameId: string, round: number, status?: string): Promise<Forecast[]> {
+    const conditions = [
+      eq(forecasts.gameId, gameId),
+      eq(forecasts.round, round)
+    ];
+    if (status) {
+      conditions.push(eq(forecasts.status, status));
+    }
+    return db.select().from(forecasts).where(and(...conditions));
   }
 
   async upsertPricing(pricingData: InsertPricing): Promise<Pricing> {
-    const existing = await db.select().from(pricing).where(
-      and(
-        eq(pricing.teamId, pricingData.teamId),
-        eq(pricing.round, pricingData.round),
-        eq(pricing.region, pricingData.region),
-        eq(pricing.product, pricingData.product)
-      )
-    );
+    return await db.transaction(async (tx) => {
+      const existing = await tx.select().from(pricing).where(
+        and(
+          eq(pricing.teamId, pricingData.teamId),
+          eq(pricing.userId, pricingData.userId!),
+          eq(pricing.round, pricingData.round),
+          eq(pricing.region, pricingData.region),
+          eq(pricing.product, pricingData.product)
+        )
+      );
 
-    if (existing.length > 0) {
-      const result = await db.update(pricing)
-        .set(pricingData)
-        .where(eq(pricing.id, existing[0].id))
-        .returning();
-      return result[0];
-    } else {
-      const result = await db.insert(pricing).values(pricingData).returning();
-      return result[0];
-    }
+      if (existing.length > 0) {
+        // Optimistic locking: enforce version in WHERE clause
+        const currentVersion = existing[0].version;
+
+        const result = await tx.update(pricing)
+          .set({ ...pricingData, version: currentVersion + 1 })
+          .where(and(eq(pricing.id, existing[0].id), eq(pricing.version, currentVersion)))
+          .returning();
+        
+        if (result.length === 0) {
+          throw new Error('Version conflict: This pricing has been modified by another user. Please refresh and try again.');
+        }
+        return result[0];
+      } else {
+        const result = await tx.insert(pricing).values({ ...pricingData, status: 'draft', version: 1 }).returning();
+        return result[0];
+      }
+    });
   }
 
-  async getPricingByTeamAndRound(teamId: string, round: number): Promise<Pricing[]> {
-    return db.select().from(pricing).where(
-      and(
-        eq(pricing.teamId, teamId),
-        eq(pricing.round, round)
-      )
-    );
+  async getPricingByTeamAndRound(teamId: string, round: number, status?: string): Promise<Pricing[]> {
+    const conditions = [
+      eq(pricing.teamId, teamId),
+      eq(pricing.round, round)
+    ];
+    if (status) {
+      conditions.push(eq(pricing.status, status));
+    }
+    return db.select().from(pricing).where(and(...conditions));
   }
 
   async getPricingByGameAndRound(gameId: string, round: number): Promise<Pricing[]> {
@@ -295,36 +321,48 @@ export class DbStorage implements IStorage {
   }
 
   async upsertDistribution(distributionData: InsertDistribution): Promise<Distribution> {
-    const existing = await db.select().from(distribution).where(
-      and(
-        eq(distribution.teamId, distributionData.teamId),
-        eq(distribution.round, distributionData.round),
-        eq(distribution.tdp, distributionData.tdp),
-        eq(distribution.fromLocation, distributionData.fromLocation),
-        eq(distribution.toLocation, distributionData.toLocation),
-        eq(distribution.productId, distributionData.productId)
-      )
-    );
+    return await db.transaction(async (tx) => {
+      const existing = await tx.select().from(distribution).where(
+        and(
+          eq(distribution.teamId, distributionData.teamId),
+          eq(distribution.userId, distributionData.userId!),
+          eq(distribution.round, distributionData.round),
+          eq(distribution.tdp, distributionData.tdp),
+          eq(distribution.fromLocation, distributionData.fromLocation),
+          eq(distribution.toLocation, distributionData.toLocation),
+          eq(distribution.productId, distributionData.productId)
+        )
+      );
 
-    if (existing.length > 0) {
-      const result = await db.update(distribution)
-        .set(distributionData)
-        .where(eq(distribution.id, existing[0].id))
-        .returning();
-      return result[0];
-    } else {
-      const result = await db.insert(distribution).values(distributionData).returning();
-      return result[0];
-    }
+      if (existing.length > 0) {
+        // Optimistic locking: enforce version in WHERE clause
+        const currentVersion = existing[0].version;
+
+        const result = await tx.update(distribution)
+          .set({ ...distributionData, version: currentVersion + 1 })
+          .where(and(eq(distribution.id, existing[0].id), eq(distribution.version, currentVersion)))
+          .returning();
+        
+        if (result.length === 0) {
+          throw new Error('Version conflict: This distribution has been modified by another user. Please refresh and try again.');
+        }
+        return result[0];
+      } else {
+        const result = await tx.insert(distribution).values({ ...distributionData, status: 'draft', version: 1 }).returning();
+        return result[0];
+      }
+    });
   }
 
-  async getDistributionByTeamAndRound(teamId: string, round: number): Promise<Distribution[]> {
-    return db.select().from(distribution).where(
-      and(
-        eq(distribution.teamId, teamId),
-        eq(distribution.round, round)
-      )
-    );
+  async getDistributionByTeamAndRound(teamId: string, round: number, status?: string): Promise<Distribution[]> {
+    const conditions = [
+      eq(distribution.teamId, teamId),
+      eq(distribution.round, round)
+    ];
+    if (status) {
+      conditions.push(eq(distribution.status, status));
+    }
+    return db.select().from(distribution).where(and(...conditions));
   }
 
   async getDistributionByGameAndRound(gameId: string, round: number): Promise<Distribution[]> {
@@ -537,35 +575,49 @@ export class DbStorage implements IStorage {
 
   // Production Decisions
   async upsertProductionDecision(decision: InsertProductionDecision): Promise<ProductionDecision> {
-    const existing = await db.query.productionDecisions.findFirst({
-      where: and(
-        eq(productionDecisions.teamId, decision.teamId),
-        eq(productionDecisions.round, decision.round),
-        eq(productionDecisions.tdp, decision.tdp),
-        eq(productionDecisions.productionLineId, decision.productionLineId),
-        eq(productionDecisions.productId, decision.productId)
-      ),
+    return await db.transaction(async (tx) => {
+      const existing = await tx.query.productionDecisions.findFirst({
+        where: and(
+          eq(productionDecisions.teamId, decision.teamId),
+          eq(productionDecisions.userId, decision.userId!),
+          eq(productionDecisions.round, decision.round),
+          eq(productionDecisions.tdp, decision.tdp),
+          eq(productionDecisions.productionLineId, decision.productionLineId),
+          eq(productionDecisions.productId, decision.productId)
+        ),
+      });
+
+      if (existing) {
+        // Optimistic locking: enforce version in WHERE clause
+        const currentVersion = existing.version;
+
+        const result = await tx
+          .update(productionDecisions)
+          .set({ ...decision, version: currentVersion + 1 })
+          .where(and(eq(productionDecisions.id, existing.id), eq(productionDecisions.version, currentVersion)))
+          .returning();
+        
+        if (result.length === 0) {
+          throw new Error('Version conflict: This production decision has been modified by another user. Please refresh and try again.');
+        }
+        return result[0];
+      }
+
+      const [created] = await tx.insert(productionDecisions).values({ ...decision, status: 'draft', version: 1 }).returning();
+      return created;
     });
-
-    if (existing) {
-      const [updated] = await db
-        .update(productionDecisions)
-        .set(decision)
-        .where(eq(productionDecisions.id, existing.id))
-        .returning();
-      return updated;
-    }
-
-    const [created] = await db.insert(productionDecisions).values(decision).returning();
-    return created;
   }
 
-  async getProductionDecisionsByTeamAndRound(teamId: string, round: number): Promise<ProductionDecision[]> {
+  async getProductionDecisionsByTeamAndRound(teamId: string, round: number, status?: string): Promise<ProductionDecision[]> {
+    const conditions = [
+      eq(productionDecisions.teamId, teamId),
+      eq(productionDecisions.round, round)
+    ];
+    if (status) {
+      conditions.push(eq(productionDecisions.status, status));
+    }
     return await db.query.productionDecisions.findMany({
-      where: and(
-        eq(productionDecisions.teamId, teamId),
-        eq(productionDecisions.round, round)
-      ),
+      where: and(...conditions),
     });
   }
 
@@ -1587,38 +1639,55 @@ export class DbStorage implements IStorage {
 
   // Truck Bookings
   async upsertTruckBooking(booking: InsertTruckBooking): Promise<TruckBooking> {
-    const existing = await db.query.truckBookings.findFirst({
-      where: and(
-        eq(truckBookings.teamId, booking.teamId),
-        eq(truckBookings.round, booking.round),
-        eq(truckBookings.tdp, booking.tdp),
-        eq(truckBookings.fromLocationId, booking.fromLocationId),
-        eq(truckBookings.toLocationId, booking.toLocationId),
-        eq(truckBookings.truckType, booking.truckType)
-      ),
-    });
+    return await db.transaction(async (tx) => {
+      const existing = await tx.query.truckBookings.findFirst({
+        where: and(
+          eq(truckBookings.teamId, booking.teamId),
+          eq(truckBookings.userId, booking.userId!),
+          eq(truckBookings.round, booking.round),
+          eq(truckBookings.tdp, booking.tdp),
+          eq(truckBookings.fromLocationId, booking.fromLocationId),
+          eq(truckBookings.toLocationId, booking.toLocationId),
+          eq(truckBookings.truckType, booking.truckType)
+        ),
+      });
 
-    if (existing) {
-      const [updated] = await db
-        .update(truckBookings)
-        .set(booking)
-        .where(eq(truckBookings.id, existing.id))
-        .returning();
-      return updated;
-    } else {
-      const [created] = await db
-        .insert(truckBookings)
-        .values(booking)
-        .returning();
-      return created;
-    }
+      if (existing) {
+        // Optimistic locking: enforce version in WHERE clause
+        const currentVersion = existing.version;
+
+        const result = await tx
+          .update(truckBookings)
+          .set({ ...booking, version: currentVersion + 1 })
+          .where(and(eq(truckBookings.id, existing.id), eq(truckBookings.version, currentVersion)))
+          .returning();
+        
+        if (result.length === 0) {
+          throw new Error('Version conflict: This truck booking has been modified by another user. Please refresh and try again.');
+        }
+        return result[0];
+      } else {
+        const [created] = await tx
+          .insert(truckBookings)
+          .values({ ...booking, status: 'draft', version: 1 })
+          .returning();
+        return created;
+      }
+    });
   }
 
-  async getTruckBookingsByTeamAndRound(teamId: string, round: number): Promise<TruckBooking[]> {
+  async getTruckBookingsByTeamAndRound(teamId: string, round: number, status?: string): Promise<TruckBooking[]> {
+    const conditions = [
+      eq(truckBookings.teamId, teamId),
+      eq(truckBookings.round, round)
+    ];
+    if (status) {
+      conditions.push(eq(truckBookings.status, status));
+    }
     return db
       .select()
       .from(truckBookings)
-      .where(and(eq(truckBookings.teamId, teamId), eq(truckBookings.round, round)));
+      .where(and(...conditions));
   }
 
   async getTruckBookingsByGameAndRound(gameId: string, round: number): Promise<TruckBooking[]> {
@@ -1677,6 +1746,71 @@ export class DbStorage implements IStorage {
       .select()
       .from(roundSubmissions)
       .where(and(eq(roundSubmissions.gameId, gameId), eq(roundSubmissions.round, round)));
+  }
+
+  // Submit all team decisions for a round (change status from draft to submitted)
+  async submitTeamRoundDecisions(teamId: string, round: number): Promise<{
+    forecasts: number;
+    pricing: number;
+    distribution: number;
+    production: number;
+    trucks: number;
+  }> {
+    return await db.transaction(async (tx) => {
+      // Update all draft decisions to submitted status
+      const forecastsUpdated = await tx.update(forecasts)
+        .set({ status: 'submitted' })
+        .where(and(
+          eq(forecasts.teamId, teamId),
+          eq(forecasts.round, round),
+          eq(forecasts.status, 'draft')
+        ))
+        .returning();
+
+      const pricingUpdated = await tx.update(pricing)
+        .set({ status: 'submitted' })
+        .where(and(
+          eq(pricing.teamId, teamId),
+          eq(pricing.round, round),
+          eq(pricing.status, 'draft')
+        ))
+        .returning();
+
+      const distributionUpdated = await tx.update(distribution)
+        .set({ status: 'submitted' })
+        .where(and(
+          eq(distribution.teamId, teamId),
+          eq(distribution.round, round),
+          eq(distribution.status, 'draft')
+        ))
+        .returning();
+
+      const productionUpdated = await tx.update(productionDecisions)
+        .set({ status: 'submitted' })
+        .where(and(
+          eq(productionDecisions.teamId, teamId),
+          eq(productionDecisions.round, round),
+          eq(productionDecisions.status, 'draft')
+        ))
+        .returning();
+
+      const trucksUpdated = await tx.update(truckBookings)
+        .set({ status: 'submitted' })
+        .where(and(
+          eq(truckBookings.teamId, teamId),
+          eq(truckBookings.round, round),
+          eq(truckBookings.status, 'draft')
+        ))
+        .returning();
+
+      return {
+        forecasts: forecastsUpdated.length,
+        pricing: pricingUpdated.length,
+        distribution: distributionUpdated.length,
+        production: productionUpdated.length,
+        trucks: trucksUpdated.length,
+      };
+    });
   }
 
   // Location Diagram State

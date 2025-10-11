@@ -474,10 +474,10 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   // Generate AI decisions (once for all TDPs)
   for (const team of teams) {
     if (team.isAI) {
-      const forecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
-      const pricing = await storage.getPricingByTeamAndRound(team.id, currentRound);
-      const production = await storage.getProductionDecisionsByTeamAndRound(team.id, currentRound);
-      const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound);
+      const forecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound, 'submitted');
+      const pricing = await storage.getPricingByTeamAndRound(team.id, currentRound, 'submitted');
+      const production = await storage.getProductionDecisionsByTeamAndRound(team.id, currentRound, 'submitted');
+      const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound, 'submitted');
       
       if (forecasts.length === 0 || pricing.length === 0 || production.length === 0 || distribution.length === 0) {
         await generateMLAIDecisions(gameId, team.id, currentRound);
@@ -548,12 +548,12 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   const previousPricingDecisions = [];
   
   for (const team of teams) {
-    const pricing = await storage.getPricingByTeamAndRound(team.id, currentRound);
+    const pricing = await storage.getPricingByTeamAndRound(team.id, currentRound, 'submitted');
     allPricingDecisions.push(...pricing);
     
     // Load previous round pricing for price capping (if not round 1)
     if (currentRound > 1) {
-      const previousPricing = await storage.getPricingByTeamAndRound(team.id, currentRound - 1);
+      const previousPricing = await storage.getPricingByTeamAndRound(team.id, currentRound - 1, 'submitted');
       previousPricingDecisions.push(...previousPricing);
     }
   }
@@ -865,7 +865,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     // Load production decisions for THIS TDP
     const allProductionDecisions = [];
     for (const team of teams) {
-      const production = await storage.getProductionDecisionsByTeamAndRound(team.id, currentRound);
+      const production = await storage.getProductionDecisionsByTeamAndRound(team.id, currentRound, 'submitted');
       allProductionDecisions.push(...production);
     }
 
@@ -969,7 +969,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     // Load distribution decisions for all teams
     const allDistributionDecisions = [];
     for (const team of teams) {
-      const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound);
+      const distribution = await storage.getDistributionByTeamAndRound(team.id, currentRound, 'submitted');
       allDistributionDecisions.push(...distribution);
     }
 
@@ -1350,7 +1350,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     const monthlyAverageInventoryValue = (tdpInventoryValues[0] + tdpInventoryValues[1] + tdpInventoryValues[2]) / 3;
     
     // Calculate forecast accuracy at TDP level, then roll up to round level
-    const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound);
+    const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound, 'submitted');
     let forecastAccuracy = 0; // Default to 0% if no forecasts or no demand
     
     if (teamForecasts.length > 0) {

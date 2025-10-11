@@ -1141,7 +1141,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Decision submission APIs
 
   // Submit forecast decision (upsert)
-  app.post('/api/games/:gameId/forecasts', async (req, res) => {
+  app.post('/api/games/:gameId/forecasts', requireAuth, async (req, res) => {
     try {
       // Validate game exists and is in progress
       const game = await storage.getGame(req.params.gameId);
@@ -1161,6 +1161,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertForecastSchema.parse({
         gameId: req.params.gameId,
         teamId: req.body.teamId,
+        userId: req.user!.id,
         round: req.body.round ?? game.currentRound,
         region: req.body.region,
         depot: req.body.depot,
@@ -1213,7 +1214,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Submit pricing decision (upsert)
-  app.post('/api/games/:gameId/pricing', async (req, res) => {
+  app.post('/api/games/:gameId/pricing', requireAuth, async (req, res) => {
     try {
       // Validate game exists and is in progress
       const game = await storage.getGame(req.params.gameId);
@@ -1233,6 +1234,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertPricingSchema.parse({
         gameId: req.params.gameId,
         teamId: req.body.teamId,
+        userId: req.user!.id,
         round: req.body.round ?? game.currentRound,
         region: req.body.region,
         product: req.body.product,
@@ -1277,7 +1279,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Submit distribution decision (upsert)
-  app.post('/api/games/:gameId/distribution', async (req, res) => {
+  app.post('/api/games/:gameId/distribution', requireAuth, async (req, res) => {
     try {
       // Validate game exists and is in progress
       const game = await storage.getGame(req.params.gameId);
@@ -1297,6 +1299,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertDistributionSchema.parse({
         gameId: req.params.gameId,
         teamId: req.body.teamId,
+        userId: req.user!.id,
         round: req.body.round ?? game.currentRound,
         priority: req.body.priority ?? 1,
         tdp: req.body.tdp,
@@ -1362,7 +1365,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Submit production decision (upsert)
-  app.post('/api/games/:gameId/production', async (req, res) => {
+  app.post('/api/games/:gameId/production', requireAuth, async (req, res) => {
     try {
       // Validate game exists and is in progress
       const game = await storage.getGame(req.params.gameId);
@@ -1382,6 +1385,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertProductionDecisionSchema.parse({
         gameId: req.params.gameId,
         teamId: req.body.teamId,
+        userId: req.user!.id,
         round: req.body.round ?? game.currentRound,
         productionLineId: req.body.productionLineId,
         productId: req.body.productId,
@@ -1763,7 +1767,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Alias routes for Decision Center compatibility
-  app.post('/api/games/:gameId/marketing', async (req, res) => {
+  app.post('/api/games/:gameId/marketing', requireAuth, async (req, res) => {
     // Alias for pricing route
     try {
       const game = await storage.getGame(req.params.gameId);
@@ -1782,6 +1786,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertPricingSchema.parse({
         gameId: req.params.gameId,
         teamId: req.body.teamId,
+        userId: req.user!.id,
         round: req.body.round ?? game.currentRound,
         region: req.body.region,
         product: req.body.product,
@@ -1808,7 +1813,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/games/:gameId/trucks', async (req, res) => {
+  app.post('/api/games/:gameId/trucks', requireAuth, async (req, res) => {
     // Alias for truck-bookings route
     try {
       const game = await storage.getGame(req.params.gameId);
@@ -1827,6 +1832,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertTruckBookingSchema.parse({
         gameId: req.params.gameId,
         teamId: req.body.teamId,
+        userId: req.user!.id,
         round: req.body.round ?? game.currentRound,
         tdp: req.body.tdp,
         fromLocationId: req.body.fromLocationId,
@@ -1854,8 +1860,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/games/:gameId/submit-round', async (req, res) => {
-    // Alias for round-submissions route
+  app.post('/api/games/:gameId/submit-round', requireAuth, async (req, res) => {
+    // Submit all team decisions and mark round as submitted
     try {
       const game = await storage.getGame(req.params.gameId);
       if (!game) {
@@ -1877,6 +1883,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         submitted: true,
       });
 
+      // Submit all draft decisions (change status from draft to submitted)
+      const decisionsSubmitted = await storage.submitTeamRoundDecisions(validated.teamId, validated.round);
+
+      // Mark round submission as completed
       const submission = await storage.upsertRoundSubmission(validated);
 
       broadcastToGame(req.params.gameId, {
@@ -1884,6 +1894,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         gameId: req.params.gameId,
         teamId: req.body.teamId,
         round: validated.round,
+        decisionsSubmitted,
       });
 
       res.json(submission);

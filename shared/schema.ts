@@ -230,6 +230,7 @@ export const forecasts = pgTable("forecasts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }),
   round: integer("round").notNull(),
   region: text("region").notNull(),
   depot: text("depot").notNull(),
@@ -243,6 +244,8 @@ export const forecasts = pgTable("forecasts", {
   tdp7: integer("tdp7").notNull().default(0),
   tdp8: integer("tdp8").notNull().default(0),
   tdp9: integer("tdp9").notNull().default(0),
+  status: text("status").notNull().default('draft'),
+  version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -269,11 +272,14 @@ export const pricing = pgTable("pricing", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }),
   round: integer("round").notNull(),
   region: text("region").notNull(),
   product: text("product").notNull(),
   price: real("price").notNull(),
   promotionBudget: real("promotion_budget").notNull().default(0),
+  status: text("status").notNull().default('draft'),
+  version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -299,6 +305,7 @@ export const distribution = pgTable("distribution", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }),
   round: integer("round").notNull(),
   priority: integer("priority").notNull().default(1), // 1, 2, 3... (lower = higher priority)
   tdp: integer("tdp").notNull(), // 1, 2, or 3
@@ -311,6 +318,8 @@ export const distribution = pgTable("distribution", {
   quantityRequested: integer("quantity_requested").notNull(), // Units to ship
   truck30Count: integer("truck30_count").notNull().default(0),
   truck60Count: integer("truck60_count").notNull().default(0),
+  status: text("status").notNull().default('draft'),
+  version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -333,12 +342,15 @@ export const productionDecisions = pgTable("production_decisions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }),
   round: integer("round").notNull(),
   productionLineId: varchar("production_line_id").notNull().references(() => productionLines.id, { onDelete: 'cascade' }),
   productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
   tdp: integer("tdp").notNull(), // 1, 2, or 3
   quantity: integer("quantity").notNull(),
   priority: integer("priority").notNull(), // 1, 2, 3... (lower = higher priority)
+  status: text("status").notNull().default('draft'),
+  version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -723,12 +735,15 @@ export const truckBookings = pgTable("truck_bookings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
   gameId: varchar("game_id").notNull().references(() => games.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }),
   round: integer("round").notNull(),
   tdp: integer("tdp").notNull(), // 1, 2, or 3
   fromLocationId: varchar("from_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
   toLocationId: varchar("to_location_id").notNull().references(() => locations.id, { onDelete: 'cascade' }),
   truckType: text("truck_type").notNull(), // '30' or '60' pallet
   numberOfTrucks: integer("number_of_trucks").notNull().default(0),
+  status: text("status").notNull().default('draft'),
+  version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
