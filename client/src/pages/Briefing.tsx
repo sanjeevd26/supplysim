@@ -791,28 +791,28 @@ export default function Briefing() {
                         <TableRow>
                           <TableCell>Factory</TableCell>
                           <TableCell className="text-right" data-testid="text-factory-fixed-cost-developed">
-                            ${userGame.factoryFixedCostDeveloped?.toLocaleString() ?? '50,000'}
+                            $50,000
                           </TableCell>
                           <TableCell className="text-right" data-testid="text-factory-fixed-cost-emerging">
-                            ${userGame.factoryFixedCostEmerging?.toLocaleString() ?? '30,000'}
+                            $30,000
                           </TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell>Depot</TableCell>
                           <TableCell className="text-right" data-testid="text-depot-fixed-cost-developed">
-                            ${userGame.depotFixedCostDeveloped?.toLocaleString() ?? '15,000'}
+                            $15,000
                           </TableCell>
                           <TableCell className="text-right" data-testid="text-depot-fixed-cost-emerging">
-                            ${userGame.depotFixedCostEmerging?.toLocaleString() ?? '10,000'}
+                            $10,000
                           </TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell>Hub</TableCell>
                           <TableCell className="text-right" data-testid="text-hub-fixed-cost-developed">
-                            ${userGame.hubFixedCostDeveloped?.toLocaleString() ?? '8,000'}
+                            $8,000
                           </TableCell>
                           <TableCell className="text-right" data-testid="text-hub-fixed-cost-emerging">
-                            ${userGame.hubFixedCostEmerging?.toLocaleString() ?? '5,000'}
+                            $5,000
                           </TableCell>
                         </TableRow>
                       </TableBody>
