@@ -6,7 +6,11 @@ SupplySim AI is a real-time multiplayer business simulation game focused on supp
 
 The core design principle dictates that teams do not compete for production or distribution facilities; each team has independent, full access to 100% of all facilities. The only competition occurs in the market demand phase, where teams vie for customer sales based on pricing and promotion decisions.
 
-## Recent Changes (October 8, 2025)
+## Recent Changes (October 12, 2025)
+
+- **Fixed Starting Inventory Topology Constraints**: Corrected critical bug in initial inventory calculation where factories received products they couldn't produce and hubs/depots received products incompatible with their route network. Updated `calculateFallbackInitialInventory` in geminiService.ts to enforce production-line constraints for factories (only assign inventory if production line exists for that product) and route-topology constraints for hubs/depots (only assign inventory if incoming routes exist for product's category). Updated Gemini AI prompt to include these constraints, ensuring AI-generated inventory respects supply chain topology. For example, Nordenfurt factory (Personal Care only) will no longer incorrectly receive Nutrition products like MegaBoost.
+
+## Previous Changes (October 8, 2025)
 
 - **Updated Z-Score Composite Weights**: Added Projected Service Level to the z-score composite calculation with balanced operational excellence weights: Gross Margin (20%), Market Share (15%), Service Level (15%), Projected Service Level (15%), Forecast Accuracy (15%), Revenue (12%), Days on Hand (8%). The new weighting emphasizes both current performance (Service Level) and future readiness (Projected Service Level) equally, while maintaining focus on profitability and market position.
 - **Standardized Composite Score Display**: Unified all analytics views (Company Report, Competitor Report, Round Results) to consistently use z-score composite for rankings and performance comparisons. Replaced simple score metric with weighted z-score across all frontend components.
