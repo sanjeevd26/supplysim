@@ -491,36 +491,56 @@ export async function generateInitialInventoryWithAI(
     };
     const scarcityFactor = scarcityMultipliers[scarcityLevel];
 
-    // Calculate projected demand for each product
-    const productDemand = new Map<string, number>();
-    for (const product of products) {
-      const recentSales = salesHistory.filter(h => h.productId === product.id && h.year === 3);
-      const totalUnits = recentSales.reduce((sum, h) => sum + h.units, 0);
-      const tdpCount = recentSales.length;
-      const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 5000;
-      productDemand.set(product.id, avgPerTDP * 3); // 3 TDPs = 1 month
+    // Build depotId -> regionId mapping
+    const depotToRegion = new Map<string, string>();
+    for (const loc of locations) {
+      if (loc.type === 'depot') {
+        depotToRegion.set(loc.id, loc.regionId);
+      }
     }
 
-    const contextSummary = buildInitialInventoryContext(locations, products, productDemand, routes, productionLines, scarcityFactor);
+    // Calculate REGIONAL demand for each product (last month's sales by region)
+    const regionalDemand = new Map<string, Map<string, number>>(); // regionId -> productId -> monthly sales
+    const uniqueRegions = Array.from(new Set(locations.map(l => l.regionId)));
+    
+    for (const regionId of uniqueRegions) {
+      const regionProductDemand = new Map<string, number>();
+      for (const product of products) {
+        const regionalSales = salesHistory.filter(h => 
+          h.productId === product.id && 
+          h.year === 3 && 
+          h.month === 12 &&
+          depotToRegion.get(h.depotId) === regionId
+        );
+        const totalUnits = regionalSales.reduce((sum, h) => sum + h.units, 0);
+        if (totalUnits > 0) {
+          regionProductDemand.set(product.id, totalUnits);
+        }
+      }
+      regionalDemand.set(regionId, regionProductDemand);
+    }
+
+    const contextSummary = buildInitialInventoryContext(locations, products, regionalDemand, routes, productionLines, scarcityFactor);
 
     const systemPrompt = `You are a supply chain strategist setting up initial inventory for a competitive business simulation game.
 
-Your goal is to create strategic buffer stock positioning across the supply chain network based on last month's sales.
+Your goal is to create strategic buffer stock positioning across the supply chain network based on REGIONAL last month's sales.
 
-CRITICAL Requirements - Independent Buffer Stock Percentages:
-1. Calculate buffer stock as INDEPENDENT percentages of monthly sales for each location type:
-   - Depots: 40-55% of monthly sales
-   - Hubs: 30-45% of monthly sales
-   - Factories: 20-30% of monthly sales
-2. Total system inventory will be 90-130% of monthly sales (sum of all buffers)
-3. Distribute inventory with variation to create regional imbalances and strategic challenges
-4. Factories can ONLY hold inventory for products they can produce (check production lines)
-5. Hubs can ONLY hold inventory if incoming routes exist for that product's category
-6. Depots can ONLY hold inventory if incoming routes exist for that product's category
-7. Round quantities to nearest 100 for cleaner numbers
-8. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
+CRITICAL Requirements - Regional Buffer Stock Calculation:
+1. Calculate buffer stock SEPARATELY for EACH REGION based on that region's last month sales (Year 3, Month 12)
+2. Each region's buffer stock uses INDEPENDENT percentages of that region's monthly sales:
+   - Depots: 40-55% of regional monthly sales
+   - Hubs: 30-45% of regional monthly sales  
+   - Factories: 20-30% of regional monthly sales
+3. Total inventory per region will be 90-130% of that region's monthly sales (sum of all buffers)
+4. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
+5. Factories can ONLY hold inventory for products they can produce (check production lines)
+6. Hubs can ONLY hold inventory if incoming routes exist for that product's category
+7. Depots can ONLY hold inventory if incoming routes exist for that product's category
+8. Round quantities to nearest 100 for cleaner numbers
+9. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
 
-This buffer stock strategy ensures strategic positioning while creating competitive pressure.`;
+This regional buffer stock strategy ensures realistic inventory positioning where each region's stock reflects its actual demand patterns.`;
 
     const userPrompt = `${contextSummary}
 
@@ -581,7 +601,7 @@ Respond in JSON format:
 function buildInitialInventoryContext(
   locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
-  productDemand: Map<string, number>,
+  regionalDemand: Map<string, Map<string, number>>, // regionId -> productId -> monthly sales
   routes: Route[],
   productionLines: ProductionLine[],
   scarcityFactor: number
@@ -589,11 +609,20 @@ function buildInitialInventoryContext(
   const factories = locations.filter(l => l.type === 'factory');
   const hubs = locations.filter(l => l.type === 'hub');
   const depots = locations.filter(l => l.type === 'depot');
+  const uniqueRegions = Array.from(new Set(locations.map(l => l.regionId)));
 
-  let context = `LOCATIONS:\n`;
-  context += `- Factories (${factories.length}): ${factories.map(f => f.name).join(', ')}\n`;
-  context += `- Hubs (${hubs.length}): ${hubs.map(h => h.name).join(', ')}\n`;
-  context += `- Depots (${depots.length}): ${depots.map(d => d.name).join(', ')}\n`;
+  let context = `LOCATIONS BY REGION:\n`;
+  for (const regionId of uniqueRegions) {
+    const regionLocations = locations.filter(l => l.regionId === regionId);
+    const regionName = regionLocations[0]?.name.split(/(?=[A-Z])/)[0] || regionId; // Extract region name from location
+    const regionFactories = regionLocations.filter(l => l.type === 'factory');
+    const regionHubs = regionLocations.filter(l => l.type === 'hub');
+    const regionDepots = regionLocations.filter(l => l.type === 'depot');
+    context += `\nRegion: ${regionName}\n`;
+    context += `- Factories: ${regionFactories.map(f => f.name).join(', ')}\n`;
+    context += `- Hubs: ${regionHubs.map(h => h.name).join(', ')}\n`;
+    context += `- Depots: ${regionDepots.map(d => d.name).join(', ')}\n`;
+  }
 
   context += `\nPRODUCTION CONSTRAINTS:\n`;
   for (const factory of factories) {
@@ -620,17 +649,25 @@ function buildInitialInventoryContext(
     context += `${destinations.join(', ')}\n`;
   }
 
-  context += `\nMONTHLY SALES & BUFFER STOCK TARGETS:\n`;
-  for (const product of products) {
-    const monthlyDemand = productDemand.get(product.id) || 0;
-    context += `- ${product.name}: Monthly Sales=${monthlyDemand.toFixed(0)} units\n`;
-    context += `  → Depots: ${(monthlyDemand * 0.40).toFixed(0)}-${(monthlyDemand * 0.55).toFixed(0)} units (40-55%)\n`;
-    context += `  → Hubs: ${(monthlyDemand * 0.30).toFixed(0)}-${(monthlyDemand * 0.45).toFixed(0)} units (30-45%)\n`;
-    context += `  → Factories: ${(monthlyDemand * 0.20).toFixed(0)}-${(monthlyDemand * 0.30).toFixed(0)} units (20-30%)\n`;
-    context += `  → TOTAL SYSTEM: ${(monthlyDemand * 0.90).toFixed(0)}-${(monthlyDemand * 1.30).toFixed(0)} units (90-130% of monthly sales)\n`;
+  context += `\nREGIONAL LAST MONTH SALES & BUFFER STOCK TARGETS:\n`;
+  for (const regionId of uniqueRegions) {
+    const regionLocations = locations.filter(l => l.regionId === regionId);
+    const regionName = regionLocations[0]?.name.split(/(?=[A-Z])/)[0] || regionId;
+    const regionDemand = regionalDemand.get(regionId) || new Map();
+    
+    context += `\n${regionName} Region:\n`;
+    for (const product of products) {
+      const monthlySales = regionDemand.get(product.id) || 0;
+      if (monthlySales > 0) {
+        context += `- ${product.name}: Last Month Sales=${monthlySales.toFixed(0)} units\n`;
+        context += `  → Depots: ${(monthlySales * 0.40).toFixed(0)}-${(monthlySales * 0.55).toFixed(0)} units (40-55%)\n`;
+        context += `  → Hubs: ${(monthlySales * 0.30).toFixed(0)}-${(monthlySales * 0.45).toFixed(0)} units (30-45%)\n`;
+        context += `  → Factories: ${(monthlySales * 0.20).toFixed(0)}-${(monthlySales * 0.30).toFixed(0)} units (20-30%)\n`;
+      }
+    }
   }
 
-  context += `\nBUFFER STOCK STRATEGY: Each location type gets independent buffer percentage (randomized within ranges) totaling 90-130% of monthly sales\n`;
+  context += `\nBUFFER STOCK STRATEGY: Calculate buffer stock REGIONALLY - each region's locations get independent buffer percentages (randomized within ranges) based on that region's last month sales, totaling 90-130% of regional monthly sales. ONLY assign inventory to locations within the same region as the sales.\n`;
   
   return context;
 }
@@ -645,78 +682,105 @@ function calculateFallbackInitialInventory(
 ): Map<string, Map<string, number>> {
   const inventoryMap = new Map<string, Map<string, number>>();
   
-  const factories = locations.filter(l => l.type === 'factory');
-  const hubs = locations.filter(l => l.type === 'hub');
-  const depots = locations.filter(l => l.type === 'depot');
-
-  for (const product of products) {
-    // Calculate last month's sales (3 TDPs = 1 month)
-    const recentSales = salesHistory.filter(h => h.productId === product.id && h.year === 3);
-    const totalUnits = recentSales.reduce((sum, h) => sum + h.units, 0);
-    const tdpCount = recentSales.length;
-    const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 5000;
-    const monthlySales = avgPerTDP * 3; // 3 TDPs = 1 month
-
-    // Independent buffer stock percentages of monthly sales (random within ranges)
-    const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of monthly sales
-    const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of monthly sales
-    const depotBufferPercent = 0.40 + Math.random() * 0.15;   // 40-55% of monthly sales
-    
-    const factoryInventory = monthlySales * factoryBufferPercent;
-    const hubInventory = monthlySales * hubBufferPercent;
-    const depotInventory = monthlySales * depotBufferPercent;
-
-    // Distribute among factories that can produce this product
-    const producingFactories = factories.filter(factory => {
-      return productionLines.some(pl => pl.factoryId === factory.id && pl.productIds.includes(product.id));
-    });
-    
-    if (producingFactories.length > 0) {
-      const perFactory = factoryInventory / producingFactories.length;
-      for (const factory of producingFactories) {
-        if (!inventoryMap.has(factory.id)) {
-          inventoryMap.set(factory.id, new Map());
-        }
-        // Round to nearest 100 for cleaner numbers
-        const quantity = Math.round(perFactory / 100) * 100;
-        inventoryMap.get(factory.id)!.set(product.id, quantity);
-      }
+  // Build depotId -> regionId mapping from locations
+  const depotToRegion = new Map<string, string>();
+  for (const loc of locations) {
+    if (loc.type === 'depot') {
+      depotToRegion.set(loc.id, loc.regionId);
     }
-    
-    // Distribute among hubs that have incoming routes for this product's category
-    const reachableHubs = hubs.filter(hub => {
-      return routes.some(route => route.toLocationId === hub.id && route.categoryId === product.categoryId);
-    });
-    
-    if (reachableHubs.length > 0) {
-      const perHub = hubInventory / reachableHubs.length;
-      for (const hub of reachableHubs) {
-        if (!inventoryMap.has(hub.id)) {
-          inventoryMap.set(hub.id, new Map());
-        }
-        const quantity = Math.round(perHub / 100) * 100;
-        inventoryMap.get(hub.id)!.set(product.id, quantity);
+  }
+
+  // Get unique regions
+  const uniqueRegions = Array.from(new Set(locations.map(l => l.regionId)));
+
+  // Process each region separately
+  for (const regionId of uniqueRegions) {
+    const regionalFactories = locations.filter(l => l.type === 'factory' && l.regionId === regionId);
+    const regionalHubs = locations.filter(l => l.type === 'hub' && l.regionId === regionId);
+    const regionalDepots = locations.filter(l => l.type === 'depot' && l.regionId === regionId);
+
+    for (const product of products) {
+      // Calculate last month's sales FOR THIS REGION (Year 3, Month 12)
+      const regionalSales = salesHistory.filter(h => 
+        h.productId === product.id && 
+        h.year === 3 && 
+        h.month === 12 &&
+        depotToRegion.get(h.depotId) === regionId
+      );
+      
+      const totalUnits = regionalSales.reduce((sum, h) => sum + h.units, 0);
+      
+      // If no sales in this region for this product, skip
+      if (totalUnits === 0) {
+        continue;
       }
-    }
-    
-    // Distribute among depots that have incoming routes for this product's category
-    const reachableDepots = depots.filter(depot => {
-      return routes.some(route => route.toLocationId === depot.id && route.categoryId === product.categoryId);
-    });
-    
-    if (reachableDepots.length > 0) {
-      const perDepot = depotInventory / reachableDepots.length;
-      for (const depot of reachableDepots) {
-        if (!inventoryMap.has(depot.id)) {
-          inventoryMap.set(depot.id, new Map());
+      
+      const tdpCount = regionalSales.length;
+      const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 0;
+      const monthlySales = totalUnits; // Already monthly (last month's total)
+
+      // Independent buffer stock percentages of monthly sales (random within ranges)
+      // Each region gets different randomized percentages for variety
+      const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of monthly sales
+      const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of monthly sales
+      const depotBufferPercent = 0.40 + Math.random() * 0.15;   // 40-55% of monthly sales
+      
+      const factoryInventory = monthlySales * factoryBufferPercent;
+      const hubInventory = monthlySales * hubBufferPercent;
+      const depotInventory = monthlySales * depotBufferPercent;
+
+      // Distribute among factories IN THIS REGION that can produce this product
+      const producingFactories = regionalFactories.filter(factory => {
+        return productionLines.some(pl => pl.factoryId === factory.id && pl.productIds.includes(product.id));
+      });
+      
+      if (producingFactories.length > 0) {
+        const perFactory = factoryInventory / producingFactories.length;
+        for (const factory of producingFactories) {
+          if (!inventoryMap.has(factory.id)) {
+            inventoryMap.set(factory.id, new Map());
+          }
+          // Round to nearest 100 for cleaner numbers
+          const quantity = Math.round(perFactory / 100) * 100;
+          inventoryMap.get(factory.id)!.set(product.id, quantity);
         }
-        const quantity = Math.round(perDepot / 100) * 100;
-        inventoryMap.get(depot.id)!.set(product.id, quantity);
+      }
+      
+      // Distribute among hubs IN THIS REGION that have incoming routes for this product's category
+      const reachableHubs = regionalHubs.filter(hub => {
+        return routes.some(route => route.toLocationId === hub.id && route.categoryId === product.categoryId);
+      });
+      
+      if (reachableHubs.length > 0) {
+        const perHub = hubInventory / reachableHubs.length;
+        for (const hub of reachableHubs) {
+          if (!inventoryMap.has(hub.id)) {
+            inventoryMap.set(hub.id, new Map());
+          }
+          const quantity = Math.round(perHub / 100) * 100;
+          inventoryMap.get(hub.id)!.set(product.id, quantity);
+        }
+      }
+      
+      // Distribute among depots IN THIS REGION that have incoming routes for this product's category
+      const reachableDepots = regionalDepots.filter(depot => {
+        return routes.some(route => route.toLocationId === depot.id && route.categoryId === product.categoryId);
+      });
+      
+      if (reachableDepots.length > 0) {
+        const perDepot = depotInventory / reachableDepots.length;
+        for (const depot of reachableDepots) {
+          if (!inventoryMap.has(depot.id)) {
+            inventoryMap.set(depot.id, new Map());
+          }
+          const quantity = Math.round(perDepot / 100) * 100;
+          inventoryMap.get(depot.id)!.set(product.id, quantity);
+        }
       }
     }
   }
   
-  console.log('[Initial Inventory] Fallback calculation complete');
+  console.log('[Initial Inventory] Regional fallback calculation complete');
   return inventoryMap;
 }
 
