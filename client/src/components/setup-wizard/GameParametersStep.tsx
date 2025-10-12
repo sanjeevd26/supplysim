@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pencil, Save, X } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Game, Region, Product, Category } from "@shared/schema";
+import type { Game } from "@shared/schema";
 
 interface GameParametersStepProps {
   game: Game;
@@ -20,22 +19,6 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
     name: game.name,
     totalRounds: game.totalRounds,
     roundDurationMinutes: game.roundDurationMinutes,
-  });
-
-  // Fetch regions, products, and categories for reference data display
-  const { data: regions = [] } = useQuery<Region[]>({
-    queryKey: ['/api/games', game.id, 'regions'],
-    queryFn: () => fetch(`/api/games/${game.id}/regions`).then(r => r.json()),
-  });
-
-  const { data: products = [] } = useQuery<Product[]>({
-    queryKey: ['/api/games', game.id, 'products'],
-    queryFn: () => fetch(`/api/games/${game.id}/products`).then(r => r.json()),
-  });
-
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ['/api/games', game.id, 'categories'],
-    queryFn: () => fetch(`/api/games/${game.id}/categories`).then(r => r.json()),
   });
 
   const updateMutation = useMutation({
@@ -224,108 +207,6 @@ export default function GameParametersStep({ game }: GameParametersStepProps) {
               </Button>
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Reference Data Section */}
-      <div className="border rounded-lg p-6">
-        <h3 className="text-lg font-semibold mb-6">Reference Data</h3>
-        
-        <div className="space-y-6">
-          {/* Transportation Cost */}
-          <div>
-            <h4 className="font-semibold mb-3">Transportation Cost (Per Truck)</h4>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Region</TableHead>
-                  <TableHead className="text-right">30P Cost</TableHead>
-                  <TableHead className="text-right">60P Cost</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {regions.map(region => (
-                  <TableRow key={region.id}>
-                    <TableCell>{region.name}</TableCell>
-                    <TableCell className="text-right">
-                      {region.marketType === 'developed' ? '$1,000' : '$800'}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {region.marketType === 'developed' ? '$1,900' : '$1,520'}
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {regions.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground">
-                      No region data available
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Storage Cost */}
-          <div>
-            <h4 className="font-semibold mb-3">Storage Cost/Pallet/TDP</h4>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Location</TableHead>
-                  <TableHead className="text-right">Storage Cost</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableCell>Factory</TableCell>
-                  <TableCell className="text-right">$4</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Hub</TableCell>
-                  <TableCell className="text-right">$1</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>Depot</TableCell>
-                  <TableCell className="text-right">$2</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Units per Pallet */}
-          <div>
-            <h4 className="font-semibold mb-3">Number of Units in a Pallet</h4>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Product</TableHead>
-                  <TableHead className="text-right">Units in Pallet</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {products.map(product => {
-                  const category = categories.find(c => c.id === product.categoryId);
-                  return (
-                    <TableRow key={product.id}>
-                      <TableCell>{category?.name || 'N/A'}</TableCell>
-                      <TableCell>{product.name}</TableCell>
-                      <TableCell className="text-right">{product.palletSize}</TableCell>
-                    </TableRow>
-                  );
-                })}
-                {products.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground">
-                      No product data available
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
         </div>
       </div>
     </div>
