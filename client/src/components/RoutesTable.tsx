@@ -147,6 +147,8 @@ export default function RoutesTable({ gameId, routes, locations, regions = [], c
               <TableHead>To</TableHead>
               <TableHead>Region</TableHead>
               <TableHead>Category</TableHead>
+              <TableHead className="text-right">30P Cost</TableHead>
+              <TableHead className="text-right">60P Cost</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
             <TableRow>
@@ -188,12 +190,14 @@ export default function RoutesTable({ gameId, routes, locations, regions = [], c
                 />
               </TableHead>
               <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredRoutes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground">
+                <TableCell colSpan={8} className="text-center text-muted-foreground">
                   No routes configured
                 </TableCell>
               </TableRow>
@@ -241,6 +245,36 @@ export default function RoutesTable({ gameId, routes, locations, regions = [], c
                       </Select>
                     ) : (
                       <Badge variant="outline">{route.categoryId ? getCategoryName(route.categoryId) : '-'}</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {editingId === route.id ? (
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={editForm.truck30Cost ?? route.truck30Cost}
+                        onChange={(e) => setEditForm({ ...editForm, truck30Cost: parseFloat(e.target.value) || 0 })}
+                        className="h-8 w-24 text-right"
+                        data-testid={`input-truck30-${route.id}`}
+                      />
+                    ) : (
+                      <span className="font-medium">${route.truck30Cost?.toLocaleString() ?? '0'}</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {editingId === route.id ? (
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={editForm.truck60Cost ?? route.truck60Cost}
+                        onChange={(e) => setEditForm({ ...editForm, truck60Cost: parseFloat(e.target.value) || 0 })}
+                        className="h-8 w-24 text-right"
+                        data-testid={`input-truck60-${route.id}`}
+                      />
+                    ) : (
+                      <span className="font-medium">${route.truck60Cost?.toLocaleString() ?? '0'}</span>
                     )}
                   </TableCell>
                   <TableCell className="text-right">
