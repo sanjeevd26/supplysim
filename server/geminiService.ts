@@ -528,18 +528,20 @@ Your goal is to create strategic buffer stock positioning across the supply chai
 
 CRITICAL Requirements - Regional Buffer Stock Calculation:
 1. Calculate buffer stock SEPARATELY for EACH REGION based on that region's last month sales (Year 3, Month 12)
-2. Each region's buffer stock uses INDEPENDENT percentages of that region's monthly sales:
-   - Depots: EACH depot gets 23-43% of regional monthly sales (randomized per depot)
-   - Hubs: 30-45% of regional monthly sales (divided among hubs)
-   - Factories: 20-30% of regional monthly sales (divided among factories)
-3. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
-4. Factories can ONLY hold inventory for products they can produce (check production lines)
-5. Hubs can ONLY hold inventory if incoming routes exist for that product's category
-6. Depots can ONLY hold inventory if incoming routes exist for that product's category
-7. Round quantities to nearest 100 for cleaner numbers
-8. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
+2. Use 1 TDP AVERAGE as the base: Divide last month's total sales by 3 TDPs
+3. Calculate TOTAL inventory for each location type (% of 1 TDP average):
+   - Total Depot Inventory: 40-55% of 1 TDP average
+   - Total Hub Inventory: 30-45% of 1 TDP average
+   - Total Factory Inventory: 20-30% of 1 TDP average
+4. RANDOMLY SPLIT each total among locations of that type (percentages must sum to 100%)
+5. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
+6. Factories can ONLY hold inventory for products they can produce (check production lines)
+7. Hubs can ONLY hold inventory if incoming routes exist for that product's category
+8. Depots can ONLY hold inventory if incoming routes exist for that product's category
+9. Round quantities to nearest 100 for cleaner numbers
+10. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
 
-This regional buffer stock strategy ensures realistic inventory positioning where each region's stock reflects its actual demand patterns, with randomized depot allocations creating strategic variety.`;
+This regional buffer stock strategy uses 1 TDP average to create realistic inventory positioning, with random splits ensuring strategic variety.`;
 
     const userPrompt = `${contextSummary}
 
@@ -658,17 +660,37 @@ function buildInitialInventoryContext(
     for (const product of products) {
       const monthlySales = regionDemand.get(product.id) || 0;
       if (monthlySales > 0) {
-        context += `- ${product.name}: Last Month Sales=${monthlySales.toFixed(0)} units\n`;
-        context += `  → Each Depot: ${(monthlySales * 0.23).toFixed(0)}-${(monthlySales * 0.43).toFixed(0)} units (23-43% per depot)\n`;
-        context += `  → Hubs: ${(monthlySales * 0.30).toFixed(0)}-${(monthlySales * 0.45).toFixed(0)} units (30-45% total, divided)\n`;
-        context += `  → Factories: ${(monthlySales * 0.20).toFixed(0)}-${(monthlySales * 0.30).toFixed(0)} units (20-30% total, divided)\n`;
+        const tdpAverage = monthlySales / 3; // 1 TDP average
+        context += `- ${product.name}: Last Month Sales=${monthlySales.toFixed(0)} units, 1 TDP Avg=${tdpAverage.toFixed(0)} units\n`;
+        context += `  → Total Depot Inventory: ${(tdpAverage * 0.40).toFixed(0)}-${(tdpAverage * 0.55).toFixed(0)} units (40-55% of 1 TDP avg, split randomly)\n`;
+        context += `  → Total Hub Inventory: ${(tdpAverage * 0.30).toFixed(0)}-${(tdpAverage * 0.45).toFixed(0)} units (30-45% of 1 TDP avg, split randomly)\n`;
+        context += `  → Total Factory Inventory: ${(tdpAverage * 0.20).toFixed(0)}-${(tdpAverage * 0.30).toFixed(0)} units (20-30% of 1 TDP avg, split randomly)\n`;
       }
     }
   }
 
-  context += `\nBUFFER STOCK STRATEGY: Calculate buffer stock REGIONALLY - each depot gets randomized 23-43% of regional monthly sales, hubs get 30-45% total (divided), factories get 20-30% total (divided). ONLY assign inventory to locations within the same region as the sales.\n`;
+  context += `\nBUFFER STOCK STRATEGY: Use 1 TDP average (last month / 3) as base. Calculate TOTAL inventory per location type, then randomly split among locations. ONLY assign inventory to locations within the same region.\n`;
   
   return context;
+}
+
+/**
+ * Generate random split percentages that sum to 1
+ * @param count Number of splits to generate
+ * @returns Array of percentages that sum to 1
+ */
+function generateRandomSplit(count: number): number[] {
+  if (count === 0) return [];
+  if (count === 1) return [1];
+  
+  // Generate random numbers
+  const randoms = Array.from({ length: count }, () => Math.random());
+  
+  // Calculate sum
+  const sum = randoms.reduce((a, b) => a + b, 0);
+  
+  // Normalize to sum to 1
+  return randoms.map(r => r / sum);
 }
 
 function calculateFallbackInitialInventory(
@@ -714,66 +736,73 @@ function calculateFallbackInitialInventory(
         continue;
       }
       
-      const tdpCount = regionalSales.length;
-      const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 0;
-      const monthlySales = totalUnits; // Already monthly (last month's total)
-
-      // Independent buffer stock percentages of monthly sales (random within ranges)
-      // Each region gets different randomized percentages for variety
-      const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of monthly sales
-      const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of monthly sales
+      // Get unique TDP count (should be 3 for a month: TDP 1, 2, 3)
+      const uniqueTDPs = new Set(regionalSales.map(h => h.tdp));
+      const tdpCount = uniqueTDPs.size || 3; // Default to 3 TDPs per month
       
-      const factoryInventory = monthlySales * factoryBufferPercent;
-      const hubInventory = monthlySales * hubBufferPercent;
+      // Calculate 1 TDP average: total monthly sales / number of TDPs
+      const tdpAverage = totalUnits / tdpCount;
 
-      // Distribute among factories IN THIS REGION that can produce this product
+      // Calculate TOTAL buffer stock for each location type (random within ranges)
+      const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of 1 TDP avg
+      const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of 1 TDP avg
+      const depotBufferPercent = 0.40 + Math.random() * 0.15;   // 40-55% of 1 TDP avg
+      
+      const totalFactoryInventory = tdpAverage * factoryBufferPercent;
+      const totalHubInventory = tdpAverage * hubBufferPercent;
+      const totalDepotInventory = tdpAverage * depotBufferPercent;
+
+      // Distribute factories: randomly split total factory inventory among producing factories
       const producingFactories = regionalFactories.filter(factory => {
         return productionLines.some(pl => pl.factoryId === factory.id && pl.productIds.includes(product.id));
       });
       
       if (producingFactories.length > 0) {
-        const perFactory = factoryInventory / producingFactories.length;
-        for (const factory of producingFactories) {
+        // Generate random split percentages that sum to 1
+        const factorySplits = generateRandomSplit(producingFactories.length);
+        
+        for (let i = 0; i < producingFactories.length; i++) {
+          const factory = producingFactories[i];
           if (!inventoryMap.has(factory.id)) {
             inventoryMap.set(factory.id, new Map());
           }
-          // Round to nearest 100 for cleaner numbers
-          const quantity = Math.round(perFactory / 100) * 100;
+          const quantity = Math.round((totalFactoryInventory * factorySplits[i]) / 100) * 100;
           inventoryMap.get(factory.id)!.set(product.id, quantity);
         }
       }
       
-      // Distribute among hubs IN THIS REGION that have incoming routes for this product's category
+      // Distribute hubs: randomly split total hub inventory among reachable hubs
       const reachableHubs = regionalHubs.filter(hub => {
         return routes.some(route => route.toLocationId === hub.id && route.categoryId === product.categoryId);
       });
       
       if (reachableHubs.length > 0) {
-        const perHub = hubInventory / reachableHubs.length;
-        for (const hub of reachableHubs) {
+        const hubSplits = generateRandomSplit(reachableHubs.length);
+        
+        for (let i = 0; i < reachableHubs.length; i++) {
+          const hub = reachableHubs[i];
           if (!inventoryMap.has(hub.id)) {
             inventoryMap.set(hub.id, new Map());
           }
-          const quantity = Math.round(perHub / 100) * 100;
+          const quantity = Math.round((totalHubInventory * hubSplits[i]) / 100) * 100;
           inventoryMap.get(hub.id)!.set(product.id, quantity);
         }
       }
       
-      // Distribute among depots IN THIS REGION that have incoming routes for this product's category
-      // Each depot gets a random 23-43% of regional monthly sales
+      // Distribute depots: randomly split total depot inventory among reachable depots
       const reachableDepots = regionalDepots.filter(depot => {
         return routes.some(route => route.toLocationId === depot.id && route.categoryId === product.categoryId);
       });
       
       if (reachableDepots.length > 0) {
-        for (const depot of reachableDepots) {
+        const depotSplits = generateRandomSplit(reachableDepots.length);
+        
+        for (let i = 0; i < reachableDepots.length; i++) {
+          const depot = reachableDepots[i];
           if (!inventoryMap.has(depot.id)) {
             inventoryMap.set(depot.id, new Map());
           }
-          // Each depot gets random 23-43% of regional monthly sales
-          const depotBufferPercent = 0.23 + Math.random() * 0.20; // 23-43% of monthly sales
-          const depotInventory = monthlySales * depotBufferPercent;
-          const quantity = Math.round(depotInventory / 100) * 100;
+          const quantity = Math.round((totalDepotInventory * depotSplits[i]) / 100) * 100;
           inventoryMap.get(depot.id)!.set(product.id, quantity);
         }
       }
