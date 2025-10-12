@@ -509,11 +509,11 @@ Your goal is to create strategic buffer stock positioning across the supply chai
 
 CRITICAL Requirements - Independent Buffer Stock Percentages:
 1. Calculate buffer stock as INDEPENDENT percentages of monthly sales for each location type:
-   - Depots: 45-50% of monthly sales
-   - Hubs: 35-40% of monthly sales
-   - Factories: 25-30% of monthly sales
-2. Total system inventory will be 105-120% of monthly sales (sum of all buffers)
-3. Distribute inventory with ±10% variation to create regional imbalances and strategic challenges
+   - Depots: 40-55% of monthly sales
+   - Hubs: 30-45% of monthly sales
+   - Factories: 20-30% of monthly sales
+2. Total system inventory will be 90-130% of monthly sales (sum of all buffers)
+3. Distribute inventory with variation to create regional imbalances and strategic challenges
 4. Factories can ONLY hold inventory for products they can produce (check production lines)
 5. Hubs can ONLY hold inventory if incoming routes exist for that product's category
 6. Depots can ONLY hold inventory if incoming routes exist for that product's category
@@ -624,13 +624,13 @@ function buildInitialInventoryContext(
   for (const product of products) {
     const monthlyDemand = productDemand.get(product.id) || 0;
     context += `- ${product.name}: Monthly Sales=${monthlyDemand.toFixed(0)} units\n`;
-    context += `  → Depots: ${(monthlyDemand * 0.475).toFixed(0)} units (47.5%)\n`;
-    context += `  → Hubs: ${(monthlyDemand * 0.375).toFixed(0)} units (37.5%)\n`;
-    context += `  → Factories: ${(monthlyDemand * 0.275).toFixed(0)} units (27.5%)\n`;
-    context += `  → TOTAL SYSTEM: ${(monthlyDemand * 1.125).toFixed(0)} units (112.5% of monthly sales)\n`;
+    context += `  → Depots: ${(monthlyDemand * 0.40).toFixed(0)}-${(monthlyDemand * 0.55).toFixed(0)} units (40-55%)\n`;
+    context += `  → Hubs: ${(monthlyDemand * 0.30).toFixed(0)}-${(monthlyDemand * 0.45).toFixed(0)} units (30-45%)\n`;
+    context += `  → Factories: ${(monthlyDemand * 0.20).toFixed(0)}-${(monthlyDemand * 0.30).toFixed(0)} units (20-30%)\n`;
+    context += `  → TOTAL SYSTEM: ${(monthlyDemand * 0.90).toFixed(0)}-${(monthlyDemand * 1.30).toFixed(0)} units (90-130% of monthly sales)\n`;
   }
 
-  context += `\nBUFFER STOCK STRATEGY: Each location type gets independent buffer percentage totaling 112.5% of monthly sales\n`;
+  context += `\nBUFFER STOCK STRATEGY: Each location type gets independent buffer percentage (randomized within ranges) totaling 90-130% of monthly sales\n`;
   
   return context;
 }
@@ -657,11 +657,14 @@ function calculateFallbackInitialInventory(
     const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 5000;
     const monthlySales = avgPerTDP * 3; // 3 TDPs = 1 month
 
-    // Independent buffer stock percentages of monthly sales
-    // Use mid-range values: depots 47.5%, hubs 37.5%, factories 27.5% = 112.5% total
-    const factoryInventory = monthlySales * 0.275;  // 27.5% of monthly sales
-    const hubInventory = monthlySales * 0.375;      // 37.5% of monthly sales
-    const depotInventory = monthlySales * 0.475;    // 47.5% of monthly sales
+    // Independent buffer stock percentages of monthly sales (random within ranges)
+    const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of monthly sales
+    const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of monthly sales
+    const depotBufferPercent = 0.40 + Math.random() * 0.15;   // 40-55% of monthly sales
+    
+    const factoryInventory = monthlySales * factoryBufferPercent;
+    const hubInventory = monthlySales * hubBufferPercent;
+    const depotInventory = monthlySales * depotBufferPercent;
 
     // Distribute among factories that can produce this product
     const producingFactories = factories.filter(factory => {

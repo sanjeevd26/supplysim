@@ -8,6 +8,7 @@ The core design principle dictates that teams do not compete for production or d
 
 ## Recent Changes (October 12, 2025)
 
+- **Implemented Independent Buffer Stock Percentages for Starting Inventory**: Completely rewrote initial inventory calculation to use independent buffer percentages based on last month's sales instead of scarcity-based splitting. Each location type now receives randomized buffer stock: Depots (40-55%), Hubs (30-45%), Factories (20-30%), resulting in total system inventory of 90-130% of monthly sales. This creates more realistic inventory positioning with strategic variation while maintaining supply chain topology constraints.
 - **Fixed Starting Inventory Topology Constraints**: Corrected critical bug in initial inventory calculation where factories received products they couldn't produce and hubs/depots received products incompatible with their route network. Updated `calculateFallbackInitialInventory` in geminiService.ts to enforce production-line constraints for factories (only assign inventory if production line exists for that product) and route-topology constraints for hubs/depots (only assign inventory if incoming routes exist for product's category). Updated Gemini AI prompt to include these constraints, ensuring AI-generated inventory respects supply chain topology. For example, Nordenfurt factory (Personal Care only) will no longer incorrectly receive Nutrition products like MegaBoost.
 
 ## Previous Changes (October 8, 2025)
