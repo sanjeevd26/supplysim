@@ -768,18 +768,22 @@ export default function Briefing() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        <TableRow>
-                          <TableCell>Factory</TableCell>
-                          <TableCell className="text-right">$4</TableCell>
-                        </TableRow>
-                        <TableRow>
-                          <TableCell>Hub</TableCell>
-                          <TableCell className="text-right">$1</TableCell>
-                        </TableRow>
-                        <TableRow>
-                          <TableCell>Depot</TableCell>
-                          <TableCell className="text-right">$2</TableCell>
-                        </TableRow>
+                        {locations ? (
+                          locations.map(location => (
+                            <TableRow key={location.id}>
+                              <TableCell>{location.name}</TableCell>
+                              <TableCell className="text-right">
+                                ${location.storageCostPerPalletPerTDP.toFixed(2)}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={2} className="text-center text-muted-foreground">
+                              Loading location data...
+                            </TableCell>
+                          </TableRow>
+                        )}
                       </TableBody>
                     </Table>
                   </div>
