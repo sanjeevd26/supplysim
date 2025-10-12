@@ -529,18 +529,17 @@ Your goal is to create strategic buffer stock positioning across the supply chai
 CRITICAL Requirements - Regional Buffer Stock Calculation:
 1. Calculate buffer stock SEPARATELY for EACH REGION based on that region's last month sales (Year 3, Month 12)
 2. Each region's buffer stock uses INDEPENDENT percentages of that region's monthly sales:
-   - Depots: 40-55% of regional monthly sales
-   - Hubs: 30-45% of regional monthly sales  
-   - Factories: 20-30% of regional monthly sales
-3. Total inventory per region will be 90-130% of that region's monthly sales (sum of all buffers)
-4. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
-5. Factories can ONLY hold inventory for products they can produce (check production lines)
-6. Hubs can ONLY hold inventory if incoming routes exist for that product's category
-7. Depots can ONLY hold inventory if incoming routes exist for that product's category
-8. Round quantities to nearest 100 for cleaner numbers
-9. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
+   - Depots: EACH depot gets 23-43% of regional monthly sales (randomized per depot)
+   - Hubs: 30-45% of regional monthly sales (divided among hubs)
+   - Factories: 20-30% of regional monthly sales (divided among factories)
+3. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
+4. Factories can ONLY hold inventory for products they can produce (check production lines)
+5. Hubs can ONLY hold inventory if incoming routes exist for that product's category
+6. Depots can ONLY hold inventory if incoming routes exist for that product's category
+7. Round quantities to nearest 100 for cleaner numbers
+8. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
 
-This regional buffer stock strategy ensures realistic inventory positioning where each region's stock reflects its actual demand patterns.`;
+This regional buffer stock strategy ensures realistic inventory positioning where each region's stock reflects its actual demand patterns, with randomized depot allocations creating strategic variety.`;
 
     const userPrompt = `${contextSummary}
 
@@ -660,14 +659,14 @@ function buildInitialInventoryContext(
       const monthlySales = regionDemand.get(product.id) || 0;
       if (monthlySales > 0) {
         context += `- ${product.name}: Last Month Sales=${monthlySales.toFixed(0)} units\n`;
-        context += `  → Depots: ${(monthlySales * 0.40).toFixed(0)}-${(monthlySales * 0.55).toFixed(0)} units (40-55%)\n`;
-        context += `  → Hubs: ${(monthlySales * 0.30).toFixed(0)}-${(monthlySales * 0.45).toFixed(0)} units (30-45%)\n`;
-        context += `  → Factories: ${(monthlySales * 0.20).toFixed(0)}-${(monthlySales * 0.30).toFixed(0)} units (20-30%)\n`;
+        context += `  → Each Depot: ${(monthlySales * 0.23).toFixed(0)}-${(monthlySales * 0.43).toFixed(0)} units (23-43% per depot)\n`;
+        context += `  → Hubs: ${(monthlySales * 0.30).toFixed(0)}-${(monthlySales * 0.45).toFixed(0)} units (30-45% total, divided)\n`;
+        context += `  → Factories: ${(monthlySales * 0.20).toFixed(0)}-${(monthlySales * 0.30).toFixed(0)} units (20-30% total, divided)\n`;
       }
     }
   }
 
-  context += `\nBUFFER STOCK STRATEGY: Calculate buffer stock REGIONALLY - each region's locations get independent buffer percentages (randomized within ranges) based on that region's last month sales, totaling 90-130% of regional monthly sales. ONLY assign inventory to locations within the same region as the sales.\n`;
+  context += `\nBUFFER STOCK STRATEGY: Calculate buffer stock REGIONALLY - each depot gets randomized 23-43% of regional monthly sales, hubs get 30-45% total (divided), factories get 20-30% total (divided). ONLY assign inventory to locations within the same region as the sales.\n`;
   
   return context;
 }
@@ -723,11 +722,9 @@ function calculateFallbackInitialInventory(
       // Each region gets different randomized percentages for variety
       const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of monthly sales
       const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of monthly sales
-      const depotBufferPercent = 0.40 + Math.random() * 0.15;   // 40-55% of monthly sales
       
       const factoryInventory = monthlySales * factoryBufferPercent;
       const hubInventory = monthlySales * hubBufferPercent;
-      const depotInventory = monthlySales * depotBufferPercent;
 
       // Distribute among factories IN THIS REGION that can produce this product
       const producingFactories = regionalFactories.filter(factory => {
@@ -763,17 +760,20 @@ function calculateFallbackInitialInventory(
       }
       
       // Distribute among depots IN THIS REGION that have incoming routes for this product's category
+      // Each depot gets a random 23-43% of regional monthly sales
       const reachableDepots = regionalDepots.filter(depot => {
         return routes.some(route => route.toLocationId === depot.id && route.categoryId === product.categoryId);
       });
       
       if (reachableDepots.length > 0) {
-        const perDepot = depotInventory / reachableDepots.length;
         for (const depot of reachableDepots) {
           if (!inventoryMap.has(depot.id)) {
             inventoryMap.set(depot.id, new Map());
           }
-          const quantity = Math.round(perDepot / 100) * 100;
+          // Each depot gets random 23-43% of regional monthly sales
+          const depotBufferPercent = 0.23 + Math.random() * 0.20; // 23-43% of monthly sales
+          const depotInventory = monthlySales * depotBufferPercent;
+          const quantity = Math.round(depotInventory / 100) * 100;
           inventoryMap.get(depot.id)!.set(product.id, quantity);
         }
       }
