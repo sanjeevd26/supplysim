@@ -505,18 +505,22 @@ export async function generateInitialInventoryWithAI(
 
     const systemPrompt = `You are a supply chain strategist setting up initial inventory for a competitive business simulation game.
 
-Your goal is to create STRATEGIC SCARCITY that forces teams to make smart production and distribution decisions from day 1.
+Your goal is to create strategic buffer stock positioning across the supply chain network based on last month's sales.
 
-CRITICAL Requirements:
-1. Total inventory per product across ALL locations must be ${(scarcityFactor * 100).toFixed(0)}% of projected monthly demand
-2. Distribute inventory unevenly to create regional imbalances and strategic challenges
-3. Factories should have 40-50% of total inventory for each product, BUT only if that factory can produce that product (check production lines)
-4. Hubs should have 30-40% of total inventory, BUT only if incoming routes exist for that product's category
-5. Depots should have 15-25% of total inventory, BUT only if incoming routes exist for that product's category
-6. Round quantities to nearest 100 for cleaner numbers
-7. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
+CRITICAL Requirements - Independent Buffer Stock Percentages:
+1. Calculate buffer stock as INDEPENDENT percentages of monthly sales for each location type:
+   - Depots: 45-50% of monthly sales
+   - Hubs: 35-40% of monthly sales
+   - Factories: 25-30% of monthly sales
+2. Total system inventory will be 105-120% of monthly sales (sum of all buffers)
+3. Distribute inventory with ±10% variation to create regional imbalances and strategic challenges
+4. Factories can ONLY hold inventory for products they can produce (check production lines)
+5. Hubs can ONLY hold inventory if incoming routes exist for that product's category
+6. Depots can ONLY hold inventory if incoming routes exist for that product's category
+7. Round quantities to nearest 100 for cleaner numbers
+8. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
 
-This scarcity creates competitive pressure and rewards smart planning.`;
+This buffer stock strategy ensures strategic positioning while creating competitive pressure.`;
 
     const userPrompt = `${contextSummary}
 
@@ -608,22 +612,25 @@ function buildInitialInventoryContext(
     }
     routesByCategory.get(route.categoryId)!.push(route);
   }
-  for (const [categoryId, categoryRoutes] of routesByCategory) {
+  for (const [categoryId, categoryRoutes] of Array.from(routesByCategory.entries())) {
     const categoryProducts = products.filter(p => p.categoryId === categoryId);
     const categoryName = categoryProducts[0]?.categoryId || categoryId;
     context += `- ${categoryName} products can reach: `;
-    const destinations = [...new Set(categoryRoutes.map(r => locations.find(l => l.id === r.toLocationId)?.name))].filter(Boolean);
+    const destinations = Array.from(new Set(categoryRoutes.map((r: Route) => locations.find(l => l.id === r.toLocationId)?.name))).filter(Boolean);
     context += `${destinations.join(', ')}\n`;
   }
 
-  context += `\nPRODUCT DEMAND & TARGET INVENTORY:\n`;
+  context += `\nMONTHLY SALES & BUFFER STOCK TARGETS:\n`;
   for (const product of products) {
     const monthlyDemand = productDemand.get(product.id) || 0;
-    const targetInventory = monthlyDemand * scarcityFactor;
-    context += `- ${product.name}: Monthly Demand=${monthlyDemand.toFixed(0)} → TARGET TOTAL INVENTORY=${targetInventory.toFixed(0)} units (${(scarcityFactor * 100).toFixed(0)}% of demand)\n`;
+    context += `- ${product.name}: Monthly Sales=${monthlyDemand.toFixed(0)} units\n`;
+    context += `  → Depots: ${(monthlyDemand * 0.475).toFixed(0)} units (47.5%)\n`;
+    context += `  → Hubs: ${(monthlyDemand * 0.375).toFixed(0)} units (37.5%)\n`;
+    context += `  → Factories: ${(monthlyDemand * 0.275).toFixed(0)} units (27.5%)\n`;
+    context += `  → TOTAL SYSTEM: ${(monthlyDemand * 1.125).toFixed(0)} units (112.5% of monthly sales)\n`;
   }
 
-  context += `\nSCARCITY LEVEL: ${(scarcityFactor * 100).toFixed(0)}% - Forces teams to manage shortages strategically\n`;
+  context += `\nBUFFER STOCK STRATEGY: Each location type gets independent buffer percentage totaling 112.5% of monthly sales\n`;
   
   return context;
 }
@@ -636,9 +643,6 @@ function calculateFallbackInitialInventory(
   productionLines: ProductionLine[],
   scarcityLevel: 'high' | 'medium' | 'low'
 ): Map<string, Map<string, number>> {
-  const scarcityMultipliers = { high: 0.6, medium: 0.8, low: 1.0 };
-  const scarcityFactor = scarcityMultipliers[scarcityLevel];
-
   const inventoryMap = new Map<string, Map<string, number>>();
   
   const factories = locations.filter(l => l.type === 'factory');
@@ -646,15 +650,18 @@ function calculateFallbackInitialInventory(
   const depots = locations.filter(l => l.type === 'depot');
 
   for (const product of products) {
+    // Calculate last month's sales (3 TDPs = 1 month)
     const recentSales = salesHistory.filter(h => h.productId === product.id && h.year === 3);
     const totalUnits = recentSales.reduce((sum, h) => sum + h.units, 0);
     const tdpCount = recentSales.length;
     const avgPerTDP = tdpCount > 0 ? totalUnits / tdpCount : 5000;
-    const totalInventory = avgPerTDP * 3 * scarcityFactor;
+    const monthlySales = avgPerTDP * 3; // 3 TDPs = 1 month
 
-    const factoryInventory = totalInventory * 0.45;
-    const hubInventory = totalInventory * 0.35;
-    const depotInventory = totalInventory * 0.20;
+    // Independent buffer stock percentages of monthly sales
+    // Use mid-range values: depots 47.5%, hubs 37.5%, factories 27.5% = 112.5% total
+    const factoryInventory = monthlySales * 0.275;  // 27.5% of monthly sales
+    const hubInventory = monthlySales * 0.375;      // 37.5% of monthly sales
+    const depotInventory = monthlySales * 0.475;    // 47.5% of monthly sales
 
     // Distribute among factories that can produce this product
     const producingFactories = factories.filter(factory => {
@@ -667,9 +674,8 @@ function calculateFallbackInitialInventory(
         if (!inventoryMap.has(factory.id)) {
           inventoryMap.set(factory.id, new Map());
         }
-        // Add ±10% variation
-        const variation = 0.9 + Math.random() * 0.2;
-        const quantity = Math.round(perFactory * variation / 100) * 100; // Round to nearest 100
+        // Round to nearest 100 for cleaner numbers
+        const quantity = Math.round(perFactory / 100) * 100;
         inventoryMap.get(factory.id)!.set(product.id, quantity);
       }
     }
@@ -685,8 +691,7 @@ function calculateFallbackInitialInventory(
         if (!inventoryMap.has(hub.id)) {
           inventoryMap.set(hub.id, new Map());
         }
-        const variation = 0.9 + Math.random() * 0.2;
-        const quantity = Math.round(perHub * variation / 100) * 100;
+        const quantity = Math.round(perHub / 100) * 100;
         inventoryMap.get(hub.id)!.set(product.id, quantity);
       }
     }
@@ -702,8 +707,7 @@ function calculateFallbackInitialInventory(
         if (!inventoryMap.has(depot.id)) {
           inventoryMap.set(depot.id, new Map());
         }
-        const variation = 0.9 + Math.random() * 0.2;
-        const quantity = Math.round(perDepot * variation / 100) * 100;
+        const quantity = Math.round(perDepot / 100) * 100;
         inventoryMap.get(depot.id)!.set(product.id, quantity);
       }
     }
