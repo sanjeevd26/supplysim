@@ -727,23 +727,33 @@ export default function Briefing() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Region</TableHead>
+                          <TableHead>Route</TableHead>
                           <TableHead className="text-right">30P Cost</TableHead>
                           <TableHead className="text-right">60P Cost</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {regions?.map(region => (
-                          <TableRow key={region.id}>
-                            <TableCell>{region.name}</TableCell>
-                            <TableCell className="text-right">
-                              {region.marketType === 'developed' ? '$1,000' : '$800'}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {region.marketType === 'developed' ? '$1,900' : '$1,520'}
+                        {routes && locations ? (
+                          routes.map(route => (
+                            <TableRow key={route.id}>
+                              <TableCell>
+                                {getLocationName(route.fromLocationId)} → {getLocationName(route.toLocationId)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                ${route.truck30Cost?.toLocaleString() ?? '0'}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                ${route.truck60Cost?.toLocaleString() ?? '0'}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={3} className="text-center text-muted-foreground">
+                              {!routes || !locations ? 'Loading route data...' : 'No route data available'}
                             </TableCell>
                           </TableRow>
-                        ))}
+                        )}
                       </TableBody>
                     </Table>
                   </div>
