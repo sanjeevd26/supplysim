@@ -501,7 +501,7 @@ export async function generateInitialInventoryWithAI(
       productDemand.set(product.id, avgPerTDP * 3); // 3 TDPs = 1 month
     }
 
-    const contextSummary = buildInitialInventoryContext(locations, products, productDemand, scarcityFactor);
+    const contextSummary = buildInitialInventoryContext(locations, products, productDemand, routes, productionLines, scarcityFactor);
 
     const systemPrompt = `You are a supply chain strategist setting up initial inventory for a competitive business simulation game.
 
@@ -510,10 +510,11 @@ Your goal is to create STRATEGIC SCARCITY that forces teams to make smart produc
 CRITICAL Requirements:
 1. Total inventory per product across ALL locations must be ${(scarcityFactor * 100).toFixed(0)}% of projected monthly demand
 2. Distribute inventory unevenly to create regional imbalances and strategic challenges
-3. Factories should have 40-50% of total inventory for each product
-4. Hubs should have 30-40% of total inventory
-5. Depots should have 15-25% of total inventory
+3. Factories should have 40-50% of total inventory for each product, BUT only if that factory can produce that product (check production lines)
+4. Hubs should have 30-40% of total inventory, BUT only if incoming routes exist for that product's category
+5. Depots should have 15-25% of total inventory, BUT only if incoming routes exist for that product's category
 6. Round quantities to nearest 100 for cleaner numbers
+7. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
 
 This scarcity creates competitive pressure and rewards smart planning.`;
 
@@ -577,6 +578,8 @@ function buildInitialInventoryContext(
   locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
   productDemand: Map<string, number>,
+  routes: Route[],
+  productionLines: ProductionLine[],
   scarcityFactor: number
 ): string {
   const factories = locations.filter(l => l.type === 'factory');
@@ -587,6 +590,31 @@ function buildInitialInventoryContext(
   context += `- Factories (${factories.length}): ${factories.map(f => f.name).join(', ')}\n`;
   context += `- Hubs (${hubs.length}): ${hubs.map(h => h.name).join(', ')}\n`;
   context += `- Depots (${depots.length}): ${depots.map(d => d.name).join(', ')}\n`;
+
+  context += `\nPRODUCTION CONSTRAINTS:\n`;
+  for (const factory of factories) {
+    const lines = productionLines.filter(pl => pl.factoryId === factory.id);
+    for (const line of lines) {
+      const productNames = line.productIds.map(pid => products.find(p => p.id === pid)?.name || pid).join(', ');
+      context += `- ${factory.name} can produce: ${productNames}\n`;
+    }
+  }
+
+  context += `\nROUTE CONSTRAINTS:\n`;
+  const routesByCategory = new Map<string, Route[]>();
+  for (const route of routes) {
+    if (!routesByCategory.has(route.categoryId)) {
+      routesByCategory.set(route.categoryId, []);
+    }
+    routesByCategory.get(route.categoryId)!.push(route);
+  }
+  for (const [categoryId, categoryRoutes] of routesByCategory) {
+    const categoryProducts = products.filter(p => p.categoryId === categoryId);
+    const categoryName = categoryProducts[0]?.categoryId || categoryId;
+    context += `- ${categoryName} products can reach: `;
+    const destinations = [...new Set(categoryRoutes.map(r => locations.find(l => l.id === r.toLocationId)?.name))].filter(Boolean);
+    context += `${destinations.join(', ')}\n`;
+  }
 
   context += `\nPRODUCT DEMAND & TARGET INVENTORY:\n`;
   for (const product of products) {
