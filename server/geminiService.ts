@@ -529,19 +529,17 @@ Your goal is to create strategic buffer stock positioning across the supply chai
 CRITICAL Requirements - Regional Buffer Stock Calculation:
 1. Calculate buffer stock SEPARATELY for EACH REGION based on that region's last month sales (Year 3, Month 12)
 2. Use 1 TDP AVERAGE as the base: Divide last month's total sales by 3 TDPs
-3. Calculate TOTAL inventory for each location type (% of 1 TDP average):
-   - Total Depot Inventory: 40-55% of 1 TDP average
-   - Total Hub Inventory: 30-45% of 1 TDP average
-   - Total Factory Inventory: 20-30% of 1 TDP average
-4. RANDOMLY SPLIT each total among locations of that type (percentages must sum to 100%)
-5. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
-6. Factories can ONLY hold inventory for products they can produce (check production lines)
-7. Hubs can ONLY hold inventory if incoming routes exist for that product's category
-8. Depots can ONLY hold inventory if incoming routes exist for that product's category
-9. Round quantities to nearest 100 for cleaner numbers
-10. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
+3. DEPOT allocation: EACH depot INDEPENDENTLY gets 23-43% of 1 TDP average (randomized per depot)
+4. HUB allocation: Calculate TOTAL hub inventory (30-45% of 1 TDP average), then randomly split among hubs
+5. FACTORY allocation: Calculate TOTAL factory inventory (20-30% of 1 TDP average), then randomly split among factories
+6. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
+7. Factories can ONLY hold inventory for products they can produce (check production lines)
+8. Hubs can ONLY hold inventory if incoming routes exist for that product's category
+9. Depots can ONLY hold inventory if incoming routes exist for that product's category
+10. Round quantities to nearest 100 for cleaner numbers
+11. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
 
-This regional buffer stock strategy uses 1 TDP average to create realistic inventory positioning, with random splits ensuring strategic variety.`;
+This regional buffer stock strategy uses 1 TDP average with independent depot allocations creating realistic strategic variety.`;
 
     const userPrompt = `${contextSummary}
 
@@ -662,14 +660,14 @@ function buildInitialInventoryContext(
       if (monthlySales > 0) {
         const tdpAverage = monthlySales / 3; // 1 TDP average
         context += `- ${product.name}: Last Month Sales=${monthlySales.toFixed(0)} units, 1 TDP Avg=${tdpAverage.toFixed(0)} units\n`;
-        context += `  → Total Depot Inventory: ${(tdpAverage * 0.40).toFixed(0)}-${(tdpAverage * 0.55).toFixed(0)} units (40-55% of 1 TDP avg, split randomly)\n`;
+        context += `  → EACH Depot: ${(tdpAverage * 0.23).toFixed(0)}-${(tdpAverage * 0.43).toFixed(0)} units (23-43% of 1 TDP avg, independent per depot)\n`;
         context += `  → Total Hub Inventory: ${(tdpAverage * 0.30).toFixed(0)}-${(tdpAverage * 0.45).toFixed(0)} units (30-45% of 1 TDP avg, split randomly)\n`;
         context += `  → Total Factory Inventory: ${(tdpAverage * 0.20).toFixed(0)}-${(tdpAverage * 0.30).toFixed(0)} units (20-30% of 1 TDP avg, split randomly)\n`;
       }
     }
   }
 
-  context += `\nBUFFER STOCK STRATEGY: Use 1 TDP average (last month / 3) as base. Calculate TOTAL inventory per location type, then randomly split among locations. ONLY assign inventory to locations within the same region.\n`;
+  context += `\nBUFFER STOCK STRATEGY: Use 1 TDP average (last month / 3) as base. Each depot INDEPENDENTLY gets 23-43% of TDP avg. Hubs and factories split totals randomly. ONLY assign inventory to locations within the same region.\n`;
   
   return context;
 }
@@ -743,14 +741,12 @@ function calculateFallbackInitialInventory(
       // Calculate 1 TDP average: total monthly sales / number of TDPs
       const tdpAverage = totalUnits / tdpCount;
 
-      // Calculate TOTAL buffer stock for each location type (random within ranges)
+      // Calculate TOTAL buffer stock for hubs and factories (random within ranges)
       const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of 1 TDP avg
       const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of 1 TDP avg
-      const depotBufferPercent = 0.40 + Math.random() * 0.15;   // 40-55% of 1 TDP avg
       
       const totalFactoryInventory = tdpAverage * factoryBufferPercent;
       const totalHubInventory = tdpAverage * hubBufferPercent;
-      const totalDepotInventory = tdpAverage * depotBufferPercent;
 
       // Distribute factories: randomly split total factory inventory among producing factories
       const producingFactories = regionalFactories.filter(factory => {
@@ -789,22 +785,19 @@ function calculateFallbackInitialInventory(
         }
       }
       
-      // Distribute depots: randomly split total depot inventory among reachable depots
+      // Distribute depots: EACH depot independently gets 23-43% of 1 TDP average
       const reachableDepots = regionalDepots.filter(depot => {
         return routes.some(route => route.toLocationId === depot.id && route.categoryId === product.categoryId);
       });
       
-      if (reachableDepots.length > 0) {
-        const depotSplits = generateRandomSplit(reachableDepots.length);
-        
-        for (let i = 0; i < reachableDepots.length; i++) {
-          const depot = reachableDepots[i];
-          if (!inventoryMap.has(depot.id)) {
-            inventoryMap.set(depot.id, new Map());
-          }
-          const quantity = Math.round((totalDepotInventory * depotSplits[i]) / 100) * 100;
-          inventoryMap.get(depot.id)!.set(product.id, quantity);
+      for (const depot of reachableDepots) {
+        if (!inventoryMap.has(depot.id)) {
+          inventoryMap.set(depot.id, new Map());
         }
+        // Each depot gets independent random 23-43% of TDP average
+        const depotPercent = 0.23 + Math.random() * 0.20; // 23-43%
+        const quantity = Math.round((tdpAverage * depotPercent) / 100) * 100;
+        inventoryMap.get(depot.id)!.set(product.id, quantity);
       }
     }
   }
