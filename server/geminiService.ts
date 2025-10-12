@@ -528,18 +528,22 @@ Your goal is to create strategic buffer stock positioning across the supply chai
 
 CRITICAL Requirements - Regional Buffer Stock Calculation:
 1. Calculate buffer stock SEPARATELY for EACH REGION based on that region's last month sales (Year 3, Month 12)
-2. Use 1 TDP AVERAGE as the base: Divide last month's total sales by 3 TDPs
-3. DEPOT allocation: EACH depot INDEPENDENTLY gets 23-43% of 1 TDP average (randomized per depot)
-4. HUB allocation: Calculate TOTAL hub inventory (30-45% of 1 TDP average), then randomly split among hubs
-5. FACTORY allocation: Calculate TOTAL factory inventory (20-30% of 1 TDP average), then randomly split among factories
-6. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
-7. Factories can ONLY hold inventory for products they can produce (check production lines)
-8. Hubs can ONLY hold inventory if incoming routes exist for that product's category
-9. Depots can ONLY hold inventory if incoming routes exist for that product's category
-10. Round quantities to nearest 100 for cleaner numbers
-11. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
+2. Use FULL MONTH SALES as the base for calculations
+3. DEPOT allocation: Calculate total depot inventory (40-55% of monthly sales), then split among depots
+4. HUB allocation: Calculate total hub inventory (30-45% of monthly sales), then split among hubs
+5. FACTORY allocation: Calculate total factory inventory (20-30% of monthly sales), then split among factories
+6. Splitting rules: Target 23-43% per location when feasible (3-4 locations). Adjust bounds for other cases:
+   - 1 location: Gets 100%
+   - 2 locations: Each gets 40-60%
+   - 5+ locations: Each gets proportional share ensuring all percentages sum to 100%
+7. ONLY assign inventory to locations WITHIN THE SAME REGION as the sales occurred
+8. Factories can ONLY hold inventory for products they can produce (check production lines)
+9. Hubs can ONLY hold inventory if incoming routes exist for that product's category
+10. Depots can ONLY hold inventory if incoming routes exist for that product's category
+11. Round quantities to nearest 100 for cleaner numbers
+12. NEVER assign inventory to locations that cannot handle that product due to production or route constraints
 
-This regional buffer stock strategy uses 1 TDP average with independent depot allocations creating realistic strategic variety.`;
+This regional buffer stock strategy uses full monthly sales with adaptive random splits creating realistic strategic variety.`;
 
     const userPrompt = `${contextSummary}
 
@@ -658,37 +662,70 @@ function buildInitialInventoryContext(
     for (const product of products) {
       const monthlySales = regionDemand.get(product.id) || 0;
       if (monthlySales > 0) {
-        const tdpAverage = monthlySales / 3; // 1 TDP average
-        context += `- ${product.name}: Last Month Sales=${monthlySales.toFixed(0)} units, 1 TDP Avg=${tdpAverage.toFixed(0)} units\n`;
-        context += `  → EACH Depot: ${(tdpAverage * 0.23).toFixed(0)}-${(tdpAverage * 0.43).toFixed(0)} units (23-43% of 1 TDP avg, independent per depot)\n`;
-        context += `  → Total Hub Inventory: ${(tdpAverage * 0.30).toFixed(0)}-${(tdpAverage * 0.45).toFixed(0)} units (30-45% of 1 TDP avg, split randomly)\n`;
-        context += `  → Total Factory Inventory: ${(tdpAverage * 0.20).toFixed(0)}-${(tdpAverage * 0.30).toFixed(0)} units (20-30% of 1 TDP avg, split randomly)\n`;
+        context += `- ${product.name}: Last Month Sales=${monthlySales.toFixed(0)} units\n`;
+        context += `  → Total Depot Inventory: ${(monthlySales * 0.40).toFixed(0)}-${(monthlySales * 0.55).toFixed(0)} units (40-55% of monthly sales)\n`;
+        context += `    Each depot gets 23-43% of depot total, percentages sum to 100%\n`;
+        context += `  → Total Hub Inventory: ${(monthlySales * 0.30).toFixed(0)}-${(monthlySales * 0.45).toFixed(0)} units (30-45% of monthly sales)\n`;
+        context += `    Each hub gets 23-43% of hub total, percentages sum to 100%\n`;
+        context += `  → Total Factory Inventory: ${(monthlySales * 0.20).toFixed(0)}-${(monthlySales * 0.30).toFixed(0)} units (20-30% of monthly sales)\n`;
+        context += `    Each factory gets 23-43% of factory total, percentages sum to 100%\n`;
       }
     }
   }
 
-  context += `\nBUFFER STOCK STRATEGY: Use 1 TDP average (last month / 3) as base. Each depot INDEPENDENTLY gets 23-43% of TDP avg. Hubs and factories split totals randomly. ONLY assign inventory to locations within the same region.\n`;
+  context += `\nBUFFER STOCK STRATEGY: Use full monthly sales as base. Calculate totals per location type, then split where each location gets 23-43% (sum=100%). ONLY assign inventory to locations within the same region.\n`;
   
   return context;
 }
 
 /**
- * Generate random split percentages that sum to 1
+ * Generate random split percentages that sum to 100% with each split between min and max
+ * Adjusts bounds when mathematically infeasible
  * @param count Number of splits to generate
- * @returns Array of percentages that sum to 1
+ * @param min Minimum percentage for each split (default 23)
+ * @param max Maximum percentage for each split (default 43)
+ * @returns Array of percentages that sum to 100
  */
-function generateRandomSplit(count: number): number[] {
+function generateRandomSplit(count: number, min: number = 23, max: number = 43): number[] {
   if (count === 0) return [];
-  if (count === 1) return [1];
+  if (count === 1) return [100]; // Single location gets 100%
   
-  // Generate random numbers
-  const randoms = Array.from({ length: count }, () => Math.random());
+  // Check if constraints are mathematically feasible
+  const minSum = min * count;
+  const maxSum = max * count;
   
-  // Calculate sum
-  const sum = randoms.reduce((a, b) => a + b, 0);
+  // Adjust bounds if infeasible
+  let adjustedMin = min;
+  let adjustedMax = max;
   
-  // Normalize to sum to 1
-  return randoms.map(r => r / sum);
+  if (minSum > 100) {
+    // Too many locations for minimum constraint, lower the minimum
+    adjustedMin = Math.floor(100 / count);
+  }
+  
+  if (maxSum < 100) {
+    // Too few locations for maximum constraint, raise the maximum
+    adjustedMax = Math.ceil(100 / count);
+  }
+  
+  const splits: number[] = [];
+  let remaining = 100;
+  
+  for (let i = 0; i < count - 1; i++) {
+    // Calculate the valid range for this split
+    const minForThis = Math.max(adjustedMin, remaining - (count - i - 1) * adjustedMax);
+    const maxForThis = Math.min(adjustedMax, remaining - (count - i - 1) * adjustedMin);
+    
+    // Generate random value within valid range
+    const split = minForThis + Math.random() * (maxForThis - minForThis);
+    splits.push(split);
+    remaining -= split;
+  }
+  
+  // Last split gets the remainder
+  splits.push(remaining);
+  
+  return splits;
 }
 
 function calculateFallbackInitialInventory(
@@ -727,26 +764,21 @@ function calculateFallbackInitialInventory(
         depotToRegion.get(h.depotId) === regionId
       );
       
-      const totalUnits = regionalSales.reduce((sum, h) => sum + h.units, 0);
+      const monthlySales = regionalSales.reduce((sum, h) => sum + h.units, 0);
       
       // If no sales in this region for this product, skip
-      if (totalUnits === 0) {
+      if (monthlySales === 0) {
         continue;
       }
-      
-      // Get unique TDP count (should be 3 for a month: TDP 1, 2, 3)
-      const uniqueTDPs = new Set(regionalSales.map(h => h.tdp));
-      const tdpCount = uniqueTDPs.size || 3; // Default to 3 TDPs per month
-      
-      // Calculate 1 TDP average: total monthly sales / number of TDPs
-      const tdpAverage = totalUnits / tdpCount;
 
-      // Calculate TOTAL buffer stock for hubs and factories (random within ranges)
-      const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of 1 TDP avg
-      const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of 1 TDP avg
+      // Calculate TOTAL buffer stock for each location type (% of monthly sales)
+      const factoryBufferPercent = 0.20 + Math.random() * 0.10; // 20-30% of monthly sales
+      const hubBufferPercent = 0.30 + Math.random() * 0.15;     // 30-45% of monthly sales
+      const depotBufferPercent = 0.40 + Math.random() * 0.15;   // 40-55% of monthly sales
       
-      const totalFactoryInventory = tdpAverage * factoryBufferPercent;
-      const totalHubInventory = tdpAverage * hubBufferPercent;
+      const totalFactoryInventory = monthlySales * factoryBufferPercent;
+      const totalHubInventory = monthlySales * hubBufferPercent;
+      const totalDepotInventory = monthlySales * depotBufferPercent;
 
       // Distribute factories: randomly split total factory inventory among producing factories
       const producingFactories = regionalFactories.filter(factory => {
@@ -754,7 +786,7 @@ function calculateFallbackInitialInventory(
       });
       
       if (producingFactories.length > 0) {
-        // Generate random split percentages that sum to 1
+        // Generate random split percentages that sum to 100
         const factorySplits = generateRandomSplit(producingFactories.length);
         
         for (let i = 0; i < producingFactories.length; i++) {
@@ -762,7 +794,8 @@ function calculateFallbackInitialInventory(
           if (!inventoryMap.has(factory.id)) {
             inventoryMap.set(factory.id, new Map());
           }
-          const quantity = Math.round((totalFactoryInventory * factorySplits[i]) / 100) * 100;
+          // factorySplits[i] is a percentage (23-43), divide by 100 to get decimal
+          const quantity = Math.round((totalFactoryInventory * factorySplits[i] / 100) / 100) * 100;
           inventoryMap.get(factory.id)!.set(product.id, quantity);
         }
       }
@@ -780,24 +813,29 @@ function calculateFallbackInitialInventory(
           if (!inventoryMap.has(hub.id)) {
             inventoryMap.set(hub.id, new Map());
           }
-          const quantity = Math.round((totalHubInventory * hubSplits[i]) / 100) * 100;
+          // hubSplits[i] is a percentage (23-43), divide by 100 to get decimal
+          const quantity = Math.round((totalHubInventory * hubSplits[i] / 100) / 100) * 100;
           inventoryMap.get(hub.id)!.set(product.id, quantity);
         }
       }
       
-      // Distribute depots: EACH depot independently gets 23-43% of 1 TDP average
+      // Distribute depots: split total depot inventory, each depot gets 23-43% of total
       const reachableDepots = regionalDepots.filter(depot => {
         return routes.some(route => route.toLocationId === depot.id && route.categoryId === product.categoryId);
       });
       
-      for (const depot of reachableDepots) {
-        if (!inventoryMap.has(depot.id)) {
-          inventoryMap.set(depot.id, new Map());
+      if (reachableDepots.length > 0) {
+        const depotSplits = generateRandomSplit(reachableDepots.length);
+        
+        for (let i = 0; i < reachableDepots.length; i++) {
+          const depot = reachableDepots[i];
+          if (!inventoryMap.has(depot.id)) {
+            inventoryMap.set(depot.id, new Map());
+          }
+          // depotSplits[i] is a percentage (23-43), divide by 100 to get decimal
+          const quantity = Math.round((totalDepotInventory * depotSplits[i] / 100) / 100) * 100;
+          inventoryMap.get(depot.id)!.set(product.id, quantity);
         }
-        // Each depot gets independent random 23-43% of TDP average
-        const depotPercent = 0.23 + Math.random() * 0.20; // 23-43%
-        const quantity = Math.round((tdpAverage * depotPercent) / 100) * 100;
-        inventoryMap.get(depot.id)!.set(product.id, quantity);
       }
     }
   }
