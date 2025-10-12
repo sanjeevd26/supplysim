@@ -1040,7 +1040,7 @@ export class DbStorage implements IStorage {
       }
     });
 
-    await Promise.all(
+    const createdProductionLines = await Promise.all(
       productionLinesToCreate.map(pl => this.createProductionLine(pl))
     );
 
@@ -1595,7 +1595,8 @@ export class DbStorage implements IStorage {
       insertedSalesHistory,
       createdLocations,
       createdProducts,
-      createdRoutes
+      createdRoutes,
+      createdProductionLines
     );
     
     // Get all teams for this game to create inventory for each

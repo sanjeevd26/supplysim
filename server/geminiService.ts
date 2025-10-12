@@ -478,6 +478,8 @@ export async function generateInitialInventoryWithAI(
   locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
   salesHistory: SalesHistory[],
+  routes: Route[],
+  productionLines: ProductionLine[],
   scarcityLevel: 'high' | 'medium' | 'low' = 'medium'
 ): Promise<Map<string, Map<string, number>>> {
   try {
@@ -567,7 +569,7 @@ Respond in JSON format:
     return inventoryMap;
   } catch (error) {
     console.error('[Initial Inventory] Gemini failed, using fallback:', error);
-    return calculateFallbackInitialInventory(locations, products, salesHistory, scarcityLevel);
+    return calculateFallbackInitialInventory(locations, products, salesHistory, routes, productionLines, scarcityLevel);
   }
 }
 
@@ -602,6 +604,8 @@ function calculateFallbackInitialInventory(
   locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
   salesHistory: SalesHistory[],
+  routes: Route[],
+  productionLines: ProductionLine[],
   scarcityLevel: 'high' | 'medium' | 'low'
 ): Map<string, Map<string, number>> {
   const scarcityMultipliers = { high: 0.6, medium: 0.8, low: 1.0 };
@@ -624,38 +628,56 @@ function calculateFallbackInitialInventory(
     const hubInventory = totalInventory * 0.35;
     const depotInventory = totalInventory * 0.20;
 
-    // Distribute among factories
-    const perFactory = factoryInventory / Math.max(factories.length, 1);
-    for (const factory of factories) {
-      if (!inventoryMap.has(factory.id)) {
-        inventoryMap.set(factory.id, new Map());
+    // Distribute among factories that can produce this product
+    const producingFactories = factories.filter(factory => {
+      return productionLines.some(pl => pl.factoryId === factory.id && pl.productIds.includes(product.id));
+    });
+    
+    if (producingFactories.length > 0) {
+      const perFactory = factoryInventory / producingFactories.length;
+      for (const factory of producingFactories) {
+        if (!inventoryMap.has(factory.id)) {
+          inventoryMap.set(factory.id, new Map());
+        }
+        // Add ±10% variation
+        const variation = 0.9 + Math.random() * 0.2;
+        const quantity = Math.round(perFactory * variation / 100) * 100; // Round to nearest 100
+        inventoryMap.get(factory.id)!.set(product.id, quantity);
       }
-      // Add ±10% variation
-      const variation = 0.9 + Math.random() * 0.2;
-      const quantity = Math.round(perFactory * variation / 100) * 100; // Round to nearest 100
-      inventoryMap.get(factory.id)!.set(product.id, quantity);
     }
     
-    // Distribute among hubs
-    const perHub = hubInventory / Math.max(hubs.length, 1);
-    for (const hub of hubs) {
-      if (!inventoryMap.has(hub.id)) {
-        inventoryMap.set(hub.id, new Map());
+    // Distribute among hubs that have incoming routes for this product's category
+    const reachableHubs = hubs.filter(hub => {
+      return routes.some(route => route.toLocationId === hub.id && route.categoryId === product.categoryId);
+    });
+    
+    if (reachableHubs.length > 0) {
+      const perHub = hubInventory / reachableHubs.length;
+      for (const hub of reachableHubs) {
+        if (!inventoryMap.has(hub.id)) {
+          inventoryMap.set(hub.id, new Map());
+        }
+        const variation = 0.9 + Math.random() * 0.2;
+        const quantity = Math.round(perHub * variation / 100) * 100;
+        inventoryMap.get(hub.id)!.set(product.id, quantity);
       }
-      const variation = 0.9 + Math.random() * 0.2;
-      const quantity = Math.round(perHub * variation / 100) * 100;
-      inventoryMap.get(hub.id)!.set(product.id, quantity);
     }
     
-    // Distribute among depots
-    const perDepot = depotInventory / Math.max(depots.length, 1);
-    for (const depot of depots) {
-      if (!inventoryMap.has(depot.id)) {
-        inventoryMap.set(depot.id, new Map());
+    // Distribute among depots that have incoming routes for this product's category
+    const reachableDepots = depots.filter(depot => {
+      return routes.some(route => route.toLocationId === depot.id && route.categoryId === product.categoryId);
+    });
+    
+    if (reachableDepots.length > 0) {
+      const perDepot = depotInventory / reachableDepots.length;
+      for (const depot of reachableDepots) {
+        if (!inventoryMap.has(depot.id)) {
+          inventoryMap.set(depot.id, new Map());
+        }
+        const variation = 0.9 + Math.random() * 0.2;
+        const quantity = Math.round(perDepot * variation / 100) * 100;
+        inventoryMap.get(depot.id)!.set(product.id, quantity);
       }
-      const variation = 0.9 + Math.random() * 0.2;
-      const quantity = Math.round(perDepot * variation / 100) * 100;
-      inventoryMap.get(depot.id)!.set(product.id, quantity);
     }
   }
   
@@ -710,12 +732,15 @@ export async function calculateInitialInventory(
   salesHistory: SalesHistory[],
   locations: Array<{ id: string; name: string; type: string; regionId: string }>,
   products: Product[],
-  routes: Route[]
+  routes: Route[],
+  productionLines: ProductionLine[]
 ): Promise<Map<string, Map<string, number>>> {
   return await generateInitialInventoryWithAI(
     locations,
     products,
     salesHistory,
+    routes,
+    productionLines,
     'medium' // Default scarcity level
   );
 }
