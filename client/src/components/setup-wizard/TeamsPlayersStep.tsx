@@ -61,7 +61,7 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
   const [newTeam, setNewTeam] = useState({
     teamName: "",
     isAI: false,
-    aiPersonality: 'balanced' as AIPersonality,
+    aiPersonality: 'adaptive_balancer' as AIPersonality,
     aiDifficulty: 'medium' as AIDifficulty,
   });
 
@@ -119,7 +119,7 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
       setNewTeam({ 
         teamName: "", 
         isAI: false,
-        aiPersonality: 'balanced' as AIPersonality,
+        aiPersonality: 'adaptive_balancer' as AIPersonality,
         aiDifficulty: 'medium' as AIDifficulty,
       });
     },
@@ -526,8 +526,8 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                         setEditTeamData({
                           teamName: team.teamName,
                           isAI: team.isAI,
-                          aiPersonality: team.aiPersonality || null,
-                          aiDifficulty: team.aiDifficulty || null,
+                          aiPersonality: (team.aiPersonality as AIPersonality) || null,
+                          aiDifficulty: (team.aiDifficulty as AIDifficulty) || null,
                         });
                       }}
                       data-testid={`button-edit-team-${team.id}`}
@@ -824,16 +824,23 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                       <SelectValue placeholder="Select personality" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="cost_minimizer">Cost Minimizer</SelectItem>
-                      <SelectItem value="revenue_maximizer">Revenue Maximizer</SelectItem>
-                      <SelectItem value="balanced">Balanced</SelectItem>
-                      <SelectItem value="risk_taker">Risk Taker</SelectItem>
-                      <SelectItem value="service_focused">Service Focused</SelectItem>
+                      <SelectItem value="cautious_analyst">The Cautious Analyst</SelectItem>
+                      <SelectItem value="bold_dominator">The Bold Dominator</SelectItem>
+                      <SelectItem value="adaptive_balancer">The Adaptive Balancer</SelectItem>
+                      <SelectItem value="creative_maverick">The Creative Maverick</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
-                    {AI_PERSONALITY_DESCRIPTIONS[newTeam.aiPersonality]}
-                  </p>
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-foreground">
+                      {AI_PERSONALITY_DESCRIPTIONS[newTeam.aiPersonality]?.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {AI_PERSONALITY_DESCRIPTIONS[newTeam.aiPersonality]?.description}
+                    </p>
+                    <p className="text-xs text-muted-foreground/70">
+                      {AI_PERSONALITY_DESCRIPTIONS[newTeam.aiPersonality]?.traits}
+                    </p>
+                  </div>
                 </div>
                 
                 <div className="space-y-2">
@@ -936,17 +943,24 @@ export default function TeamsPlayersStep({ gameId }: TeamsPlayersStepProps) {
                         <SelectValue placeholder="Select personality" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="cost_minimizer">Cost Minimizer</SelectItem>
-                        <SelectItem value="revenue_maximizer">Revenue Maximizer</SelectItem>
-                        <SelectItem value="balanced">Balanced</SelectItem>
-                        <SelectItem value="risk_taker">Risk Taker</SelectItem>
-                        <SelectItem value="service_focused">Service Focused</SelectItem>
+                        <SelectItem value="cautious_analyst">The Cautious Analyst</SelectItem>
+                        <SelectItem value="bold_dominator">The Bold Dominator</SelectItem>
+                        <SelectItem value="adaptive_balancer">The Adaptive Balancer</SelectItem>
+                        <SelectItem value="creative_maverick">The Creative Maverick</SelectItem>
                       </SelectContent>
                     </Select>
-                    {editTeamData.aiPersonality && (
-                      <p className="text-xs text-muted-foreground">
-                        {AI_PERSONALITY_DESCRIPTIONS[editTeamData.aiPersonality]}
-                      </p>
+                    {editTeamData.aiPersonality && AI_PERSONALITY_DESCRIPTIONS[editTeamData.aiPersonality] && (
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-foreground">
+                          {AI_PERSONALITY_DESCRIPTIONS[editTeamData.aiPersonality]?.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {AI_PERSONALITY_DESCRIPTIONS[editTeamData.aiPersonality]?.description}
+                        </p>
+                        <p className="text-xs text-muted-foreground/70">
+                          {AI_PERSONALITY_DESCRIPTIONS[editTeamData.aiPersonality]?.traits}
+                        </p>
+                      </div>
                     )}
                   </div>
                   

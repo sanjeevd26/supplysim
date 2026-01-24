@@ -116,20 +116,48 @@ export const insertGameTemplateSchema = createInsertSchema(gameTemplates).omit({
 export type InsertGameTemplate = z.infer<typeof insertGameTemplateSchema>;
 export type GameTemplate = typeof gameTemplates.$inferSelect;
 
-// AI personality and difficulty enums
-export const aiPersonalityEnum = z.enum(['cost_minimizer', 'revenue_maximizer', 'balanced', 'risk_taker', 'service_focused']);
+// AI personality and difficulty enums - 4 Human-like AI Agent Types
+export const aiPersonalityEnum = z.enum([
+  'cautious_analyst',    // Conservative, data-driven, methodical planner
+  'bold_dominator',      // Aggressive market controller, high ambition
+  'adaptive_balancer',   // Flexible strategist, responds to market shifts
+  'creative_maverick',   // Unconventional thinker, experimental approaches
+  // Legacy types for backwards compatibility
+  'cost_minimizer', 'revenue_maximizer', 'balanced', 'risk_taker', 'service_focused'
+]);
 export const aiDifficultyEnum = z.enum(['easy', 'medium', 'hard', 'expert']);
 
 export type AIPersonality = z.infer<typeof aiPersonalityEnum>;
 export type AIDifficulty = z.infer<typeof aiDifficultyEnum>;
 
-// AI personality descriptions
-export const AI_PERSONALITY_DESCRIPTIONS: Record<AIPersonality, string> = {
-  cost_minimizer: "Focuses on minimizing inventory, storage, and transportation costs. May sacrifice service level for efficiency.",
-  revenue_maximizer: "Prioritizes revenue growth and market share. Willing to carry higher inventory to capture sales.",
-  balanced: "Maintains equilibrium across all metrics. Conservative but effective approach.",
-  risk_taker: "Makes bold decisions, experiments with pricing, and takes calculated risks for competitive advantage.",
-  service_focused: "Prioritizes customer service level and on-time delivery above all else. High inventory policy."
+// AI Agent personality descriptions with human-like characteristics
+export const AI_PERSONALITY_DESCRIPTIONS: Record<string, { name: string; description: string; traits: string }> = {
+  cautious_analyst: {
+    name: "The Cautious Analyst",
+    description: "Conservative, data-driven strategist who prioritizes stability over rapid growth.",
+    traits: "Behavior: Conservative | Ambition: Moderate | Intelligence: Analytical | Confidence: Medium"
+  },
+  bold_dominator: {
+    name: "The Bold Dominator", 
+    description: "Aggressive market controller who plays to WIN at all costs.",
+    traits: "Behavior: Aggressive | Ambition: Very High | Intelligence: Street Smart | Confidence: Overconfident"
+  },
+  adaptive_balancer: {
+    name: "The Adaptive Balancer",
+    description: "Flexible strategist who reads the market and adapts to changing conditions.",
+    traits: "Behavior: Adaptive | Ambition: High | Intelligence: Well Rounded | Confidence: High"
+  },
+  creative_maverick: {
+    name: "The Creative Maverick",
+    description: "Unconventional thinker who finds unique competitive advantages.",
+    traits: "Behavior: Experimental | Ambition: High | Intelligence: Creative | Confidence: Variable"
+  },
+  // Legacy mappings
+  cost_minimizer: { name: "The Cautious Analyst", description: "Maps to Cautious Analyst", traits: "Legacy type" },
+  revenue_maximizer: { name: "The Bold Dominator", description: "Maps to Bold Dominator", traits: "Legacy type" },
+  balanced: { name: "The Adaptive Balancer", description: "Maps to Adaptive Balancer", traits: "Legacy type" },
+  risk_taker: { name: "The Creative Maverick", description: "Maps to Creative Maverick", traits: "Legacy type" },
+  service_focused: { name: "The Cautious Analyst", description: "Maps to Cautious Analyst", traits: "Legacy type" }
 };
 
 // Teams table
