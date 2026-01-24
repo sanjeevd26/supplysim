@@ -755,31 +755,43 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
  * 
  * This function calculates how many trucks (30-pallet and 60-pallet) are needed
  * for each route and TDP based on the distribution quantities.
+ * 
+ * Important: quantityRequested is in units, not pallets. We need to convert using
+ * each product's pallet size to get the actual number of pallets needed.
  */
 function generateTrucking(context: AIContext, distributionDecisions: DistributionDecision[]): TruckingDecision[] {
   const trucking: TruckingDecision[] = [];
   
-  // Group distribution by route and TDP
-  const routeTDPGroups = new Map<string, { fromLocationId: string; toLocationId: string; tdp: number; totalQuantity: number }>();
+  // Create a product lookup map for pallet sizes
+  const productPalletSizes = new Map<string, number>();
+  for (const product of context.products) {
+    productPalletSizes.set(product.id, product.palletSize || 100); // Default to 100 units per pallet
+  }
+  
+  // Group distribution by route and TDP, converting units to pallets
+  const routeTDPGroups = new Map<string, { fromLocationId: string; toLocationId: string; tdp: number; totalPallets: number }>();
   
   for (const dist of distributionDecisions) {
     const key = `${dist.fromLocationId}-${dist.toLocationId}-${dist.tdp}`;
+    const palletSize = productPalletSizes.get(dist.productId) || 100;
+    const pallets = Math.ceil(dist.quantityRequested / palletSize);
+    
     const existing = routeTDPGroups.get(key);
     if (existing) {
-      existing.totalQuantity += dist.quantityRequested;
+      existing.totalPallets += pallets;
     } else {
       routeTDPGroups.set(key, {
         fromLocationId: dist.fromLocationId,
         toLocationId: dist.toLocationId,
         tdp: dist.tdp,
-        totalQuantity: dist.quantityRequested,
+        totalPallets: pallets,
       });
     }
   }
   
   // For each route-TDP, calculate optimal truck mix
-  for (const [_, group] of routeTDPGroups) {
-    const totalPallets = group.totalQuantity;
+  for (const [_, group] of Array.from(routeTDPGroups.entries())) {
+    const totalPallets = group.totalPallets;
     
     if (totalPallets <= 0) continue;
     
