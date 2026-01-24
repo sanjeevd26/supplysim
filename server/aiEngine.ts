@@ -65,6 +65,18 @@ interface DistributionDecision {
   quantityRequested: number;
   truck30Count: number;
   truck60Count: number;
+  priority: number;
+}
+
+interface TruckingDecision {
+  gameId: string;
+  teamId: string;
+  round: number;
+  tdp: number;
+  fromLocationId: string;
+  toLocationId: string;
+  truckType: '30' | '60';
+  numberOfTrucks: number;
 }
 
 /**
@@ -729,12 +741,88 @@ function generateDistribution(context: AIContext, forecasts: ForecastDecision[],
           quantityRequested: actualShipment, // Actual quantity shipped (not buffered!)
           truck30Count: Math.max(0, truck30Count),
           truck60Count: Math.max(0, truck60Count),
+          priority: distribution.length + 1, // Sequential priority for each distribution decision
         });
       }
     }
   }
 
   return distribution;
+}
+
+/**
+ * Generate trucking bookings based on distribution decisions
+ * 
+ * This function calculates how many trucks (30-pallet and 60-pallet) are needed
+ * for each route and TDP based on the distribution quantities.
+ */
+function generateTrucking(context: AIContext, distributionDecisions: DistributionDecision[]): TruckingDecision[] {
+  const trucking: TruckingDecision[] = [];
+  
+  // Group distribution by route and TDP
+  const routeTDPGroups = new Map<string, { fromLocationId: string; toLocationId: string; tdp: number; totalQuantity: number }>();
+  
+  for (const dist of distributionDecisions) {
+    const key = `${dist.fromLocationId}-${dist.toLocationId}-${dist.tdp}`;
+    const existing = routeTDPGroups.get(key);
+    if (existing) {
+      existing.totalQuantity += dist.quantityRequested;
+    } else {
+      routeTDPGroups.set(key, {
+        fromLocationId: dist.fromLocationId,
+        toLocationId: dist.toLocationId,
+        tdp: dist.tdp,
+        totalQuantity: dist.quantityRequested,
+      });
+    }
+  }
+  
+  // For each route-TDP, calculate optimal truck mix
+  for (const [_, group] of routeTDPGroups) {
+    const totalPallets = group.totalQuantity;
+    
+    if (totalPallets <= 0) continue;
+    
+    // Optimization: use 60-pallet trucks for large quantities, 30-pallet for smaller
+    // 60-pallet trucks are typically more cost-effective per pallet
+    const TRUCK_60_CAPACITY = 60;
+    const TRUCK_30_CAPACITY = 30;
+    
+    // Calculate optimal mix: maximize 60-pallet trucks, use 30-pallet for remainder
+    const truck60Count = Math.floor(totalPallets / TRUCK_60_CAPACITY);
+    const remainingAfter60 = totalPallets - (truck60Count * TRUCK_60_CAPACITY);
+    const truck30Count = Math.ceil(remainingAfter60 / TRUCK_30_CAPACITY);
+    
+    // Add 60-pallet truck booking if needed
+    if (truck60Count > 0) {
+      trucking.push({
+        gameId: context.gameId,
+        teamId: context.teamId,
+        round: context.round,
+        tdp: group.tdp,
+        fromLocationId: group.fromLocationId,
+        toLocationId: group.toLocationId,
+        truckType: '60',
+        numberOfTrucks: truck60Count,
+      });
+    }
+    
+    // Add 30-pallet truck booking if needed
+    if (truck30Count > 0) {
+      trucking.push({
+        gameId: context.gameId,
+        teamId: context.teamId,
+        round: context.round,
+        tdp: group.tdp,
+        fromLocationId: group.fromLocationId,
+        toLocationId: group.toLocationId,
+        truckType: '30',
+        numberOfTrucks: truck30Count,
+      });
+    }
+  }
+  
+  return trucking;
 }
 
 /**
@@ -756,9 +844,10 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
   const pricing = generatePricing(context);
   const production = await generateProduction(context, forecasts);
   const distributionDecisions = generateDistribution(context, forecasts, production);
+  const truckingDecisions = generateTrucking(context, distributionDecisions);
 
   if (isDev) {
-    console.log(`[AI Engine] Generated: ${forecasts.length} forecasts, ${pricing.length} pricing decisions, ${production.length} production decisions, ${distributionDecisions.length} distribution decisions`);
+    console.log(`[AI Engine] Generated: ${forecasts.length} forecasts, ${pricing.length} pricing decisions, ${production.length} production decisions, ${distributionDecisions.length} distribution decisions, ${truckingDecisions.length} trucking bookings`);
   }
 
   // Save all decisions to database
@@ -767,6 +856,7 @@ export async function generateAIDecisions(gameId: string, teamId: string, round:
     ...pricing.map(p => storage.upsertPricing(p)),
     ...production.map(p => storage.upsertProductionDecision(p)),
     ...distributionDecisions.map(d => storage.upsertDistribution(d)),
+    ...truckingDecisions.map(t => storage.upsertTruckBooking(t)),
   ]);
 
   // Automatically create submission record for AI team
@@ -806,6 +896,7 @@ export async function generateAIDecisionsWithGemini(
   const pricing = generatePricing(context);
   const production = await generateProduction(context, forecasts);
   const distributionDecisions = generateDistribution(context, forecasts, production);
+  const truckingDecisions = generateTrucking(context, distributionDecisions);
 
   // Try to enhance with Gemini AI
   try {
@@ -820,9 +911,17 @@ export async function generateAIDecisionsWithGemini(
       }
     );
 
+    // Generate trucking for enhanced distribution
+    const enhancedTrucking = generateTrucking(context, enhanced.distribution.map(d => ({
+      ...d,
+      gameId,
+      teamId,
+      round,
+    })) as DistributionDecision[]);
+
     if (isDev) {
       console.log(`[AI Engine + Gemini] AI Reasoning: ${enhanced.reasoning}`);
-      console.log(`[AI Engine + Gemini] Enhanced: ${enhanced.forecasts.length} forecasts, ${enhanced.pricing.length} pricing decisions, ${production.length} production decisions, ${enhanced.distribution.length} distribution decisions`);
+      console.log(`[AI Engine + Gemini] Enhanced: ${enhanced.forecasts.length} forecasts, ${enhanced.pricing.length} pricing decisions, ${production.length} production decisions, ${enhanced.distribution.length} distribution decisions, ${enhancedTrucking.length} trucking bookings`);
     }
 
     // Save enhanced decisions to database
@@ -831,6 +930,12 @@ export async function generateAIDecisionsWithGemini(
         gameId,
         teamId,
         round,
+        tdp4: f.tdp4 || 0,
+        tdp5: f.tdp5 || 0,
+        tdp6: f.tdp6 || 0,
+        tdp7: f.tdp7 || 0,
+        tdp8: f.tdp8 || 0,
+        tdp9: f.tdp9 || 0,
         ...f
       })),
       ...enhanced.pricing.map(p => storage.upsertPricing({
@@ -840,12 +945,14 @@ export async function generateAIDecisionsWithGemini(
         ...p
       })),
       ...production.map(p => storage.upsertProductionDecision(p)),
-      ...enhanced.distribution.map(d => storage.upsertDistribution({
+      ...enhanced.distribution.map((d, idx) => storage.upsertDistribution({
         gameId,
         teamId,
         round,
+        priority: idx + 1,
         ...d
       })),
+      ...enhancedTrucking.map(t => storage.upsertTruckBooking(t)),
     ]);
 
     // Automatically create submission record for AI team
@@ -870,6 +977,7 @@ export async function generateAIDecisionsWithGemini(
       ...pricing.map(p => storage.upsertPricing(p)),
       ...production.map(p => storage.upsertProductionDecision(p)),
       ...distributionDecisions.map(d => storage.upsertDistribution(d)),
+      ...truckingDecisions.map(t => storage.upsertTruckBooking(t)),
     ]);
 
     // Automatically create submission record for AI team
