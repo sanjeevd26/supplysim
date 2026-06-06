@@ -1706,114 +1706,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Game-level GET routes for decisions (used by Decision Center)
+  // Admin sees all teams; players see only their own team's data.
+  async function getPlayerTeamId(req: any, gameId: string): Promise<string | null> {
+    if (req.user?.role === 'admin') return null; // null = all teams
+    const session = req.session as any;
+    const userId = session?.user?.id || req.user?.id;
+    if (!userId) return undefined as any; // triggers 401 in caller
+    const participants = await storage.getParticipantsByGame(gameId);
+    const mine = participants.find((p: any) => p.userId === userId);
+    return mine ? mine.teamId : undefined as any;
+  }
+
   app.get('/api/games/:gameId/forecasts', requireAuth, async (req, res) => {
     try {
       const game = await storage.getGame(req.params.gameId);
-      if (!game) {
-        return res.status(404).json({ message: 'Game not found' });
-      }
+      if (!game) return res.status(404).json({ message: 'Game not found' });
 
-      // Get all DRAFT forecasts for this game and current round
-      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const myTeamId = await getPlayerTeamId(req, req.params.gameId);
+      if (myTeamId === (undefined as any)) return res.status(403).json({ message: 'Not a participant in this game' });
+
+      const teams = myTeamId
+        ? [{ id: myTeamId }]
+        : await storage.getTeamsByGame(req.params.gameId);
       const allForecasts: any[] = [];
-      
       for (const team of teams) {
         const forecasts = await storage.getForecastsByTeamAndRound(team.id, game.currentRound, 'draft');
         allForecasts.push(...forecasts);
       }
-
       res.json(allForecasts);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      res.status(400).json({ message: errorMessage });
+      res.status(400).json({ message: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 
   app.get('/api/games/:gameId/marketing', requireAuth, async (req, res) => {
     try {
       const game = await storage.getGame(req.params.gameId);
-      if (!game) {
-        return res.status(404).json({ message: 'Game not found' });
-      }
+      if (!game) return res.status(404).json({ message: 'Game not found' });
 
-      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const myTeamId = await getPlayerTeamId(req, req.params.gameId);
+      if (myTeamId === (undefined as any)) return res.status(403).json({ message: 'Not a participant in this game' });
+
+      const teams = myTeamId
+        ? [{ id: myTeamId }]
+        : await storage.getTeamsByGame(req.params.gameId);
       const allPricing: any[] = [];
-      
       for (const team of teams) {
         const pricing = await storage.getPricingByTeamAndRound(team.id, game.currentRound, 'draft');
         allPricing.push(...pricing);
       }
-
       res.json(allPricing);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      res.status(400).json({ message: errorMessage });
+      res.status(400).json({ message: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 
   app.get('/api/games/:gameId/distribution', requireAuth, async (req, res) => {
     try {
       const game = await storage.getGame(req.params.gameId);
-      if (!game) {
-        return res.status(404).json({ message: 'Game not found' });
-      }
+      if (!game) return res.status(404).json({ message: 'Game not found' });
 
-      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const myTeamId = await getPlayerTeamId(req, req.params.gameId);
+      if (myTeamId === (undefined as any)) return res.status(403).json({ message: 'Not a participant in this game' });
+
+      const teams = myTeamId
+        ? [{ id: myTeamId }]
+        : await storage.getTeamsByGame(req.params.gameId);
       const allDistribution: any[] = [];
-      
       for (const team of teams) {
         const distribution = await storage.getDistributionByTeamAndRound(team.id, game.currentRound, 'draft');
         allDistribution.push(...distribution);
       }
-
       res.json(allDistribution);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      res.status(400).json({ message: errorMessage });
+      res.status(400).json({ message: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 
   app.get('/api/games/:gameId/production', requireAuth, async (req, res) => {
     try {
       const game = await storage.getGame(req.params.gameId);
-      if (!game) {
-        return res.status(404).json({ message: 'Game not found' });
-      }
+      if (!game) return res.status(404).json({ message: 'Game not found' });
 
-      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const myTeamId = await getPlayerTeamId(req, req.params.gameId);
+      if (myTeamId === (undefined as any)) return res.status(403).json({ message: 'Not a participant in this game' });
+
+      const teams = myTeamId
+        ? [{ id: myTeamId }]
+        : await storage.getTeamsByGame(req.params.gameId);
       const allProduction: any[] = [];
-      
       for (const team of teams) {
         const production = await storage.getProductionDecisionsByTeamAndRound(team.id, game.currentRound, 'draft');
         allProduction.push(...production);
       }
-
       res.json(allProduction);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      res.status(400).json({ message: errorMessage });
+      res.status(400).json({ message: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 
   app.get('/api/games/:gameId/trucks', requireAuth, async (req, res) => {
     try {
       const game = await storage.getGame(req.params.gameId);
-      if (!game) {
-        return res.status(404).json({ message: 'Game not found' });
-      }
+      if (!game) return res.status(404).json({ message: 'Game not found' });
 
-      const teams = await storage.getTeamsByGame(req.params.gameId);
+      const myTeamId = await getPlayerTeamId(req, req.params.gameId);
+      if (myTeamId === (undefined as any)) return res.status(403).json({ message: 'Not a participant in this game' });
+
+      const teams = myTeamId
+        ? [{ id: myTeamId }]
+        : await storage.getTeamsByGame(req.params.gameId);
       const allBookings: any[] = [];
-      
       for (const team of teams) {
         const bookings = await storage.getTruckBookingsByTeamAndRound(team.id, game.currentRound, 'draft');
         allBookings.push(...bookings);
       }
-
       res.json(allBookings);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      res.status(400).json({ message: errorMessage });
+      res.status(400).json({ message: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 

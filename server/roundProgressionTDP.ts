@@ -566,11 +566,11 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
   }
   
   // Generate TDP ratios that sum to 100%
-  // TDP 1: 27-32%, TDP 2: 30-35%, TDP 3: 33-43%
+  // TDP 1: 22-28%, TDP 2: 28-33%, TDP 3: remainder (~39-50%)
   const tdpRanges: Record<number, { min: number; max: number }> = {
-    1: { min: 0.27, max: 0.32 },
-    2: { min: 0.30, max: 0.35 },
-    3: { min: 0.33, max: 0.43 }
+    1: { min: 0.22, max: 0.28 },
+    2: { min: 0.28, max: 0.33 },
+    3: { min: 0.39, max: 0.50 }
   };
   
   // Generate initial ratios within ranges
@@ -673,15 +673,20 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
       const allocations = tdpAllocations.get(allocKey) || [0, 0, 0];
       const tdpDemand = allocations[tdp - 1];
       
-      // Distribute TDP demand across depots preserving all units
-      const basePerDepot = Math.floor(tdpDemand / regionDepots.length);
-      const remainder = tdpDemand % regionDepots.length;
-      
+      // Distribute TDP demand across depots using random 28-38% weights per depot
+      // Each depot gets a random share in [0.28, 0.38], normalized so they sum to 100%
+      const rawDepotWeights = regionDepots.map(() => 0.28 + Math.random() * 0.10);
+      const depotWeightSum = rawDepotWeights.reduce((s, w) => s + w, 0);
+      const depotWeights = rawDepotWeights.map(w => w / depotWeightSum);
+      // Integer-preserving allocation: floor each share, assign leftover to last depot
+      const depotDemands = depotWeights.map(w => Math.floor(tdpDemand * w));
+      const depotAllocated = depotDemands.reduce((s, d) => s + d, 0);
+      depotDemands[depotDemands.length - 1] += tdpDemand - depotAllocated;
+
       // For each depot, allocate demand across teams preserving depot total
       for (let i = 0; i < regionDepots.length; i++) {
         const depot = regionDepots[i];
-        // Add remainder units to first depots to preserve total
-        const depotDemand = basePerDepot + (i < remainder ? 1 : 0);
+        const depotDemand = depotDemands[i];
         
         if (depotDemand === 0) continue;
         

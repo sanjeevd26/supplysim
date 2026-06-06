@@ -99,29 +99,38 @@ async function calculateTotalMarketDemand(
 }
 
 /**
- * Phase 3.1: Calculate market expansion from collective promotion spending
+ * Phase 3.1: Calculate market expansion from collective promotion intensity
+ * Uses average intensity (spend / revenue) across teams, not absolute spend,
+ * so a team can't expand the market simply by having a large revenue base.
  */
 function calculateMarketExpansion(
   teamDecisions: TeamDecisions[],
   region: string,
   product: string
 ): number {
-  // Sum all promotion spending for this region-product combination
-  let totalPromotionSpend = 0;
+  let totalIntensity = 0;
+  let count = 0;
   for (const decision of teamDecisions) {
     const pricing = decision.pricing.find(
       p => p.region === region && p.product === product
     );
     if (pricing) {
-      totalPromotionSpend += pricing.promotionBudget || 0;
+      const spend = pricing.promotionBudget || 0;
+      // Use intensity (spend / revenue); teams with no history treated as 0 intensity
+      const intensity = decision.previousRevenue > 0
+        ? spend / decision.previousRevenue
+        : 0;
+      totalIntensity += intensity;
+      count++;
     }
   }
 
-  // Apply non-linear market expansion (diminishing returns)
-  const expansionFactor = Math.min(
-    MARKET_EXPANSION_MAX,
-    totalPromotionSpend * MARKET_EXPANSION_SENSITIVITY
-  );
+  if (count === 0) return 1;
+  const avgIntensity = totalIntensity / count;
+
+  // Scale: avg intensity of 0.10 (10% of revenue) → ~4% market expansion
+  // Capped at MARKET_EXPANSION_MAX (8%)
+  const expansionFactor = Math.min(MARKET_EXPANSION_MAX, avgIntensity * 0.4);
 
   return 1 + expansionFactor;
 }
