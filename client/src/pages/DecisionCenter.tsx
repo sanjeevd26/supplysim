@@ -182,6 +182,20 @@ export default function DecisionCenter() {
     enabled: !!gameId && !!myTeam,
   });
 
+  const { data: promotionCapsData } = useQuery<any>({
+    queryKey: ["/api/games", gameId, "promotion-caps"],
+    enabled: !!gameId && !!myTeam,
+  });
+
+  // Helper: get promotion cap for a team's region-product combination
+  const getPromotionCap = (region: string, product: string): number | null => {
+    if (!promotionCapsData || promotionCapsData.noCapRound) return null;
+    const cap = promotionCapsData.caps?.find(
+      (c: any) => c.teamId === myTeam?.id && c.region === region && c.product === product
+    );
+    return cap ? cap.cap : null;
+  };
+
   // Helper function to handle mutation errors with version conflict detection
   const handleMutationError = (error: any, queryKey: string[], errorTitle: string) => {
     const isVersionConflict = error.message?.includes("Version conflict");
@@ -895,12 +909,17 @@ export default function DecisionCenter() {
                         <TableHead className="w-48">Product</TableHead>
                         <TableHead className="w-40">Price ($)</TableHead>
                         <TableHead className="w-40">Promotion Budget ($)</TableHead>
+                        <TableHead className="w-40">Promo Cap</TableHead>
                         <TableHead className="w-32">Last Modified By</TableHead>
                         <TableHead className="w-20 text-center">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {marketingCombinations.map((combo: any, idx: number) => (
+                      {marketingCombinations.map((combo: any, idx: number) => {
+                        const promoCap = getPromotionCap(combo.region, combo.product);
+                        const currentPromo = parseFloat(getMarketingValue(combo.region, combo.product, "promotionBudget")) || 0;
+                        const isOverCap = promoCap !== null && currentPromo > promoCap;
+                        return (
                         <TableRow key={idx}>
                           <TableCell className="text-center text-sm text-muted-foreground">{idx + 1}</TableCell>
                           <TableCell className="font-medium">{combo.region}</TableCell>
@@ -924,13 +943,27 @@ export default function DecisionCenter() {
                               type="number"
                               min="0"
                               step="0.01"
-                              className="h-9"
+                              className={`h-9 ${isOverCap ? "border-destructive ring-1 ring-destructive" : ""}`}
                               placeholder="0.00"
                               value={getMarketingValue(combo.region, combo.product, "promotionBudget")}
                               onChange={(e) => updateMarketingInput(combo.region, combo.product, "promotionBudget", e.target.value)}
                               disabled={isSubmitted}
                               data-testid={`input-promotion-${combo.region}-${combo.product}`}
                             />
+                            {isOverCap && (
+                              <p className="text-xs text-destructive mt-1">Exceeds cap of ${promoCap!.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {promotionCapsData?.noCapRound ? (
+                              <span className="text-muted-foreground italic">No limit (Round 1)</span>
+                            ) : promoCap !== null ? (
+                              <span className={`font-medium ${isOverCap ? "text-destructive" : "text-muted-foreground"}`}>
+                                ${promoCap.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">No sales last round</span>
+                            )}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground" data-testid={`text-marketing-modified-${idx}`}>
                             {getMarketingModifiedBy(combo.region, combo.product)}
@@ -958,7 +991,8 @@ export default function DecisionCenter() {
                             </Button>
                           </TableCell>
                         </TableRow>
-                      ))}
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>

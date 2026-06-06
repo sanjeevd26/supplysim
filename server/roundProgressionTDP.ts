@@ -917,7 +917,7 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
         plannedQuantity: result.plannedQuantity,
         producedQuantity: result.producedQuantity,
         efficiencyLoss,
-        changeoverApplied: false, // TODO: Track changeover in production engine
+        changeoverApplied: result.changeoverApplied,
       });
     }
     
@@ -1352,11 +1352,21 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
     // Calculate forecast accuracy at TDP level, then roll up to round level
     const teamForecasts = await storage.getForecastsByTeamAndRound(team.id, currentRound, 'submitted');
     let forecastAccuracy = 0; // Default to 0% if no forecasts or no demand
-    
+
+    // Build name→ID lookup maps so forecast names can be matched to salesResult UUIDs
+    const locationNameToId = new Map<string, string>();
+    for (const loc of locations) {
+      locationNameToId.set(loc.name, loc.id);
+    }
+    const productNameToId = new Map<string, string>();
+    for (const prod of products) {
+      productNameToId.set(prod.name, prod.id);
+    }
+
     if (teamForecasts.length > 0) {
       let totalWeightedError = 0;
       let totalWeight = 0;
-      
+
       // Deduplicate forecasts by (depot, product) to avoid double-counting demand
       const uniqueForecasts = new Map<string, typeof teamForecasts[0]>();
       for (const forecast of teamForecasts) {
@@ -1364,22 +1374,31 @@ export async function advanceRoundTDPbyTDP(gameId: string): Promise<void> {
         // Use the most recent forecast if duplicates exist
         uniqueForecasts.set(key, forecast);
       }
-      
+
       // Calculate TDP-level errors for each unique depot/product/TDP combination
       for (const forecast of Array.from(uniqueForecasts.values())) {
+        // Translate forecast name strings to UUIDs for salesResult matching
+        const forecastDepotId = locationNameToId.get(forecast.depot);
+        const forecastProductId = productNameToId.get(forecast.product);
+
+        if (!forecastDepotId || !forecastProductId) {
+          console.warn(`[Forecast Accuracy] Could not resolve IDs for depot="${forecast.depot}" product="${forecast.product}" — skipping`);
+          continue;
+        }
+
         // Process each TDP separately
         const tdpForecasts = [
           { tdp: 1, forecastedDemand: forecast.tdp1 },
           { tdp: 2, forecastedDemand: forecast.tdp2 },
           { tdp: 3, forecastedDemand: forecast.tdp3 }
         ];
-        
+
         for (const { tdp, forecastedDemand } of tdpForecasts) {
-          // Get actual sales for THIS TEAM at this depot/product/TDP
+          // Get actual sales for THIS TEAM at this depot/product/TDP (compare UUIDs to UUIDs)
           const actualDemand = teamSalesResults
-            .filter(r => 
-              r.depotId === forecast.depot && 
-              r.productId === forecast.product && 
+            .filter(r =>
+              r.depotId === forecastDepotId &&
+              r.productId === forecastProductId &&
               r.tdp === tdp
             )
             .reduce((sum, r) => sum + r.demandedUnits, 0);

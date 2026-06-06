@@ -4,7 +4,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play, ClipboardCheck, Lock, ArrowLeft } from "lucide-react";
+import { Clock, FileText, ClipboardList, LayoutDashboard, LogOut, Pause, Play, ClipboardCheck, Lock, ArrowLeft, CheckCircle2, ChevronRight } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useWebSocket } from "@/lib/useWebSocket";
 import { useToast } from "@/hooks/use-toast";
@@ -140,6 +140,27 @@ export default function Game() {
     },
   });
 
+  const processResultsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', `/api/games/${gameId}/advance-round`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/games', gameId] });
+      toast({
+        title: "Results Processed",
+        description: "Round results are ready. Review them before publishing to players.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Processing Failed",
+        description: error.message || "Failed to process round results",
+        variant: "destructive",
+      });
+    },
+  });
+
   const lockRoundMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest('POST', `/api/games/${gameId}/lock-round`);
@@ -264,34 +285,79 @@ export default function Game() {
         </div>
       );
     } else {
-      // Admin view during locked phase
+      // Admin view during locked phase — two-step: Review Submissions → Process Results
       return (
-        <div className="min-h-screen bg-background flex items-center justify-center">
-          <Card className="max-w-2xl">
+        <div className="min-h-screen bg-background flex items-center justify-center p-4">
+          <Card className="max-w-2xl w-full">
             <CardHeader>
-              <CardTitle>Round {game.currentRound} - Locked for Processing</CardTitle>
+              <CardTitle>Round {game.currentRound} — Round Locked</CardTitle>
+              <CardDescription>
+                Players can no longer submit decisions. Follow the two steps below to process and publish results.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-muted-foreground">
-                The round has been locked. Review team submissions and process results when ready.
-              </p>
-              <div className="flex items-center gap-3">
-                <Button
-                  size="lg"
-                  onClick={() => navigate(`/game/${gameId}/submissions`)}
-                  data-testid="button-review-submissions"
-                >
-                  <ClipboardCheck className="h-4 w-4 mr-2" />
-                  Review Submissions & Process Results
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => navigate(`/lobby`)}
-                  data-testid="button-back-lobby"
-                >
-                  Back to Lobby
-                </Button>
+            <CardContent className="space-y-6">
+              {/* Step 1 */}
+              <div className="flex items-start gap-4 p-4 border rounded-lg">
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm">
+                  1
+                </div>
+                <div className="flex-1 space-y-2">
+                  <h3 className="font-semibold">Review Submissions</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Check that all teams have submitted their decisions for this round. You can view and compare submissions before processing.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => navigate(`/game/${gameId}/submissions`)}
+                    data-testid="button-review-submissions"
+                  >
+                    <ClipboardCheck className="h-4 w-4 mr-2" />
+                    View Team Submissions
+                  </Button>
+                </div>
               </div>
+
+              {/* Arrow */}
+              <div className="flex justify-center">
+                <ChevronRight className="h-5 w-5 text-muted-foreground rotate-90" />
+              </div>
+
+              {/* Step 2 */}
+              <div className="flex items-start gap-4 p-4 border-2 border-primary rounded-lg bg-primary/5">
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm">
+                  2
+                </div>
+                <div className="flex-1 space-y-2">
+                  <h3 className="font-semibold">Process Results</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Run the simulation engine to calculate round outcomes — demand, production, distribution, costs, and KPIs. This may take a moment. Once processed, you can review results before players see them.
+                  </p>
+                  <Button
+                    size="lg"
+                    onClick={() => processResultsMutation.mutate()}
+                    disabled={processResultsMutation.isPending}
+                    data-testid="button-process-results"
+                  >
+                    {processResultsMutation.isPending ? (
+                      <>Processing… (this may take 30–60 seconds)</>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4 mr-2" />
+                        Process Round {game.currentRound} Results
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate(`/lobby`)}
+                data-testid="button-back-lobby"
+              >
+                Back to Lobby
+              </Button>
             </CardContent>
           </Card>
         </div>
@@ -303,43 +369,50 @@ export default function Game() {
   if (game.roundStatus === 'admin_review') {
     if (isAdmin) {
       return (
-        <div className="min-h-screen bg-background flex items-center justify-center">
-          <Card className="max-w-2xl">
+        <div className="min-h-screen bg-background flex items-center justify-center p-4">
+          <Card className="max-w-2xl w-full">
             <CardHeader>
-              <CardTitle>Round {game.currentRound} - Admin Review</CardTitle>
-              <Badge variant="secondary" className="w-fit">Results Ready for Review</Badge>
+              <CardTitle className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-green-500" />
+                Round {game.currentRound} — Results Processed
+              </CardTitle>
+              <CardDescription>
+                Results are calculated and ready. Review them, then publish to make them visible to players.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-muted-foreground">
-                Round {game.currentRound} results have been processed and are ready for your review. 
-                Review the results carefully before publishing them to players.
-              </p>
-              <div className="p-4 border rounded-lg bg-muted/50">
-                <h3 className="font-medium mb-2">Review Process:</h3>
-                <ol className="space-y-1 text-sm text-muted-foreground">
-                  <li>1. Review detailed results for accuracy</li>
-                  <li>2. Check team rankings and scores</li>
-                  <li>3. Verify all metrics are calculated correctly</li>
-                  <li>4. Publish results when satisfied</li>
-                </ol>
-              </div>
-              <div className="flex items-center gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <Button
                   size="lg"
                   onClick={() => navigate(`/game/${gameId}/analytics`)}
                   data-testid="button-review-results"
                 >
                   <ClipboardCheck className="h-4 w-4 mr-2" />
-                  Review & Publish Results
+                  Review Results
                 </Button>
                 <Button
-                  variant="outline"
-                  onClick={() => navigate(`/lobby`)}
-                  data-testid="button-back-lobby"
+                  size="lg"
+                  variant="default"
+                  className="bg-green-600 hover:bg-green-700"
+                  onClick={() => navigate(`/game/${gameId}/analytics`)}
+                  data-testid="button-publish-results"
                 >
-                  Back to Lobby
+                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                  Publish to Players
                 </Button>
               </div>
+              <p className="text-xs text-muted-foreground">
+                The "Publish to Players" button is available in the Analytics page under Round Publication Control.
+                Players cannot see results until you publish them.
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate(`/lobby`)}
+                data-testid="button-back-lobby"
+              >
+                Back to Lobby
+              </Button>
             </CardContent>
           </Card>
         </div>

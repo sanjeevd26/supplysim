@@ -230,24 +230,22 @@ export function allocateCompetitiveDemand(
         let promotionSpend = pricing.promotionBudget || 0;
         
         // Apply 10% promotion spend cap at product-region level if we have previous revenue
+        // Round 1 has no previous revenue so no cap applies — teams are free to spend anything
         if (previousRoundRevenue && round > 1) {
           const prevRevenueKey = `${decision.teamId}-${market.region}-${market.product}`;
           const previousRevenue = previousRoundRevenue.get(prevRevenueKey) || 0;
-          
+
           if (previousRevenue > 0) {
             // Cap promotion spend at 10% of previous round's revenue for this product-region
             const maxPromotionSpend = previousRevenue * 0.10;
-            
+
             if (promotionSpend > maxPromotionSpend) {
               console.log(`[Competitive Demand] Team ${decision.team.teamName}, Product ${market.product}, Region ${market.region}: Capping promotion spend from $${promotionSpend.toFixed(2)} to $${maxPromotionSpend.toFixed(2)} (10% of previous revenue $${previousRevenue.toFixed(2)})`);
               promotionSpend = maxPromotionSpend;
             }
-          } else if (promotionSpend > 0) {
-            // No previous revenue: allow minimal promotion for new market entry
-            const minimalSpend = 100; // Allow $100 for market entry
-            console.log(`[Competitive Demand] Team ${decision.team.teamName}, Product ${market.product}, Region ${market.region}: No previous revenue, limiting promotion to $${minimalSpend} for market entry`);
-            promotionSpend = Math.min(promotionSpend, minimalSpend);
           }
+          // If no previous revenue for this product-region (new market entry mid-game),
+          // still allow uncapped spend — the team bears the risk with no history to cap against
         }
         
         const promotionIntensity = calculatePromotionIntensity(

@@ -42,6 +42,7 @@ export interface ProductionResult {
   producedQuantity: number; // After efficiency losses
   priority: number;
   fulfilled: boolean;
+  changeoverApplied: boolean; // Whether the 3% changeover penalty was applied
 }
 
 interface LineProductionSlot {
@@ -161,7 +162,7 @@ function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
     if (canFulfill) {
       // Track which products are produced on this line (for changeover detection)
       slot.productsProduced.add(plan.productId);
-      
+
       results.push({
         teamId: plan.teamId,
         productionLineId: plan.productionLineId,
@@ -169,9 +170,10 @@ function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
         plannedQuantity: plan.quantity,
         producedQuantity: plan.quantity, // Full quantity (before efficiency losses)
         priority: plan.priority,
-        fulfilled: true
+        fulfilled: true,
+        changeoverApplied: false // Will be set correctly after all plans are processed
       });
-      
+
       remainingCapacityPercent -= percentNeeded;
     } else {
       // Plan would exceed capacity - produces ZERO units
@@ -182,11 +184,18 @@ function processProductionSlot(slot: LineProductionSlot): ProductionResult[] {
         plannedQuantity: plan.quantity,
         producedQuantity: 0,
         priority: plan.priority,
-        fulfilled: false
+        fulfilled: false,
+        changeoverApplied: false
       });
     }
   }
-  
+
+  // Determine if changeover penalty applies (multiple products on same line in this TDP)
+  const hasChangeover = slot.productsProduced.size > 1;
+  for (const r of results) {
+    r.changeoverApplied = hasChangeover && r.fulfilled;
+  }
+
   // Step 2.3: Apply efficiency losses (standard 5-7% + changeover 3%)
   applyEfficiencyLosses(results, slot.productsProduced);
   

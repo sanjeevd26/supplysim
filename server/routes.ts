@@ -44,6 +44,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
   setupAuth(app);
 
+  // Health check endpoint for Railway and other hosting platforms
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
   // User management APIs (Admin only)
   
   // Get all users with participation info (Admin only)
@@ -2572,6 +2577,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       res.status(400).json({ message: errorMessage });
+    }
+  });
+
+  // Get promotion caps for the current round (10% of previous round's per-product-region revenue)
+  // Returns: [{ teamId, region, product, cap }] — cap is null for Round 1 (no limit)
+  app.get('/api/games/:gameId/promotion-caps', requireAuth, async (req, res) => {
+    try {
+      const game = await storage.getGame(req.params.gameId);
+      if (!game) return res.status(404).json({ message: 'Game not found' });
+
+      const currentRound = game.currentRound;
+
+      // Round 1 has no previous revenue → no cap
+      if (currentRound <= 1) {
+        return res.json({ round: currentRound, caps: [], noCapRound: true });
+      }
+
+      const previousRound = currentRound - 1;
+      const salesResults = await storage.getSalesResultsByGameAndRound(req.params.gameId, previousRound);
+      const locations = await storage.getLocationsByGame(req.params.gameId);
+      const products = await storage.getProductsByGame(req.params.gameId);
+      const regions = await storage.getRegionsByGame(req.params.gameId);
+
+      // Build lookup maps
+      const locationToRegion = new Map<string, string>(); // locationId → region name
+      for (const loc of locations) {
+        const region = regions.find(r => r.id === loc.regionId);
+        if (region) locationToRegion.set(loc.id, region.name);
+      }
+      const productIdToName = new Map<string, string>();
+      for (const p of products) productIdToName.set(p.id, p.name);
+
+      // Aggregate revenue per teamId-region-product
+      const revenueMap = new Map<string, number>(); // key: teamId|region|product
+      for (const sale of salesResults) {
+        const regionName = locationToRegion.get(sale.depotId);
+        const productName = productIdToName.get(sale.productId);
+        if (!regionName || !productName) continue;
+        const key = `${sale.teamId}|${regionName}|${productName}`;
+        revenueMap.set(key, (revenueMap.get(key) || 0) + sale.revenue);
+      }
+
+      // Build caps array
+      const caps: { teamId: string; region: string; product: string; previousRevenue: number; cap: number }[] = [];
+      for (const [key, revenue] of Array.from(revenueMap.entries())) {
+        const [teamId, region, product] = key.split('|');
+        caps.push({ teamId, region, product, previousRevenue: revenue, cap: revenue * 0.10 });
+      }
+
+      return res.json({ round: currentRound, caps, noCapRound: false });
+    } catch (error) {
+      console.error('Error fetching promotion caps:', error);
+      return res.status(500).json({ message: 'Failed to fetch promotion caps' });
     }
   });
 
